@@ -2,11 +2,13 @@ import { ApiClientError, type HealthCheckResponse } from '@tms/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { api } from '@/lib/api/server';
+import { getApiClient } from '@/lib/api/server';
 
 type HealthResult = { ok: true; health: HealthCheckResponse } | { ok: false; reason: string };
 
 async function loadHealth(): Promise<HealthResult> {
+  // Outside the try: a configuration error must fail the request, not render as "Unreachable".
+  const api = getApiClient();
   try {
     return { ok: true, health: await api.health.check() };
   } catch (error) {

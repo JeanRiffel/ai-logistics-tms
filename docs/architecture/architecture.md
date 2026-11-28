@@ -168,8 +168,14 @@ direction inside a module (e.g. `domain` importing `infrastructure`) — covered
 
 - Next.js App Router with React Server Components by default; client components only for
   interactivity (e.g. the active-route sidebar).
-- Data is fetched on the server via `src/lib/api/server.ts`, using the server-only `API_URL`, so
-  the backend address is never sent to the browser.
+- Data is fetched on the server via `getApiClient()` in `src/lib/api/server.ts`, using the
+  server-only `API_URL`, so the backend address is never sent to the browser.
+- Server-side configuration is read only in `src/lib/config/env.ts` (`loadServerEnv`). `API_URL` is
+  required in production and defaults to `http://localhost:3333` elsewhere. It is validated lazily on
+  the first API call, not at import, because `next build` imports server modules with
+  `NODE_ENV=production` and the build must not depend on runtime configuration. Callers resolve the
+  client outside the `try/catch` that handles API failures, so a misconfiguration fails the request
+  instead of rendering as "API unreachable".
 - UI built from shadcn/ui components (copied into `src/components/ui`) on Tailwind CSS v4.
 - The `(app)` route group holds the application shell; feature routes (`/orders`, `/shipments`, ...)
   are added as modules ship.

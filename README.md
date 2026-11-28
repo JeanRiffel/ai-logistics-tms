@@ -185,3 +185,8 @@ pnpm --filter @tms/web start   # next start
 
 The API validates its environment at startup and exits with a descriptive message if anything is
 missing or invalid.
+
+The web app requires `API_URL` in production: if it is missing or not an http(s) URL, the first
+server-side API call fails with a `ConfigError` explaining what to set (no silent fallback). In
+development it defaults to `http://localhost:3333` when unset. The value is read at runtime, so
+`pnpm build` does not need it.
