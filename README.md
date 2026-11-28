@@ -1,6 +1,6 @@
 # AI Logistics TMS
-
 ![AI Logistics TMS — planned modules (Orders, Carriers, Freight quotation, Shipments, Delivery tracking, Occurrences) and AI Operations Assistant](docs/images/thumbnail.png)
+
 
 An **AI-native Transportation Management System** for e-commerce logistics operations in Brazil.
 
