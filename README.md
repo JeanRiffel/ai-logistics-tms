@@ -1,6 +1,6 @@
 # AI Logistics TMS
-![AI Logistics TMS — planned modules (Orders, Carriers, Freight quotation, Shipments, Delivery tracking, Occurrences) and AI Operations Assistant](docs/images/thumbnail.png)
 
+![AI Logistics TMS — planned modules (Orders, Carriers, Freight quotation, Shipments, Delivery tracking, Occurrences) and AI Operations Assistant](docs/images/thumbnail.png)
 
 An **AI-native Transportation Management System** for e-commerce logistics operations in Brazil.
 
@@ -113,7 +113,7 @@ Deviations from the initially proposed structure:
 
 ```bash
 corepack enable
-pnpm install
+pnpm install                            # also enables the git hooks in .githooks/
 
 # Environment files (defaults work out of the box)
 cp .env.example .env                    # infrastructure (Docker Compose)
@@ -137,6 +137,12 @@ PostgreSQL is exposed on host port **5433** by default to avoid clashing with a 
 Change `POSTGRES_HOST_PORT` in `.env` and `DATABASE_URL` in `apps/api/.env` together.
 
 ## Running the applications
+
+### Contributing
+
+Every change is made on a branch and merged into `main` through a pull request — direct commits or
+pushes to `main` are not allowed (enforced locally by `.githooks/`). See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Root commands
 

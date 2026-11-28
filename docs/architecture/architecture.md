@@ -201,6 +201,10 @@ Each has a committed `.env.example`. Applications never read infrastructure vari
 `drizzle-kit check` plus regenerating migrations, which must produce no changes (a schema edit without
 a committed migration fails the build). No PostgreSQL service is needed until integration tests exist.
 
+All changes reach `main` through pull requests from short-lived branches; direct commits and pushes to
+`main` are rejected locally by the versioned hooks in `.githooks/` (enabled via the root `prepare`
+script). See [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
 ## 9. Planned evolution
 
 - Authentication and authorization (needed by the AI Assistant's "authorized operations").
