@@ -1,0 +1,41 @@
+import { HealthCheckResponseSchema, type HealthCheckResponse } from '@tms/shared';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { CheckHealth, HealthReport } from '../application/check-health.js';
+
+export interface HealthRoutesOptions {
+  checkHealth: CheckHealth;
+}
+
+/** Thin HTTP adapter: translate HTTP <-> use case, no logic of its own. */
+export const healthRoutes: FastifyPluginAsyncZod<HealthRoutesOptions> = async (app, options) => {
+  app.get(
+    '/health',
+    {
+      // Probes hit this endpoint constantly; only log it when something goes wrong.
+      logLevel: 'warn',
+      schema: {
+        tags: ['Health'],
+        summary: 'Service health',
+        description: 'Returns `200` when all dependencies are up, `503` when degraded.',
+        response: {
+          200: HealthCheckResponseSchema,
+          503: HealthCheckResponseSchema,
+        },
+      },
+    },
+    async (_request, reply) => {
+      const report = await options.checkHealth();
+      return reply.status(report.status === 'ok' ? 200 : 503).send(toResponse(report));
+    },
+  );
+};
+
+function toResponse(report: HealthReport): HealthCheckResponse {
+  return {
+    status: report.status,
+    version: report.version,
+    uptimeSeconds: report.uptimeSeconds,
+    timestamp: report.checkedAt.toISOString(),
+    checks: { database: report.dependencies.database },
+  };
+}

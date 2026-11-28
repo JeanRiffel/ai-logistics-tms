@@ -1,0 +1,34 @@
+# Architecture Decision Records
+
+Significant, hard-to-reverse decisions are recorded here. ADRs are immutable once accepted: to
+change a decision, write a new ADR that supersedes the old one and update the old one's status.
+
+| ADR                                                 | Title                            | Status   |
+| --------------------------------------------------- | -------------------------------- | -------- |
+| [ADR-001](ADR-001-modular-monolith-and-monorepo.md) | Modular Monolith and Monorepo    | Accepted |
+| [ADR-002](ADR-002-database-schema-per-module.md)    | One PostgreSQL schema per module | Accepted |
+
+## Template
+
+```markdown
+# ADR-NNN: Title
+
+- **Status:** Proposed | Accepted | Superseded by ADR-XXX
+- **Date:** YYYY-MM-DD
+
+## Context
+
+What forces are at play? What problem are we solving?
+
+## Decision
+
+What we decided, stated plainly.
+
+## Alternatives considered
+
+Options we rejected and why.
+
+## Consequences
+
+What becomes easier, what becomes harder, which risks we accept and how we mitigate them.
+```

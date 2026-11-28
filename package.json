@@ -1,0 +1,28 @@
+{
+  "name": "ai-logistics-tms",
+  "private": true,
+  "description": "AI-Native Transportation Management System for e-commerce logistics in Brazil.",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f",
+    "db:generate": "pnpm --filter @tms/api db:generate",
+    "db:migrate": "pnpm --filter @tms/api db:migrate",
+    "db:studio": "pnpm --filter @tms/api db:studio"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "turbo": "^2.5.8"
+  }
+}

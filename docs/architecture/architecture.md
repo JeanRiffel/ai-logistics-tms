@@ -1,0 +1,210 @@
+# Architecture
+
+> Status: living document. Significant decisions are recorded as ADRs in [`decisions/`](decisions/).
+
+## 1. Goals and constraints
+
+The AI Logistics TMS manages the order-to-delivery flow of e-commerce logistics operations in Brazil:
+orders, carriers, freight quotations, shipments, delivery tracking and logistics occurrences. An AI
+Operations Assistant will sit on top of these capabilities.
+
+Architectural drivers:
+
+| Driver                       | Implication                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| Rich, evolving domain        | Explicit bounded contexts; business rules isolated from frameworks (DDD, Clean/Hexagonal). |
+| Small team, fast iteration   | One deployable, one database, one repository. No distributed-systems tax up front.         |
+| AI assistant over the domain | Use cases must be callable from HTTP **and** from AI tools with the same authorization.    |
+| Future scaling               | Module boundaries strong enough to extract a service later without a rewrite.              |
+
+## 2. System overview
+
+```
+┌────────────────────┐        HTTP/JSON         ┌──────────────────────────────────────────┐
+│  apps/web          │  ───────────────────────▶│  apps/api  (Fastify modular monolith)    │
+│  Next.js App Router│   @tms/api-client        │                                          │
+│  (Server Comps.)   │   (typed, validated)     │   modules/  orders · carriers · freight  │
+└────────────────────┘                          │             shipments · tracking ·       │
+                                                │             occurrences · ai-assistant   │
+          ┌──────────────────────┐              │   shared/   config · db · http · errors  │
+          │ packages/shared      │◀── contracts ┤                                          │
+          │ (Zod HTTP contracts) │              └──────────────────┬───────────────────────┘
+          └──────────────────────┘                                 │ Drizzle ORM
+                                                                   ▼
+                                                           ┌──────────────┐
+                                                           │ PostgreSQL   │
+                                                           └──────────────┘
+```
+
+## 3. Monorepo
+
+A single pnpm workspace orchestrated by Turborepo (see
+[ADR-001](decisions/ADR-001-modular-monolith-and-monorepo.md)).
+
+| Workspace             | Responsibility                                                                    |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `apps/api`            | Backend. The only place where business logic lives.                               |
+| `apps/web`            | Frontend. Talks to the backend only through `@tms/api-client`.                    |
+| `packages/shared`     | HTTP **contracts** (Zod schemas + inferred types): the wire format, nothing more. |
+| `packages/api-client` | Typed `fetch` client that validates responses against the contracts.              |
+| `packages/config`     | Shared TypeScript and ESLint presets.                                             |
+
+**Dependency direction** (enforced by `package.json` dependencies):
+
+```
+apps/web ──▶ @tms/api-client ──▶ @tms/shared
+apps/api ──────────────────────▶ @tms/shared
+(all)    ──▶ @tms/config (dev only)
+```
+
+`apps/web` never imports from `apps/api`, and no package imports from an app.
+
+**What belongs in `@tms/shared`:** request/response schemas, error envelope, error codes — things that
+must be identical on both sides of the wire. **What does not:** domain entities, value objects,
+repository types, or anything that would let the frontend depend on backend internals. Contracts are
+deliberately allowed to diverge from the domain model.
+
+**Internal packages are compiled** (`tsc` → `dist/`) rather than consumed as raw TypeScript. This
+keeps the API runnable with plain `node` in production, gives each package a real public surface
+(`exports`), and lets Turborepo cache builds. Turborepo's `dependsOn: ["^build"]` builds packages
+before their consumers for every task, and `pnpm dev` runs packages in `tsc --watch`.
+
+## 4. Backend: Modular Monolith
+
+### 4.1 Layout
+
+```
+apps/api/src/
+├── main.ts              # Composition root: load config, create infrastructure, build app, listen
+├── app.ts               # buildApp(deps): Fastify instance, cross-cutting plugins, modules
+├── app-dependencies.ts  # AppDependencies: what the composition root injects (bootstrap-level type)
+├── modules/
+│   ├── index.ts         # Module registry — the only file that knows every module
+│   ├── health/          # Operational module; reference implementation of the layout below
+│   └── <module>/        # orders, carriers, freight, shipments, tracking, occurrences, ai-assistant
+├── shared/              # Technical cross-cutting concerns only — no business logic
+│   ├── config/          # Zod-validated environment → typed AppConfig
+│   ├── database/        # Connection pool and schema-agnostic Drizzle client
+│   ├── errors/          # Transport-agnostic ApplicationError hierarchy
+│   ├── http/            # Error handler, OpenAPI, request id, Fastify types
+│   ├── lifecycle/       # Graceful shutdown
+│   └── logging/         # Pino logger options
+└── testing/             # Test composition root (buildTestApp); excluded from the build
+```
+
+Bootstrap-level files (`main.ts`, `app.ts`, `app-dependencies.ts`, `testing/`) sit at the `src/`
+root. They may depend on modules and shared; `modules/` and `shared/` never depend on `app.ts`.
+
+### 4.2 Inside a module
+
+Each business module is a bounded context with the same four layers:
+
+```
+modules/shipments/
+├── domain/            # Entities, value objects, domain events, domain errors, repository ports.
+│                      #   Pure TypeScript. No Fastify, no Drizzle, no Zod-from-HTTP.
+├── application/       # Use cases (commands / queries). Orchestrate the domain through ports.
+├── infrastructure/    # Adapters implementing ports: Drizzle repositories, carrier APIs, ...
+│   └── persistence/shipments.schema.ts   # Tables owned by this module
+├── http/              # Fastify routes: validate → call use case → map result to contract
+└── index.ts           # Module plugin: wires adapters into use cases; the module's public API
+```
+
+**Dependency rule:** `http → application → domain` and `infrastructure → application/domain`. The
+domain depends on nothing. Controllers contain no business logic — they translate HTTP to a use case
+call and back (see `modules/health/http/health.routes.ts`).
+
+Use cases are plain functions or classes with explicit dependencies, created in the module's
+`index.ts`. There is no DI container: the composition is small, explicit and type-checked. This also
+means the future AI Assistant can invoke the **same** use cases as the HTTP layer, as tools, without
+going through HTTP.
+
+### 4.3 Module boundaries
+
+1. A module may import another module **only through its `index.ts`** public API — never its
+   internals.
+2. Each module owns its tables, in its own PostgreSQL schema (`pgSchema('shipments')`). Other
+   modules reference them by ID — no cross-schema foreign keys or joins — and read their data
+   through the owning module's public API. A module's `index.ts` never re-exports its tables. See
+   [ADR-002](decisions/ADR-002-database-schema-per-module.md).
+3. Cross-module workflows use explicit application-level calls today and in-process domain events
+   once a real need appears.
+4. `shared/` never imports from `modules/`.
+5. `domain/` is pure TypeScript: no Fastify, Drizzle, postgres.js, Zod or `@tms/shared`.
+
+**Enforcement** (`pnpm lint`, configured in `apps/api/eslint.config.js`):
+
+| Rule                                 | Enforces                                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `architecture/module-boundaries`     | 1 (deep imports into another module), 2 (re-exporting persistence from `index.ts`), 4 (shared → modules) |
+| `no-restricted-imports` on `domain/` | 5                                                                                                        |
+
+`architecture/module-boundaries` is a ~100-line local rule (`apps/api/eslint/module-boundaries.js`,
+with tests) that resolves relative import paths, which plain string patterns cannot do reliably. It
+was preferred over a dependency-analysis tool for its simplicity. Not enforced by lint: layer
+direction inside a module (e.g. `domain` importing `infrastructure`) — covered by review for now.
+
+### 4.4 Cross-cutting concerns
+
+| Concern            | Implementation                                                                                                                                                                                                                                                                               |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configuration      | `shared/config/env.ts` validates `process.env` with Zod once at startup and fails fast with a readable error. Nothing else reads `process.env`.                                                                                                                                              |
+| Request validation | `fastify-type-provider-zod`: route schemas are Zod schemas, which give runtime validation, static types and OpenAPI from one definition.                                                                                                                                                     |
+| Error handling     | Domain/application code throws `ApplicationError` subclasses with a transport-agnostic `kind`. `shared/http/error-handler.ts` maps kinds to HTTP statuses and renders the `ApiErrorResponse` envelope from `@tms/shared`. Unexpected errors are logged and returned as a generic `500`.      |
+| Logging            | Fastify's Pino logger: JSON in production, pretty in development, sensitive headers redacted. Each request gets an id (incoming `x-request-id` reused when well-formed), echoed in the response and in error bodies.                                                                         |
+| API documentation  | `@fastify/swagger` generates OpenAPI 3.1 from route schemas; Swagger UI at `/docs`, JSON at `/docs/json`.                                                                                                                                                                                    |
+| Health             | `GET /health` probes the database with a timeout; `200 ok` or `503 degraded`.                                                                                                                                                                                                                |
+| Persistence        | Drizzle ORM over `postgres.js`. One shared, schema-agnostic client; each module defines its tables in its own PostgreSQL schema (`modules/<m>/infrastructure/persistence/<m>.schema.ts`), discovered by `drizzle-kit` via glob. Migrations are generated into `apps/api/drizzle/` (ADR-002). |
+| Lifecycle          | SIGINT/SIGTERM close the HTTP server, then the connection pool, with a timeout.                                                                                                                                                                                                              |
+
+### 4.5 HTTP conventions
+
+- Business endpoints are versioned under `/api/v1`; operational endpoints (`/health`, `/docs`) are not.
+- Errors always use `{ error: { code, message, details?, requestId } }`. Clients branch on `code`.
+- Status mapping: `validation → 400`, `unauthorized → 401`, `forbidden → 403`, `not_found → 404`,
+  `conflict → 409`, `business_rule → 422`.
+
+## 5. Frontend
+
+- Next.js App Router with React Server Components by default; client components only for
+  interactivity (e.g. the active-route sidebar).
+- Data is fetched on the server via `src/lib/api/server.ts`, using the server-only `API_URL`, so
+  the backend address is never sent to the browser.
+- UI built from shadcn/ui components (copied into `src/components/ui`) on Tailwind CSS v4.
+- The `(app)` route group holds the application shell; feature routes (`/orders`, `/shipments`, ...)
+  are added as modules ship.
+
+## 6. Configuration and environments
+
+| File             | Consumer       | Contents                                         |
+| ---------------- | -------------- | ------------------------------------------------ |
+| `/.env`          | Docker Compose | Infrastructure: container credentials, host port |
+| `/apps/api/.env` | API            | Application: `DATABASE_URL`, port, logging, CORS |
+| `/apps/web/.env` | Next.js        | `API_URL`                                        |
+
+Each has a committed `.env.example`. Applications never read infrastructure variables directly.
+
+## 7. Testing strategy
+
+- **Unit tests** (Vitest) for domain and application code — no I/O.
+- **HTTP tests** with `app.inject()` against `buildApp()` with substituted dependencies — fast, no
+  network, exercise validation, serialization and error handling for real.
+- **Architecture rule tests**: the boundary lint rule has its own `RuleTester` suite
+  (`apps/api/eslint/module-boundaries.test.js`).
+- **Integration tests** against a real PostgreSQL will be added with the first module that persists
+  data.
+
+## 8. Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: `pnpm install
+--frozen-lockfile`, then `lint`, `typecheck`, `test`, `build`, and a migration consistency check —
+`drizzle-kit check` plus regenerating migrations, which must produce no changes (a schema edit without
+a committed migration fails the build). No PostgreSQL service is needed until integration tests exist.
+
+## 9. Planned evolution
+
+- Authentication and authorization (needed by the AI Assistant's "authorized operations").
+- Lint enforcement of layer direction inside modules, if review proves insufficient.
+- Generating `@tms/api-client` from the OpenAPI document once the API surface grows.
+- Transactional outbox and domain events for cross-module workflows.
+- Container images for `api` and `web`.

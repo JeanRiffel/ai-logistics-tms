@@ -1,0 +1,109 @@
+# CLAUDE.md
+
+Working agreement for AI-assisted development in this repository. Keep it short; details live in
+the linked docs — read them before structural changes.
+
+- Architecture: [docs/architecture/architecture.md](docs/architecture/architecture.md)
+- Decisions: [ADR-001 Modular monolith + monorepo](docs/architecture/decisions/ADR-001-modular-monolith-and-monorepo.md),
+  [ADR-002 Schema per module](docs/architecture/decisions/ADR-002-database-schema-per-module.md)
+- Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
+
+## Product
+
+AI-native Transportation Management System for e-commerce logistics in Brazil. Planned modules:
+Orders, Carriers, Freight (quotations), Shipments, Tracking, Occurrences, and an AI Operations
+Assistant that investigates problems and executes **authorized** operations through the same use
+cases as the HTTP API. Status: foundation only — no business module exists yet. Business terms may
+be Brazilian (NF-e, CT-e, CEP, CNPJ); code and docs are in English.
+
+## Architecture in one paragraph
+
+Modular monolith (`apps/api`, Fastify) + independent Next.js frontend (`apps/web`) in a pnpm +
+Turborepo monorepo. Each business module is a bounded context with `domain` → `application` →
+`infrastructure` / `http` layers (DDD, Clean/Hexagonal). The web app talks to the API only via
+`@tms/api-client`; HTTP contracts (Zod schemas) live in `@tms/shared`. PostgreSQL via Drizzle,
+one PostgreSQL schema per module.
+
+## Repository map
+
+```
+apps/api/src/main.ts            composition root (only place that creates infrastructure)
+apps/api/src/app.ts             buildApp(deps); app-dependencies.ts holds AppDependencies
+apps/api/src/modules/<m>/       business modules; modules/index.ts is the registry
+apps/api/src/shared/            technical cross-cutting code (config, database, http, errors, logging)
+apps/api/src/testing/           buildTestApp / createFakeDatabase
+apps/api/eslint/                local architecture lint rule
+apps/api/drizzle/               generated migrations (never edit by hand once committed)
+apps/web/src/                   Next.js App Router; lib/api/server.ts = API client instance
+packages/shared                 HTTP contracts only
+packages/api-client             typed client
+packages/config                 tsconfig + ESLint presets
+```
+
+## Module boundaries (lint-enforced — do not disable rules to get around them)
+
+1. Import another module **only via `modules/<m>/index.ts`**. Never reach into its internals.
+2. A module's tables live in `modules/<m>/infrastructure/persistence/<m>.schema.ts` under
+   `pgSchema('<m>')`. Never import another module's tables, never re-export your own from `index.ts`,
+   no cross-schema foreign keys or joins. Reference other modules' data by ID.
+3. `shared/` never imports `modules/`. If shared code seems to need a module, the dependency is
+   inverted — fix the design.
+4. `domain/` is pure TypeScript: no `fastify`, `drizzle-orm`, `postgres`, `zod`, `@tms/shared`.
+   Need I/O? Define a port in the domain/application layer, implement it in `infrastructure/`.
+5. `@tms/shared` holds wire contracts only — never domain entities or value objects.
+
+## Coding conventions
+
+- TypeScript strict, ESM. Relative imports in `apps/api` and packages use the `.js` extension.
+- Validate all input at the edge with Zod route schemas; never read `process.env` outside
+  `shared/config/env.ts`.
+- Routes are thin: parse → call a use case → map to the contract. No business logic in `http/`.
+- Throw `ApplicationError` subclasses (`NotFoundError`, `ConflictError`,
+  `BusinessRuleViolationError`, with a specific `code` when useful). Never build HTTP error responses
+  in modules — `shared/http/error-handler.ts` does that.
+- Explicit dependency injection through function/constructor parameters, wired in the module's
+  `index.ts`. No DI container, no service locator, no generic base repositories.
+- Business endpoints go under `/api/v1`. Every new route declares request and response schemas
+  (they generate OpenAPI).
+- Prefer the simplest design that respects the boundaries. Do not add abstractions, packages or
+  layers "for later"; extract shared building blocks only when a second module needs them.
+- Money in BRL is stored as integer centavos. Timestamps are `timestamptz`, handled as UTC.
+- Frontend: Server Components by default, `'use client'` only for interactivity; shadcn/ui
+  components in `src/components/ui` (use `@/lib/utils` for `cn`).
+
+## Testing expectations
+
+- Every use case and domain rule gets unit tests (Vitest, no I/O).
+- Every route gets an HTTP test via `buildTestApp()` + `app.inject()`, covering success,
+  validation failure and the relevant error mappings.
+- Persistence adapters get integration tests against real PostgreSQL (to be introduced with the
+  first persisted module — set up the test database then; CI will need a PostgreSQL service).
+- Tests are colocated as `*.test.ts`. Do not weaken or delete tests to make a change pass.
+
+## Commands (from the repository root)
+
+```bash
+pnpm dev | build | test | lint | typecheck     # all workspaces via Turborepo
+pnpm format                                    # Prettier
+pnpm infra:up / infra:down                     # PostgreSQL in Docker (host port 5433)
+pnpm db:generate                               # migration from module schema changes (commit it)
+pnpm db:migrate                                # apply migrations
+pnpm --filter @tms/api test:watch              # single workspace
+```
+
+Before declaring work done: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` must pass.
+Schema changes must include the generated migration — CI fails otherwise. `db:generate` errors with
+"No schema files found" until the first module defines a table; that is expected.
+
+## Documentation requirements
+
+- All permanent documentation is in English.
+- Significant or hard-to-reverse decisions get an ADR in `docs/architecture/decisions/` (use the
+  template in its README) and an entry in its index.
+- Update `docs/architecture/architecture.md` when structure, boundaries or cross-cutting behavior
+  change. Feature specs go in `docs/specifications/`, domain models/glossary in `docs/domain/`.
+- Keep this file current when conventions change; keep it concise.
+
+## Git
+
+Do not commit or push unless asked. Never commit `.env` files.

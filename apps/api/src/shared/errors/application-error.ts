@@ -1,0 +1,47 @@
+/**
+ * Transport-agnostic error categories. Domain and application code throw these;
+ * only the HTTP layer knows how a category maps to a status code.
+ */
+export type ApplicationErrorKind =
+  'validation' | 'not_found' | 'conflict' | 'business_rule' | 'unauthorized' | 'forbidden';
+
+export interface ApplicationErrorOptions {
+  /** Specific machine-readable code, e.g. `SHIPMENT_ALREADY_DISPATCHED`. Defaults per kind. */
+  code?: string;
+  details?: { path: string; message: string }[];
+  cause?: unknown;
+}
+
+export class ApplicationError extends Error {
+  readonly code: string | undefined;
+  readonly details: ApplicationErrorOptions['details'];
+
+  constructor(
+    readonly kind: ApplicationErrorKind,
+    message: string,
+    options: ApplicationErrorOptions = {},
+  ) {
+    super(message, { cause: options.cause });
+    this.name = new.target.name;
+    this.code = options.code;
+    this.details = options.details;
+  }
+}
+
+export class NotFoundError extends ApplicationError {
+  constructor(resource: string, id: string, options?: ApplicationErrorOptions) {
+    super('not_found', `${resource} '${id}' was not found`, options);
+  }
+}
+
+export class ConflictError extends ApplicationError {
+  constructor(message: string, options?: ApplicationErrorOptions) {
+    super('conflict', message, options);
+  }
+}
+
+export class BusinessRuleViolationError extends ApplicationError {
+  constructor(message: string, options?: ApplicationErrorOptions) {
+    super('business_rule', message, options);
+  }
+}

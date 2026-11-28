@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Single source of truth for versions shared across workspace packages.
+catalog:
+  '@types/node': ^22.18.0
+  eslint: ^9.38.0
+  typescript: ~5.9.3
+  vitest: ^3.2.4
+  zod: ^4.1.12
+
+# pnpm 10 blocks dependency lifecycle scripts by default; allow only the ones we need.
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver

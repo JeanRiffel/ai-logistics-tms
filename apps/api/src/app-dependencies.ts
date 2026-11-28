@@ -1,0 +1,11 @@
+import type { AppConfig } from './shared/config/env.js';
+import type { DatabaseConnection } from './shared/database/database.js';
+
+/**
+ * Everything the application needs from the outside world, created by the composition root
+ * (`main.ts`) and injected into `buildApp()` and the module registry. Tests substitute it.
+ */
+export interface AppDependencies {
+  config: AppConfig;
+  database: DatabaseConnection;
+}

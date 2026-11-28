@@ -1,0 +1,27 @@
+import { vi } from 'vitest';
+import { buildApp } from '../app.js';
+import { loadConfig } from '../shared/config/env.js';
+import type { Database, DatabaseConnection } from '../shared/database/database.js';
+
+export interface FakeDatabase extends DatabaseConnection {
+  ping: ReturnType<typeof vi.fn<() => Promise<void>>>;
+}
+
+/** In-memory stand-in for the database connection. Tests that need real SQL use a real database. */
+export function createFakeDatabase(): FakeDatabase {
+  return {
+    db: {} as Database,
+    ping: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    close: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  };
+}
+
+export async function buildTestApp(database: DatabaseConnection = createFakeDatabase()) {
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
+    DATABASE_URL: 'postgres://test:test@localhost:5432/test',
+    APP_VERSION: '1.2.3-test',
+  });
+  return buildApp({ config, database });
+}

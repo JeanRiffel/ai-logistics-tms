@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # No PostgreSQL service: the current test suite does not touch a real database.
+    # Add one when the first integration tests against PostgreSQL land.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version read from "packageManager" in package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm typecheck
+
+      - run: pnpm test
+
+      - run: pnpm build
+
+      - name: Check migrations are consistent with module schemas
+        working-directory: apps/api
+        run: |
+          # Validates the migration journal and snapshots (offline, no database needed).
+          pnpm exec drizzle-kit check
+
+          # Regenerating must be a no-op: any change means a schema edit without a committed migration.
+          if compgen -G "src/modules/*/infrastructure/persistence/*.schema.ts" > /dev/null; then
+            pnpm exec drizzle-kit generate
+          else
+            echo "No module schema files yet; skipping generation."
+          fi
+
+          if [ -n "$(git status --porcelain -- drizzle)" ]; then
+            git status --porcelain -- drizzle
+            echo "::error::Module schemas changed without a committed migration. Run 'pnpm db:generate' and commit apps/api/drizzle/."
+            exit 1
+          fi
