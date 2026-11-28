@@ -104,6 +104,14 @@ Schema changes must include the generated migration — CI fails otherwise. `db:
   change. Feature specs go in `docs/specifications/`, domain models/glossary in `docs/domain/`.
 - Keep this file current when conventions change; keep it concise.
 
-## Git
+## Git (mandatory — see [CONTRIBUTING.md](CONTRIBUTING.md))
 
-Do not commit or push unless asked. Never commit `.env` files.
+- **Never change `main` directly.** Every change — code, docs, config, however small — goes on a
+  branch (`<type>/<short-kebab-description>`, e.g. `feat/orders-create-order`) and reaches `main`
+  only through a pull request with green CI.
+- Before the first file change of a task, run `git branch --show-current`; if it is `main`, create
+  the task's branch first (`git switch -c <type>/<name>`).
+- `.githooks/` (enabled by `pnpm install`) rejects commits on `main` and pushes to `main`. Never
+  bypass it with `--no-verify`, and never force-push to `main`.
+- Do not commit, push or open pull requests unless asked; never merge a pull request unless asked.
+  Conventional Commit messages. Never commit `.env` files.
