@@ -50,7 +50,7 @@ Read more:
 | Database | PostgreSQL 17                                                            |
 | API docs | OpenAPI 3.1 (generated from route schemas), Swagger UI                   |
 | Testing  | Vitest                                                                   |
-| Tooling  | pnpm 10, Turborepo, ESLint 9, Prettier, Docker Compose                   |
+| Tooling  | pnpm 10, Turborepo, ESLint 9, Prettier                                   |
 
 ## Repository structure
 
@@ -82,9 +82,8 @@ ai-logistics-tms/
 │   ├── business/               # Product and business context
 │   ├── domain/                 # DDD artifacts: glossary, context map, aggregates
 │   └── specifications/         # Feature specifications
-├── infrastructure/docker/      # Docker assets (PostgreSQL init scripts)
+├── infrastructure/postgres/    # Provisioning script for the shared local PostgreSQL
 ├── CLAUDE.md                   # Conventions for AI-assisted development
-├── docker-compose.yml          # Local infrastructure (PostgreSQL)
 ├── package.json                # Root scripts
 ├── pnpm-workspace.yaml         # Workspaces and dependency version catalog
 └── turbo.json                  # Task pipeline
@@ -97,8 +96,8 @@ Deviations from the initially proposed structure:
 - Bootstrap-level code (`app.ts`, `app-dependencies.ts`, `testing/`) sits at the `src/` root, so
   neither `modules/` nor `shared/` depends on the composition root.
 - `apps/api/drizzle/` holds migrations next to the app that owns the schema.
-- `infrastructure/docker/postgres/init/` is mounted into the database container for cluster-level
-  setup scripts (empty for now).
+- `infrastructure/postgres/provision.sh` creates the `tms` role and database inside the shared local
+  PostgreSQL (see "Development setup").
 - `docs/architecture/decisions/` holds ADRs, as requested, with an index and template.
 
 ## Development setup
@@ -107,7 +106,8 @@ Deviations from the initially proposed structure:
 
 - Node.js **22.12+** (see `.nvmrc`)
 - pnpm **10** — `corepack enable` installs the version pinned in `package.json`
-- Docker with Docker Compose v2
+- Docker, with the [backend-engineering-lab](https://github.com/JeanRiffel/backend-engineering-lab)
+  PostgreSQL running (container `postgres`, port 5432) — this project does not ship its own database
 
 ### First run
 
@@ -116,11 +116,10 @@ corepack enable
 pnpm install                            # also enables the git hooks in .githooks/
 
 # Environment files (defaults work out of the box)
-cp .env.example .env                    # infrastructure (Docker Compose)
 cp apps/api/.env.example apps/api/.env  # API
 cp apps/web/.env.example apps/web/.env  # web
 
-pnpm infra:up        # start PostgreSQL and wait until healthy (host port 5433)
+pnpm db:provision   # create the tms role and database in the shared PostgreSQL
 pnpm db:migrate      # apply database migrations
 pnpm dev             # start API, web and package watchers
 ```
@@ -133,8 +132,12 @@ pnpm dev             # start API, web and package watchers
 | API docs (UI) | http://localhost:3333/docs      |
 | OpenAPI JSON  | http://localhost:3333/docs/json |
 
-PostgreSQL is exposed on host port **5433** by default to avoid clashing with a local installation.
-Change `POSTGRES_HOST_PORT` in `.env` and `DATABASE_URL` in `apps/api/.env` together.
+PostgreSQL comes from the shared lab instance on `localhost:5432` (start it from that repository,
+e.g. `docker compose up -d postgres` in its `compose/` directory). `pnpm db:provision` is idempotent and
+creates a dedicated `tms` role and `tms` database there, so the lab's `admin` account is never used by
+the application. Override the defaults with `LAB_POSTGRES_CONTAINER`, `LAB_POSTGRES_ADMIN_USER`,
+`TMS_DB_USER`, `TMS_DB_PASSWORD` and `TMS_DB_NAME` (keep `DATABASE_URL` in `apps/api/.env` in sync).
+For local development only.
 
 ## Running the applications
 
@@ -146,18 +149,18 @@ pushes to `main` are not allowed (enforced locally by `.githooks/`). See
 
 ### Root commands
 
-| Command            | What it does                                             |
-| ------------------ | -------------------------------------------------------- |
-| `pnpm dev`         | Run every app and package in watch mode                  |
-| `pnpm build`       | Build all packages and apps (in dependency order)        |
-| `pnpm test`        | Run all test suites (Vitest)                             |
-| `pnpm lint`        | Lint every workspace (ESLint)                            |
-| `pnpm typecheck`   | Type-check every workspace (`tsc --noEmit`)              |
-| `pnpm format`      | Format the repository with Prettier                      |
-| `pnpm infra:up`    | Start PostgreSQL (`infra:down`, `infra:logs` also exist) |
-| `pnpm db:generate` | Generate a migration from schema changes                 |
-| `pnpm db:migrate`  | Apply pending migrations                                 |
-| `pnpm db:studio`   | Open Drizzle Studio                                      |
+| Command             | What it does                                            |
+| ------------------- | ------------------------------------------------------- |
+| `pnpm dev`          | Run every app and package in watch mode                 |
+| `pnpm build`        | Build all packages and apps (in dependency order)       |
+| `pnpm test`         | Run all test suites (Vitest)                            |
+| `pnpm lint`         | Lint every workspace (ESLint)                           |
+| `pnpm typecheck`    | Type-check every workspace (`tsc --noEmit`)             |
+| `pnpm format`       | Format the repository with Prettier                     |
+| `pnpm db:provision` | Create the `tms` role/database in the shared PostgreSQL |
+| `pnpm db:generate`  | Generate a migration from schema changes                |
+| `pnpm db:migrate`   | Apply pending migrations                                |
+| `pnpm db:studio`    | Open Drizzle Studio                                     |
 
 ### Running a single workspace
 
@@ -177,11 +180,10 @@ pnpm --filter @tms/web start   # next start
 
 ## Configuration
 
-| File            | Used by        | Purpose                                               |
-| --------------- | -------------- | ----------------------------------------------------- |
-| `.env`          | Docker Compose | PostgreSQL credentials and host port                  |
-| `apps/api/.env` | API            | `DATABASE_URL`, server, logging, CORS, OpenAPI toggle |
-| `apps/web/.env` | Next.js        | `API_URL` (server-side only)                          |
+| File            | Used by | Purpose                                               |
+| --------------- | ------- | ----------------------------------------------------- |
+| `apps/api/.env` | API     | `DATABASE_URL`, server, logging, CORS, OpenAPI toggle |
+| `apps/web/.env` | Next.js | `API_URL` (server-side only)                          |
 
 The API validates its environment at startup and exits with a descriptive message if anything is
 missing or invalid.
