@@ -32,6 +32,21 @@ describe('loadConfig', () => {
     expect(config.cors.origins).toEqual(['https://a.example', 'https://b.example']);
   });
 
+  it.each(['development', 'test'] as const)('enables OpenAPI by default in %s', (NODE_ENV) => {
+    expect(loadConfig({ DATABASE_URL, NODE_ENV }).openapi.enabled).toBe(true);
+  });
+
+  it('disables OpenAPI by default in production', () => {
+    expect(loadConfig({ DATABASE_URL, NODE_ENV: 'production' }).openapi.enabled).toBe(false);
+  });
+
+  it('lets an explicit OPENAPI_ENABLED override the environment default', () => {
+    const production = { DATABASE_URL, NODE_ENV: 'production' } as const;
+
+    expect(loadConfig({ ...production, OPENAPI_ENABLED: 'true' }).openapi.enabled).toBe(true);
+    expect(loadConfig({ DATABASE_URL, OPENAPI_ENABLED: 'false' }).openapi.enabled).toBe(false);
+  });
+
   it('fails fast with a readable message on invalid configuration', () => {
     expect(() => loadConfig({ DATABASE_URL: 'mysql://nope', PORT: 'abc' })).toThrow(ConfigError);
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);

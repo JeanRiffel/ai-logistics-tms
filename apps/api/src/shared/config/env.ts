@@ -19,7 +19,8 @@ const EnvSchema = z.object({
         .map((origin) => origin.trim())
         .filter(Boolean),
     ),
-  OPENAPI_ENABLED: z.stringbool().default(true),
+  // Defaults to on outside production; production requires an explicit OPENAPI_ENABLED=true.
+  OPENAPI_ENABLED: z.stringbool().optional(),
   APP_VERSION: z.string().optional(),
   npm_package_version: z.string().optional(),
 });
@@ -55,6 +56,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     log: { level: env.LOG_LEVEL, pretty: env.LOG_PRETTY ?? env.NODE_ENV === 'development' },
     database: { url: env.DATABASE_URL, poolMax: env.DATABASE_POOL_MAX },
     cors: { origins: env.CORS_ORIGINS },
-    openapi: { enabled: env.OPENAPI_ENABLED },
+    openapi: { enabled: env.OPENAPI_ENABLED ?? env.NODE_ENV !== 'production' },
   };
 }

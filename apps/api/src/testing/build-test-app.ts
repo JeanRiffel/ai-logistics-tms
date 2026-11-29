@@ -16,12 +16,16 @@ export function createFakeDatabase(): FakeDatabase {
   };
 }
 
-export async function buildTestApp(database: DatabaseConnection = createFakeDatabase()) {
+export async function buildTestApp(
+  database: DatabaseConnection = createFakeDatabase(),
+  env: NodeJS.ProcessEnv = {},
+) {
   const config = loadConfig({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     DATABASE_URL: 'postgres://test:test@localhost:5432/test',
     APP_VERSION: '1.2.3-test',
+    ...env,
   });
   return buildApp({ config, database });
 }
