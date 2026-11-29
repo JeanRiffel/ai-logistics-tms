@@ -217,7 +217,9 @@ script). See [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## 9. Planned evolution
 
-- Authentication and authorization (needed by the AI Assistant's "authorized operations").
+- Authentication and authorization (needed by the AI Assistant's "authorized operations"). Requirements
+  and pre-exposure conditions are in
+  [authentication-authorization-readiness.md](authentication-authorization-readiness.md).
 - Lint enforcement of layer direction inside modules, if review proves insufficient.
 - Generating `@tms/api-client` from the OpenAPI document once the API surface grows.
 - Transactional outbox and domain events for cross-module workflows.
