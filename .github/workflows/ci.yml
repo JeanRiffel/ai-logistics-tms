@@ -81,3 +81,18 @@ jobs:
           GITLEAKS_VERSION: 8.30.1 # pinned; the action otherwise downloads the latest release
           GITLEAKS_ENABLE_COMMENTS: 'false' # keeps the job read-only (no PR comments)
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false' # do not store reports, even redacted
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version read from "packageManager" in package.json
+
+      # Audits the committed pnpm-lock.yaml (direct and transitive, prod and dev). No install is
+      # needed and nothing is modified: the job only reads the lockfile and queries advisories.
+      # Fails on high and critical vulnerabilities; see "Dependency vulnerability scanning" in
+      # CONTRIBUTING.md for the policy. Output lists the package, patched versions and dependency path.
+      - run: pnpm audit --audit-level high

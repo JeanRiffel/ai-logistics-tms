@@ -16,7 +16,7 @@ changes, documentation, formatting or fixes.
    ```
 
 2. Commit on the branch, push it, and open a pull request against `main`.
-3. CI must be green (`lint`, `typecheck`, `test`, `build`, migration check, secret scan) before merging.
+3. CI must be green (`lint`, `typecheck`, `test`, `build`, migration check, secret scan, dependency audit) before merging.
 4. After merging, delete the branch.
 
 Never force-push to `main`, and never rewrite its history.
@@ -96,3 +96,23 @@ If a scan reports a **real** secret:
 
 If it is a false positive, prefer changing the code or fixture so it no longer looks like a secret. Use an
 allowlist entry only as a last resort.
+
+## Dependency vulnerability scanning
+
+CI runs `pnpm audit --audit-level high` (job **Dependency audit**) on every pull request and on pushes
+to `main`. It audits the committed `pnpm-lock.yaml` — direct and transitive dependencies, production and
+development — without installing anything or changing versions or the lockfile.
+
+**Policy**
+
+- **High and critical** vulnerabilities fail the job. **Moderate and low** are not blocking; run
+  `pnpm audit` locally to review them.
+- Each finding names the vulnerable package, the patched versions and the dependency path. Fix it by
+  upgrading the package (or the direct dependency that pulls it in), then commit the updated lockfile.
+- If no fix exists or the vulnerable code path is not reachable, add the advisory to
+  `pnpm.auditConfig.ignoreGhsas` in the root `package.json` in the same pull request, with the reason in
+  the PR description. Never ignore an advisory without a written justification.
+- Dependencies are never upgraded automatically by CI.
+
+Because the audit queries a live advisory database, a pull request can fail on a newly published advisory
+even if it did not touch dependencies. Treat that as a real finding and fix it in its own pull request.
