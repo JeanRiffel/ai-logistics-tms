@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { RuleTester } from 'eslint';
+import tseslint from 'typescript-eslint';
 import { describe, it } from 'vitest';
 import moduleBoundaries from './module-boundaries.js';
 
@@ -10,6 +11,68 @@ RuleTester.itOnly = it.only;
 const src = (file) => path.resolve(import.meta.dirname, '../src', file);
 const ruleTester = new RuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+});
+
+const tsRuleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
+const shipments = src('modules/shipments/application/dispatch.ts');
+const carriersDomain = src('modules/carriers/domain/carrier.js');
+
+tsRuleTester.run('module-boundaries (TypeScript syntax)', moduleBoundaries, {
+  valid: [
+    {
+      name: 'type import through the public entry point',
+      filename: shipments,
+      code: "import type { CarriersApi } from '../../carriers/index.js';",
+    },
+    {
+      name: 'workspace package imports are untouched',
+      filename: shipments,
+      code: "import type { CreateOrder } from '@tms/shared'; import { z } from 'zod';",
+    },
+    {
+      name: 'absolute import of a module entry point',
+      filename: shipments,
+      code: `import { carriersApi } from '${src('modules/carriers/index.ts')}';`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'deep type-only import',
+      filename: shipments,
+      code: "import type { Carrier } from '../../carriers/domain/carrier.js';",
+      errors: [{ messageId: 'deepImport' }],
+    },
+    {
+      name: 're-export from another module internals',
+      filename: shipments,
+      code: "export { Carrier } from '../../carriers/domain/carrier.js';",
+      errors: [{ messageId: 'deepImport' }],
+    },
+    {
+      name: 'import() type query',
+      filename: shipments,
+      code: "type C = import('../../carriers/domain/carrier.js').Carrier;",
+      errors: [{ messageId: 'deepImport' }],
+    },
+    {
+      name: 'import = require',
+      filename: shipments,
+      code: "import carrier = require('../../carriers/domain/carrier.js');",
+      errors: [{ messageId: 'deepImport' }],
+    },
+    {
+      name: 'absolute path deep import',
+      filename: shipments,
+      code: `import { Carrier } from '${carriersDomain}';`,
+      errors: [{ messageId: 'deepImport' }],
+    },
+    {
+      name: 'shared importing a module by absolute path',
+      filename: src('shared/database/database.ts'),
+      code: `import { ordersModule } from '${src('modules/orders/index.ts')}';`,
+      errors: [{ messageId: 'sharedImportsModule' }],
+    },
+  ],
 });
 
 ruleTester.run('module-boundaries', moduleBoundaries, {

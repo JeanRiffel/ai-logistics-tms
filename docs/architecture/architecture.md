@@ -140,7 +140,11 @@ going through HTTP.
 | `no-restricted-imports` on `domain/` | 5                                                                                                        |
 
 `architecture/module-boundaries` is a ~100-line local rule (`apps/api/eslint/module-boundaries.js`,
-with tests) that resolves relative import paths, which plain string patterns cannot do reliably. It
+with tests) that resolves relative and absolute import paths, which plain string patterns cannot do
+reliably. It covers `import`, `export … from`, `import()`, `import type`, `import('…')` type queries
+and `import x = require()`. The project defines **no path aliases** (no tsconfig `paths`, no
+`package.json` `imports`; resolution is NodeNext), so aliases cannot bypass the rule today — adding
+one requires teaching the rule to resolve it first. It
 was preferred over a dependency-analysis tool for its simplicity. Not enforced by lint: layer
 direction inside a module (e.g. `domain` importing `infrastructure`) — covered by review for now.
 
