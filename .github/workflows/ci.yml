@@ -60,3 +60,24 @@ jobs:
             echo "::error::Module schemas changed without a committed migration. Run 'pnpm db:generate' and commit apps/api/drizzle/."
             exit 1
           fi
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history so the scanned commit range is available
+
+      # Pull requests scan the PR's commits; pushes to main scan the pushed commits.
+      # Findings are always redacted in the log, and the job fails when a secret is detected.
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.30.1 # pinned; the action otherwise downloads the latest release
+          GITLEAKS_ENABLE_COMMENTS: 'false' # keeps the job read-only (no PR comments)
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false' # do not store reports, even redacted
