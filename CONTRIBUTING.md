@@ -71,7 +71,9 @@ Schema changes must include the generated migration (`pnpm db:generate`). See
 ## Secret scanning
 
 CI runs [Gitleaks](https://github.com/gitleaks/gitleaks) (job **Secret scan**) on every pull request
-and on pushes to `main`. A detected secret fails the job; findings are redacted in the log. Configuration
+and on pushes to `main`, always scanning the **full git history** of the checked-out ref with a pinned,
+checksum-verified Gitleaks binary (bump the version and SHA-256 together in `ci.yml`). A detected secret
+fails the job; findings are redacted in the log. Configuration
 lives in [`.gitleaks.toml`](.gitleaks.toml): default rules stay on, and the only allowlist entry is the
 documented local-development placeholder `postgres://tms:tms@localhost:5432/tms` in
 `apps/api/.env.example` and the config test. Do not widen it with broad paths or patterns; add a new
