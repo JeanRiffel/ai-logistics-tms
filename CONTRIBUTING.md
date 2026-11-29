@@ -16,7 +16,7 @@ changes, documentation, formatting or fixes.
    ```
 
 2. Commit on the branch, push it, and open a pull request against `main`.
-3. CI must be green (`lint`, `typecheck`, `test`, `build`, migration check) before merging.
+3. CI must be green (`lint`, `typecheck`, `test`, `build`, migration check, secret scan) before merging.
 4. After merging, delete the branch.
 
 Never force-push to `main`, and never rewrite its history.
@@ -67,3 +67,32 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 Schema changes must include the generated migration (`pnpm db:generate`). See
 [CLAUDE.md](CLAUDE.md) for the full working agreement and coding conventions.
+
+## Secret scanning
+
+CI runs [Gitleaks](https://github.com/gitleaks/gitleaks) (job **Secret scan**) on every pull request
+and on pushes to `main`. A detected secret fails the job; findings are redacted in the log. Configuration
+lives in [`.gitleaks.toml`](.gitleaks.toml): default rules stay on, and the only allowlist entry is the
+documented local-development placeholder `postgres://tms:tms@localhost:5432/tms` in
+`apps/api/.env.example` and the config test. Do not widen it with broad paths or patterns; add a new
+entry only for a value that is provably not a secret, and justify it in the file.
+
+Run it locally before pushing (install Gitleaks from its
+[releases](https://github.com/gitleaks/gitleaks/releases)):
+
+```bash
+gitleaks git --redact --verbose .        # scan the full git history
+gitleaks dir --redact --verbose .        # scan the working tree, including uncommitted files
+```
+
+If a scan reports a **real** secret:
+
+1. Treat it as compromised, even if the commit was never merged: revoke or rotate it at the provider
+   first. Removing it from git does not make it safe again.
+2. Remove it from the code and load it through validated configuration (`shared/config/env.ts`).
+3. If it reached a pushed branch or `main`, rewriting history is a separate, deliberate decision —
+   ask the repository owner. Never force-push to `main`.
+4. Record what was exposed and when it was rotated in the pull request.
+
+If it is a false positive, prefer changing the code or fixture so it no longer looks like a secret. Use an
+allowlist entry only as a last resort.

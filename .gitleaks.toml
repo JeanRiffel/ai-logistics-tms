@@ -1,0 +1,17 @@
+# Gitleaks configuration. Default rules stay fully enabled; the allowlist below is deliberately narrow.
+title = "ai-logistics-tms"
+
+[extend]
+useDefault = true
+
+# The only allowed value is the documented local-development placeholder credential
+# (role/password "tms" on a local database). It is not a real secret. Anything else —
+# including any other credential in these same files — is still reported.
+[[allowlists]]
+description = "Local development placeholder database URL used in examples and test fixtures"
+condition = "AND"
+paths = [
+  '''^apps/api/\.env\.example$''',
+  '''^apps/api/src/shared/config/env\.test\.ts$''',
+]
+regexes = ['''postgres://tms:tms@localhost:5432/tms''']
