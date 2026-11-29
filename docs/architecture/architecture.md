@@ -186,13 +186,15 @@ direction inside a module (e.g. `domain` importing `infrastructure`) — covered
 
 ## 6. Configuration and environments
 
-| File             | Consumer       | Contents                                         |
-| ---------------- | -------------- | ------------------------------------------------ |
-| `/.env`          | Docker Compose | Infrastructure: container credentials, host port |
-| `/apps/api/.env` | API            | Application: `DATABASE_URL`, port, logging, CORS |
-| `/apps/web/.env` | Next.js        | `API_URL`                                        |
+| File             | Consumer | Contents                                         |
+| ---------------- | -------- | ------------------------------------------------ |
+| `/apps/api/.env` | API      | Application: `DATABASE_URL`, port, logging, CORS |
+| `/apps/web/.env` | Next.js  | `API_URL`                                        |
 
-Each has a committed `.env.example`. Applications never read infrastructure variables directly.
+Each has a committed `.env.example`. PostgreSQL is not owned by this repository: local development
+uses the single shared instance from
+[backend-engineering-lab](https://github.com/JeanRiffel/backend-engineering-lab), where
+`pnpm db:provision` creates this project's dedicated `tms` role and database.
 
 ## 7. Testing strategy
 

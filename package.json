@@ -15,9 +15,7 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "infra:up": "docker compose up -d --wait",
-    "infra:down": "docker compose down",
-    "infra:logs": "docker compose logs -f",
+    "db:provision": "bash infrastructure/postgres/provision.sh",
     "db:generate": "pnpm --filter @tms/api db:generate",
     "db:migrate": "pnpm --filter @tms/api db:migrate",
     "db:studio": "pnpm --filter @tms/api db:studio"

@@ -5,7 +5,8 @@ the linked docs — read them before structural changes.
 
 - Architecture: [docs/architecture/architecture.md](docs/architecture/architecture.md)
 - Decisions: [ADR-001 Modular monolith + monorepo](docs/architecture/decisions/ADR-001-modular-monolith-and-monorepo.md),
-  [ADR-002 Schema per module](docs/architecture/decisions/ADR-002-database-schema-per-module.md)
+  [ADR-002 Schema per module](docs/architecture/decisions/ADR-002-database-schema-per-module.md),
+  [ADR-003 Shared local PostgreSQL](docs/architecture/decisions/ADR-003-shared-local-postgresql.md)
 - Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
 
 ## Product
@@ -85,7 +86,7 @@ packages/config                 tsconfig + ESLint presets
 ```bash
 pnpm dev | build | test | lint | typecheck     # all workspaces via Turborepo
 pnpm format                                    # Prettier
-pnpm infra:up / infra:down                     # PostgreSQL in Docker (host port 5433)
+pnpm db:provision                              # create tms role/database in the shared lab PostgreSQL
 pnpm db:generate                               # migration from module schema changes (commit it)
 pnpm db:migrate                                # apply migrations
 pnpm --filter @tms/api test:watch              # single workspace

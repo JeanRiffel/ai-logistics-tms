@@ -7,6 +7,7 @@ change a decision, write a new ADR that supersedes the old one and update the ol
 | --------------------------------------------------- | -------------------------------- | -------- |
 | [ADR-001](ADR-001-modular-monolith-and-monorepo.md) | Modular Monolith and Monorepo    | Accepted |
 | [ADR-002](ADR-002-database-schema-per-module.md)    | One PostgreSQL schema per module | Accepted |
+| [ADR-003](ADR-003-shared-local-postgresql.md)       | Shared local PostgreSQL (lab)    | Accepted |
 
 ## Template
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './env.js';
 
-const DATABASE_URL = 'postgres://tms:tms@localhost:5433/tms';
+const DATABASE_URL = 'postgres://tms:tms@localhost:5432/tms';
 
 describe('loadConfig', () => {
   it('applies defaults', () => {
