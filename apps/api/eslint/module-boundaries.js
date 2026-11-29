@@ -6,7 +6,15 @@ import path from 'node:path';
  *
  * Relative import paths are resolved against the importing file, so the rule knows precisely which
  * module both sides belong to (string patterns alone cannot tell `../domain` in the same module from
- * `../../carriers/domain` in another one).
+ * `../../carriers/domain` in another one). Absolute file paths are resolved the same way.
+ *
+ * Checked syntaxes: `import`, `export … from`, `import()`, `import type`, `import('…')` type
+ * queries and `import x = require('…')`.
+ *
+ * Bare specifiers are ignored: packages (`fastify`, `@tms/shared`) are not module imports. The
+ * project defines no path aliases (no tsconfig `paths`, no package.json `imports`; resolution is
+ * NodeNext), so an alias cannot reach `src/modules` today. If one is ever added, resolve it here
+ * and add tests, otherwise it would silently bypass this rule.
  *
  *   1. Code outside module X may only import X through `modules/X/index.ts`.
  *   2. `src/shared/**` must not import anything from `src/modules/**`.
@@ -37,6 +45,11 @@ function locateModule(file) {
   return { name, inner: rest.join('/') };
 }
 
+/** @param {any} node @returns {unknown} */
+function literalValue(node) {
+  return node?.type === 'Literal' ? node.value : undefined;
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 const moduleBoundaries = {
   meta: {
@@ -65,7 +78,9 @@ const moduleBoundaries = {
      * @param {boolean} isReexport
      */
     function check(node, source, isReexport) {
-      if (typeof source !== 'string' || !source.startsWith('.')) return;
+      if (typeof source !== 'string') return;
+      const isRelative = source.startsWith('.');
+      if (!isRelative && !path.isAbsolute(source)) return;
       const target = path.resolve(path.dirname(importer), source);
 
       if (importerIsShared && (target === MODULES_DIR || isInside(MODULES_DIR, target))) {
@@ -98,6 +113,10 @@ const moduleBoundaries = {
       ExportNamedDeclaration: (node) => node.source && check(node, node.source.value, true),
       ImportExpression: (node) =>
         node.source.type === 'Literal' && check(node, node.source.value, false),
+      // TypeScript-only syntaxes (visited when parsed with @typescript-eslint/parser).
+      TSImportType: (node) =>
+        check(node, literalValue(node.argument?.literal ?? node.argument), false),
+      TSExternalModuleReference: (node) => check(node, literalValue(node.expression), false),
     };
   },
 };
