@@ -66,9 +66,11 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
       try {
         response = await fetchImpl(url, { method, headers, body, signal });
       } catch (cause) {
+        // The message never includes the URL (it may carry internal hosts or credentials).
+        // Diagnostics stay available server-side through `cause`.
         const timedOut = timeoutSignal.aborted;
         throw new ApiClientError(
-          timedOut ? `Request timed out after ${timeoutMs}ms` : `Network error calling ${url}`,
+          timedOut ? `Request timed out after ${timeoutMs}ms` : 'Network error calling the API',
           {
             status: 0,
             code: timedOut ? ClientErrorCode.Timeout : ClientErrorCode.NetworkError,

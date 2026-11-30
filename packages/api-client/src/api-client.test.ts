@@ -72,4 +72,31 @@ describe('createApiClient', () => {
       code: ClientErrorCode.NetworkError,
     });
   });
+
+  it('does not leak the base URL or credentials in network error messages', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError('fetch failed'));
+    const client = createApiClient({ baseUrl: 'http://user:secret@api.internal:3333', fetch });
+
+    const error = await client.health.check().catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: ClientErrorCode.NetworkError });
+    expect((error as Error).message).not.toMatch(/api\.internal|3333|secret/);
+  });
+
+  it('reports timeouts with a dedicated code and no URL in the message', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('x', 'AbortError')),
+          );
+        }),
+    );
+    const client = createApiClient({ baseUrl: 'http://api.internal:3333', fetch, timeoutMs: 10 });
+
+    const error = await client.health.check().catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: ClientErrorCode.Timeout });
+    expect((error as Error).message).not.toMatch(/api\.internal|3333/);
+  });
 });
