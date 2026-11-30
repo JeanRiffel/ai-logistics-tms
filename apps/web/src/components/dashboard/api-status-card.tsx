@@ -1,4 +1,5 @@
-import { ApiClientError, type HealthCheckResponse } from '@tms/api-client';
+import type { HealthCheckResponse } from '@tms/api-client';
+import { describeApiFailure } from '@/lib/api/public-error';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,8 +13,9 @@ async function loadHealth(): Promise<HealthResult> {
   try {
     return { ok: true, health: await api.health.check() };
   } catch (error) {
-    const reason = error instanceof ApiClientError ? error.message : 'Unknown error';
-    return { ok: false, reason };
+    // Detailed error stays in server logs; only a generic reason reaches the browser.
+    console.error('Failed to load API health', error);
+    return { ok: false, reason: describeApiFailure(error) };
   }
 }
 
