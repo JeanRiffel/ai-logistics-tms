@@ -4,6 +4,7 @@ Domain-Driven Design artifacts: ubiquitous language glossary, bounded context ma
 invariants and domain events for each module (Orders, Carriers, Freight, Shipments, Tracking,
 Occurrences, AI Assistant).
 
-| Document                                                  | Purpose                                                                 |
-| --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [Logistics domain overview](logistics-domain-overview.md) | Target operation, actors, lifecycle, assumptions and out-of-scope items |
+| Document                                                     | Purpose                                                                 |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| [Logistics domain overview](logistics-domain-overview.md)    | Target operation, actors, lifecycle, assumptions and out-of-scope items |
+| [Bounded contexts and module ownership](bounded-contexts.md) | Context map, responsibilities, resolved overlaps and integration points |
