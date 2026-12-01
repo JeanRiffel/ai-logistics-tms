@@ -12,6 +12,72 @@ import { createMockQuoteProvider } from './infrastructure/providers/mock-quote-p
 
 const DEFAULT_PROVIDER_TIMEOUT_MS = 5000;
 
+/** The quote chosen for a quotation. A copy, never the domain entity. */
+export interface SelectedQuote {
+  quoteId: string;
+  carrierId: string;
+  serviceCode: string;
+  serviceName: string;
+  priceCents: number;
+  leadTimeBusinessDays: number;
+  validUntil: Date;
+}
+
+/** What other modules may know about a quotation: its order, parcel snapshot and chosen quote. */
+export interface QuotationSummary {
+  id: string;
+  orderId: string;
+  status: 'requested' | 'quoted' | 'selected' | 'no_quote' | 'expired';
+  request: {
+    destinationCep: string;
+    weightGrams: number;
+    lengthMm: number;
+    widthMm: number;
+    heightMm: number;
+    declaredValueCents: number;
+  };
+  /** `null` until a quote is selected. */
+  selectedQuote: SelectedQuote | null;
+}
+
+/** Public API for in-process use by other modules (Shipments). */
+export interface FreightApi {
+  /** Resolves a quotation by id, or `null` when it does not exist. */
+  findQuotation(id: string): Promise<QuotationSummary | null>;
+}
+
+export function createFreightApi(options: {
+  db: Database;
+  repository?: QuotationRepository;
+}): FreightApi {
+  const quotations = options.repository ?? createDrizzleQuotationRepository(options.db);
+  return {
+    async findQuotation(id) {
+      const quotation = await quotations.findById(id);
+      if (!quotation) return null;
+      const { quotes, selectedQuoteId, request, status } = quotation.snapshot();
+      const chosen = quotes.find((quote) => quote.id === selectedQuoteId);
+      return {
+        id: quotation.id,
+        orderId: quotation.orderId,
+        status,
+        request,
+        selectedQuote: chosen
+          ? {
+              quoteId: chosen.id,
+              carrierId: chosen.carrierId,
+              serviceCode: chosen.serviceCode,
+              serviceName: chosen.serviceName,
+              priceCents: chosen.priceCents as number,
+              leadTimeBusinessDays: chosen.leadTimeBusinessDays as number,
+              validUntil: chosen.validUntil as Date,
+            }
+          : null,
+      };
+    },
+  };
+}
+
 export interface FreightModuleOptions {
   db: Database;
   /** Other modules, consumed only through their public APIs. */

@@ -1,0 +1,81 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { Database } from '../../shared/database/database.js';
+import type { CarriersApi } from '../carriers/index.js';
+import type { FreightApi } from '../freight/index.js';
+import type { OrdersApi } from '../orders/index.js';
+import {
+  makeShipmentUseCases,
+  type ShipmentUseCaseDeps,
+} from './application/shipment-use-cases.js';
+import type { ProgressStatus, ShipmentStatus } from './domain/shipment.js';
+import type { ShipmentRepository } from './domain/shipment.repository.js';
+import { shipmentsRoutes } from './http/shipments.routes.js';
+import { createDrizzleShipmentRepository } from './infrastructure/persistence/drizzle-shipment.repository.js';
+
+/** What other modules may know about a shipment. A copy, never the domain entity. */
+export interface ShipmentSummary {
+  id: string;
+  orderId: string;
+  carrierId: string;
+  trackingCode: string | null;
+  status: ShipmentStatus;
+}
+
+/** Public API for in-process use by other modules (Tracking). */
+export interface ShipmentsApi {
+  /** Resolves a shipment by id, or `null` when it does not exist. */
+  findShipment(id: string): Promise<ShipmentSummary | null>;
+  /**
+   * Moves a dispatched shipment along the carrier's progress (`in_transit`, `out_for_delivery`,
+   * `delivered`, `returning`, `returned`, `lost`). Throws `NotFoundError`, or a business rule
+   * error `SHIPMENT_INVALID_TRANSITION` when the move is not allowed from the current status.
+   */
+  advanceShipment(id: string, to: ProgressStatus): Promise<void>;
+}
+
+export interface ShipmentsModuleOptions {
+  db: Database;
+  /** Other modules, consumed only through their public APIs. */
+  orders: Pick<OrdersApi, 'findOrder' | 'markShipped'>;
+  carriers: Pick<CarriersApi, 'findCarrier'>;
+  freight: Pick<FreightApi, 'findQuotation'>;
+  /** Replaces the PostgreSQL adapter. Used by tests to avoid I/O. */
+  repository?: ShipmentRepository;
+}
+
+function buildDeps(options: ShipmentsModuleOptions): ShipmentUseCaseDeps {
+  return {
+    shipments: options.repository ?? createDrizzleShipmentRepository(options.db),
+    orders: options.orders,
+    carriers: options.carriers,
+    freight: options.freight,
+    newId: randomUUID,
+    now: () => new Date(),
+  };
+}
+
+export function createShipmentsApi(options: ShipmentsModuleOptions): ShipmentsApi {
+  const deps = buildDeps(options);
+  const useCases = makeShipmentUseCases(deps);
+  return {
+    async findShipment(id) {
+      const shipment = await deps.shipments.findById(id);
+      if (!shipment) return null;
+      const { orderId, carrierId, trackingCode, status } = shipment.snapshot();
+      return { id, orderId, carrierId, trackingCode, status };
+    },
+    advanceShipment: (id, to) => useCases.advanceShipment({ id, to }),
+  };
+}
+
+/** Module entry point: wires the module's dependencies and mounts its HTTP adapter. */
+export const shipmentsModule: FastifyPluginAsyncZod<ShipmentsModuleOptions> = async (
+  app,
+  options,
+) => {
+  await app.register(shipmentsRoutes, { useCases: makeShipmentUseCases(buildDeps(options)) });
+};
+
+export type { ProgressStatus } from './domain/shipment.js';
+export type { ShipmentRepository } from './domain/shipment.repository.js';
