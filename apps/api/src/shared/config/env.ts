@@ -2,6 +2,36 @@ import { z } from 'zod';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
+/**
+ * TRUST_PROXY: which proxies may set the client IP via `X-Forwarded-For`.
+ * `false` (default) trusts none; an integer is a hop count; otherwise a comma-separated list of
+ * trusted proxy IPs/CIDRs. A blanket `true` is rejected: it lets any client spoof its IP.
+ */
+const TrustProxySchema = z
+  .string()
+  .default('false')
+  .transform((value, ctx): boolean | number | string[] => {
+    const raw = value.trim();
+    if (raw === '' || raw === 'false') return false;
+    if (raw === 'true') {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Use a hop count or a list of trusted proxy IPs/CIDRs; "true" trusts every client',
+      });
+      return z.NEVER;
+    }
+    if (/^\d+$/.test(raw)) return Number(raw);
+    const entries = raw
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    if (!entries.every((entry) => /^[0-9a-fA-F:.]+(\/\d{1,3})?$/.test(entry))) {
+      ctx.addIssue({ code: 'custom', message: 'Must be a hop count or a list of IPs/CIDRs' });
+      return z.NEVER;
+    }
+    return entries;
+  });
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().min(1).default('0.0.0.0'),
@@ -21,6 +51,10 @@ const EnvSchema = z.object({
     ),
   // Defaults to on outside production; production requires an explicit OPENAPI_ENABLED=true.
   OPENAPI_ENABLED: z.stringbool().optional(),
+  RATE_LIMIT_ENABLED: z.stringbool().default(true),
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+  TRUST_PROXY: TrustProxySchema,
   APP_VERSION: z.string().optional(),
   npm_package_version: z.string().optional(),
 });
@@ -36,6 +70,9 @@ export interface AppConfig {
   database: { url: string; poolMax: number };
   cors: { origins: string[] };
   openapi: { enabled: boolean };
+  rateLimit: { enabled: boolean; max: number; windowSeconds: number };
+  /** Passed to Fastify's `trustProxy`: false, a hop count, or trusted proxy IPs/CIDRs. */
+  trustProxy: boolean | number | string[];
 }
 
 export class ConfigError extends Error {
@@ -57,5 +94,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     database: { url: env.DATABASE_URL, poolMax: env.DATABASE_POOL_MAX },
     cors: { origins: env.CORS_ORIGINS },
     openapi: { enabled: env.OPENAPI_ENABLED ?? env.NODE_ENV !== 'production' },
+    rateLimit: {
+      enabled: env.RATE_LIMIT_ENABLED,
+      max: env.RATE_LIMIT_MAX,
+      windowSeconds: env.RATE_LIMIT_WINDOW_SECONDS,
+    },
+    trustProxy: env.TRUST_PROXY,
   };
 }
