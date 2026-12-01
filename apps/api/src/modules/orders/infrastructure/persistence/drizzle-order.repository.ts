@@ -1,0 +1,67 @@
+import { and, count, desc, eq } from 'drizzle-orm';
+import type { Database } from '../../../../shared/database/database.js';
+import { duplicateOrder } from '../../domain/order-errors.js';
+import { Order } from '../../domain/order.js';
+import type {
+  ListOrdersCriteria,
+  OrderPage,
+  OrderRepository,
+} from '../../domain/order.repository.js';
+import { orders } from './orders.schema.js';
+
+const UNIQUE_VIOLATION = '23505';
+
+function isUniqueViolation(error: unknown): boolean {
+  // postgres.js exposes the SQLSTATE as `code`; Drizzle may wrap it and keep it in `cause`.
+  for (let current = error; current instanceof Error; current = current.cause) {
+    if ((current as { code?: unknown }).code === UNIQUE_VIOLATION) return true;
+  }
+  return false;
+}
+
+export function createDrizzleOrderRepository(db: Database): OrderRepository {
+  return {
+    async add(order) {
+      try {
+        await db.insert(orders).values(order.snapshot());
+      } catch (error) {
+        if (isUniqueViolation(error)) throw duplicateOrder();
+        throw error;
+      }
+    },
+
+    async save(order) {
+      const { id, status, updatedAt } = order.snapshot();
+      await db.update(orders).set({ status, updatedAt }).where(eq(orders.id, id));
+    },
+
+    async findById(id) {
+      const [row] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+      return row ? Order.restore(row) : null;
+    },
+
+    async findBySourceReference(source, externalReference) {
+      const [row] = await db
+        .select()
+        .from(orders)
+        .where(and(eq(orders.source, source), eq(orders.externalReference, externalReference)))
+        .limit(1);
+      return row ? Order.restore(row) : null;
+    },
+
+    async list({ status, limit, offset }: ListOrdersCriteria): Promise<OrderPage> {
+      const where = status === undefined ? undefined : eq(orders.status, status);
+      const [rows, [totals]] = await Promise.all([
+        db
+          .select()
+          .from(orders)
+          .where(where)
+          .orderBy(desc(orders.receivedAt), orders.id)
+          .limit(limit)
+          .offset(offset),
+        db.select({ total: count() }).from(orders).where(where),
+      ]);
+      return { items: rows.map((row) => Order.restore(row)), total: totals?.total ?? 0 };
+    },
+  };
+}

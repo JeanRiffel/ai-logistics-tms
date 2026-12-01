@@ -6,3 +6,4 @@ contracts and acceptance criteria. One file per feature, e.g. `orders-001-import
 | Specification                                                       | Status                    |
 | ------------------------------------------------------------------- | ------------------------- |
 | [Carriers 001 — Carrier registry](carriers-001-carrier-registry.md) | Implemented (MVP profile) |
+| [Orders 001 — Order intake](orders-001-order-intake.md)             | Implemented (MVP profile) |
