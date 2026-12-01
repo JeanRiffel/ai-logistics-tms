@@ -14,6 +14,8 @@ describe('loadConfig', () => {
       database: { url: DATABASE_URL, poolMax: 10 },
       cors: { origins: ['http://localhost:3000'] },
       openapi: { enabled: true },
+      rateLimit: { enabled: true, max: 100, windowSeconds: 60 },
+      trustProxy: false,
     });
   });
 
@@ -45,6 +47,33 @@ describe('loadConfig', () => {
 
     expect(loadConfig({ ...production, OPENAPI_ENABLED: 'true' }).openapi.enabled).toBe(true);
     expect(loadConfig({ DATABASE_URL, OPENAPI_ENABLED: 'false' }).openapi.enabled).toBe(false);
+  });
+
+  it('parses rate limit settings', () => {
+    const config = loadConfig({
+      DATABASE_URL,
+      RATE_LIMIT_ENABLED: 'false',
+      RATE_LIMIT_MAX: '20',
+      RATE_LIMIT_WINDOW_SECONDS: '10',
+    });
+
+    expect(config.rateLimit).toEqual({ enabled: false, max: 20, windowSeconds: 10 });
+  });
+
+  it.each(['0', '-1', 'abc'])('rejects RATE_LIMIT_MAX=%s', (RATE_LIMIT_MAX) => {
+    expect(() => loadConfig({ DATABASE_URL, RATE_LIMIT_MAX })).toThrow(/RATE_LIMIT_MAX/);
+  });
+
+  it.each([
+    ['1', 1],
+    ['10.0.0.0/8, 127.0.0.1', ['10.0.0.0/8', '127.0.0.1']],
+    ['false', false],
+  ])('parses TRUST_PROXY=%s', (TRUST_PROXY, expected) => {
+    expect(loadConfig({ DATABASE_URL, TRUST_PROXY }).trustProxy).toEqual(expected);
+  });
+
+  it.each(['true', 'nonsense'])('rejects TRUST_PROXY=%s', (TRUST_PROXY) => {
+    expect(() => loadConfig({ DATABASE_URL, TRUST_PROXY })).toThrow(/TRUST_PROXY/);
   });
 
   it('fails fast with a readable message on invalid configuration', () => {
