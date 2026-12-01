@@ -180,10 +180,10 @@ pnpm --filter @tms/web start   # next start
 
 ## Configuration
 
-| File            | Used by | Purpose                                               |
-| --------------- | ------- | ----------------------------------------------------- |
-| `apps/api/.env` | API     | `DATABASE_URL`, server, logging, CORS, OpenAPI toggle |
-| `apps/web/.env` | Next.js | `API_URL` (server-side only)                          |
+| File            | Used by | Purpose                                                                            |
+| --------------- | ------- | ---------------------------------------------------------------------------------- |
+| `apps/api/.env` | API     | `DATABASE_URL`, server, logging, CORS, OpenAPI toggle, rate limit, trusted proxies |
+| `apps/web/.env` | Next.js | `API_URL` (server-side only)                                                       |
 
 The API validates its environment at startup and exits with a descriptive message if anything is
 missing or invalid.

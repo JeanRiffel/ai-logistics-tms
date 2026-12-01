@@ -9,15 +9,24 @@ import type { AppDependencies } from './app-dependencies.js';
 import { registerModules } from './modules/index.js';
 import { errorHandler, notFoundHandler } from './shared/http/error-handler.js';
 import { registerOpenApi } from './shared/http/openapi.js';
+import { registerRateLimit } from './shared/http/rate-limit.js';
 import { generateRequestId, REQUEST_ID_HEADER } from './shared/http/request-id.js';
 import type { AppInstance } from './shared/http/types.js';
 import { buildLoggerOptions } from './shared/logging/logger.js';
+
+/** Fastify's typings do not accept a hop count directly; the equivalent trust function does. */
+function toFastifyTrustProxy(
+  trustProxy: AppDependencies['config']['trustProxy'],
+): boolean | string[] | ((address: string, hop: number) => boolean) {
+  return typeof trustProxy === 'number' ? (_address, hop) => hop < trustProxy : trustProxy;
+}
 
 /** Builds a fully configured Fastify instance without starting to listen. */
 export async function buildApp(deps: AppDependencies): Promise<AppInstance> {
   const app = Fastify({
     logger: buildLoggerOptions(deps.config.log),
     genReqId: generateRequestId,
+    trustProxy: toFastifyTrustProxy(deps.config.trustProxy),
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
@@ -33,6 +42,10 @@ export async function buildApp(deps: AppDependencies): Promise<AppInstance> {
     origin: deps.config.cors.origins,
     exposedHeaders: [REQUEST_ID_HEADER],
   });
+
+  if (deps.config.rateLimit.enabled) {
+    await registerRateLimit(app, deps.config.rateLimit);
+  }
 
   if (deps.config.openapi.enabled) {
     await registerOpenApi(app, deps.config);
