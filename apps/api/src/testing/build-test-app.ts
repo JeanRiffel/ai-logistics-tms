@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { buildApp } from '../app.js';
+import type { AppDependencies } from '../app-dependencies.js';
 import { loadConfig } from '../shared/config/env.js';
 import type { Database, DatabaseConnection } from '../shared/database/database.js';
 
@@ -19,6 +20,7 @@ export function createFakeDatabase(): FakeDatabase {
 export async function buildTestApp(
   database: DatabaseConnection = createFakeDatabase(),
   env: NodeJS.ProcessEnv = {},
+  adapterOverrides: AppDependencies['adapterOverrides'] = {},
 ) {
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -27,5 +29,5 @@ export async function buildTestApp(
     APP_VERSION: '1.2.3-test',
     ...env,
   });
-  return buildApp({ config, database });
+  return buildApp({ config, database, adapterOverrides });
 }

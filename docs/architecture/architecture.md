@@ -81,7 +81,8 @@ apps/api/src/
 ├── modules/
 │   ├── index.ts         # Module registry — the only file that knows every module
 │   ├── health/          # Operational module; reference implementation of the layout below
-│   └── <module>/        # orders, carriers, freight, shipments, tracking, occurrences, ai-assistant
+│   ├── carriers/        # First business module; reference for persisted modules
+│   └── <module>/        # orders, freight, shipments, tracking, occurrences, ai-assistant
 ├── shared/              # Technical cross-cutting concerns only — no business logic
 │   ├── config/          # Zod-validated environment → typed AppConfig
 │   ├── database/        # Connection pool and schema-agnostic Drizzle client
@@ -204,15 +205,22 @@ uses the single shared instance from
   network, exercise validation, serialization and error handling for real.
 - **Architecture rule tests**: the boundary lint rule has its own `RuleTester` suite
   (`apps/api/eslint/module-boundaries.test.js`).
-- **Integration tests** against a real PostgreSQL will be added with the first module that persists
-  data.
+- **Integration tests** against a real PostgreSQL for persistence adapters
+  (`*.integration.test.ts`, e.g. the Carriers repository). They apply the committed migrations to the
+  database in `TEST_DATABASE_URL` — an empty throwaway database, never the development one — and are
+  skipped when it is unset locally. In CI a missing `TEST_DATABASE_URL` fails the run. Locally:
+  `docker run --rm -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test -p 127.0.0.1:55432:5432 postgres:17-alpine`
+  and `TEST_DATABASE_URL=postgres://test:test@127.0.0.1:55432/test pnpm --filter @tms/api test`.
+- **Module HTTP tests** swap the persistence adapter for an in-memory one through
+  `AppDependencies.adapterOverrides`, so routes are tested without a database.
 
 ## 8. Continuous integration
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: `pnpm install
 --frozen-lockfile`, then `lint`, `typecheck`, `test`, `build`, and a migration consistency check —
 `drizzle-kit check` plus regenerating migrations, which must produce no changes (a schema edit without
-a committed migration fails the build). No PostgreSQL service is needed until integration tests exist.
+a committed migration fails the build). The job also starts a throwaway PostgreSQL service and sets `TEST_DATABASE_URL` so the persistence
+integration tests run.
 
 All changes reach `main` through pull requests from short-lived branches; direct commits and pushes to
 `main` are rejected locally by the versioned hooks in `.githooks/` (enabled via the root `prepare`
