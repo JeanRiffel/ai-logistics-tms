@@ -118,3 +118,23 @@ development — without installing anything or changing versions or the lockfile
 
 Because the audit queries a live advisory database, a pull request can fail on a newly published advisory
 even if it did not touch dependencies. Treat that as a real finding and fix it in its own pull request.
+
+## GitHub Actions pinning
+
+Every `uses:` reference in `.github/workflows/` must point to a **full 40-character commit SHA**, never to
+a tag or branch such as `@v4` — tags are mutable and can be moved to malicious code. Keep the release
+version as a trailing comment so the pin stays readable:
+
+```yaml
+- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+```
+
+To add or bump an action:
+
+1. Pick a release tag and resolve it to its commit:
+   `gh api repos/<owner>/<repo>/tags --paginate -q '.[] | select(.name=="<tag>") | .commit.sha'`.
+2. Review the action at that commit (what it runs, what it can access) before pinning it.
+3. Use the SHA in `uses:` and put the tag in the comment. Bump SHA and comment together.
+
+Keep workflow `permissions` at the minimum required (currently `contents: read` at the top level) and
+do not add actions that a shell step can replace — see how Gitleaks is installed directly in `ci.yml`.
