@@ -14,7 +14,7 @@ the linked docs — read them before structural changes.
 AI-native Transportation Management System for e-commerce logistics in Brazil. Planned modules:
 Orders, Carriers, Freight (quotations), Shipments, Tracking, Occurrences, and an AI Operations
 Assistant that investigates problems and executes **authorized** operations through the same use
-cases as the HTTP API. Status: foundation only — no business module exists yet. Business terms may
+cases as the HTTP API. Status: foundation plus the first business module (Carriers); the others are not built yet. Business terms may
 be Brazilian (NF-e, CT-e, CEP, CNPJ); code and docs are in English.
 
 ## Architecture in one paragraph
@@ -77,8 +77,9 @@ packages/config                 tsconfig + ESLint presets
 - Every use case and domain rule gets unit tests (Vitest, no I/O).
 - Every route gets an HTTP test via `buildTestApp()` + `app.inject()`, covering success,
   validation failure and the relevant error mappings.
-- Persistence adapters get integration tests against real PostgreSQL (to be introduced with the
-  first persisted module — set up the test database then; CI will need a PostgreSQL service).
+- Persistence adapters get integration tests against real PostgreSQL (`*.integration.test.ts`,
+  database from `TEST_DATABASE_URL`, skipped locally when unset, mandatory in CI). Module HTTP tests
+  use an in-memory adapter via `AppDependencies.adapterOverrides`. See `docs/architecture/architecture.md` §7.
 - Tests are colocated as `*.test.ts`. Do not weaken or delete tests to make a change pass.
 
 ## Commands (from the repository root)

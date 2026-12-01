@@ -3,4 +3,6 @@
 Feature specifications written before implementation: scope, use cases, business rules, API
 contracts and acceptance criteria. One file per feature, e.g. `orders-001-import-orders.md`.
 
-_No specifications yet._
+| Specification                                                       | Status                    |
+| ------------------------------------------------------------------- | ------------------------- |
+| [Carriers 001 — Carrier registry](carriers-001-carrier-registry.md) | Implemented (MVP profile) |

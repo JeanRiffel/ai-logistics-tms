@@ -1,5 +1,6 @@
 import type { AppDependencies } from '../app-dependencies.js';
 import type { AppInstance } from '../shared/http/types.js';
+import { carriersModule } from './carriers/index.js';
 import { healthModule } from './health/index.js';
 
 /** Versioned prefix for business APIs. Operational endpoints (health, docs) stay unversioned. */
@@ -13,10 +14,13 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
   await app.register(healthModule, { database: deps.database, version: deps.config.version });
 
   await app.register(
-    async (_api) => {
+    async (api) => {
       // Business modules are mounted here as they are implemented, e.g.:
-      // await _api.register(ordersModule, { db: deps.database.db });
-      // await _api.register(carriersModule, { db: deps.database.db });
+      // await api.register(ordersModule, { db: deps.database.db });
+      await api.register(carriersModule, {
+        db: deps.database.db,
+        ...(deps.adapterOverrides?.carriers && { repository: deps.adapterOverrides.carriers }),
+      });
     },
     { prefix: API_PREFIX },
   );
