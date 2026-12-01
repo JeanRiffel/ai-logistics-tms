@@ -1,0 +1,36 @@
+import { Quotation } from '../domain/quotation.js';
+import type {
+  ListQuotationsCriteria,
+  QuotationPage,
+  QuotationRepository,
+} from '../domain/quotation.repository.js';
+
+/** Test double with the same observable behavior as the PostgreSQL adapter. */
+export class InMemoryQuotationRepository implements QuotationRepository {
+  private readonly rows = new Map<string, Quotation>();
+
+  add(quotation: Quotation): Promise<void> {
+    this.rows.set(quotation.id, Quotation.restore(quotation.snapshot()));
+    return Promise.resolve();
+  }
+
+  save(quotation: Quotation): Promise<void> {
+    return this.add(quotation);
+  }
+
+  findById(id: string): Promise<Quotation | null> {
+    const row = this.rows.get(id);
+    return Promise.resolve(row ? Quotation.restore(row.snapshot()) : null);
+  }
+
+  list({ orderId, status, limit, offset }: ListQuotationsCriteria): Promise<QuotationPage> {
+    const matching = [...this.rows.values()]
+      .filter((q) => orderId === undefined || q.orderId === orderId)
+      .filter((q) => status === undefined || q.status === status)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+    return Promise.resolve({
+      items: matching.slice(offset, offset + limit).map((q) => Quotation.restore(q.snapshot())),
+      total: matching.length,
+    });
+  }
+}
