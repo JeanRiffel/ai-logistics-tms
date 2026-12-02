@@ -1,9 +1,11 @@
 # AI Operations Assistant — Architecture
 
-> Status: design, not an implementation. Nothing described here exists in the code yet. The
-> decision is recorded in [ADR-004](decisions/ADR-004-ai-assistant-as-application-orchestrator.md).
-> Implementation follows the board cards: tool registry, operational assistant, investigation,
-> recommendations, human approval and audit trail.
+> Status: design, partly implemented. Built so far: the **tool registry** with seven read-only
+> tools (§4, §12). Not built: orchestrator, language model adapter, HTTP, approvals, persistent
+> audit. The decision is recorded in
+> [ADR-004](decisions/ADR-004-ai-assistant-as-application-orchestrator.md). Implementation follows
+> the board cards: operational assistant, investigation, recommendations, human approval and audit
+> trail.
 
 ## 1. Purpose and principles
 
@@ -283,7 +285,30 @@ _Investigation_ and _Recommendations_ (read tools and compiled context) → _Hum
 _Audit Trail_. The audit trail and the approval gate are required **before** any `write_*` tool is
 enabled, even if their cards land later: until then the registry offers read tools only.
 
-## 12. Testing strategy
+## 12. Implemented: the tool registry
+
+`modules/ai-assistant/` currently holds only the registry. It has no HTTP route, no schema, no
+language model and is not mounted by `modules/index.ts`, so nothing is reachable from outside the
+process. `createAiAssistant({ orders, carriers, freight, shipments, tracking, occurrences })` builds it
+from the modules' public APIs.
+
+- `domain/caller-context.ts` — the minimal `CallerContext` (id, kind, `onBehalfOf`, permissions
+  named `area:read`). Authentication will only have to build this value.
+- `application/tool-registry.ts` — `createToolRegistry` checks registration at composition (name
+  `area.verb_noun`, unique, description, permission, **effect `read` only**) and runs each call as
+  lookup → validate arguments (strict Zod) → authorize → execute → validate output. It never throws:
+  it returns `{ ok, data, evidence }` or `{ ok: false, error: { code, message, details? } }`.
+  Module errors keep their code; anything unexpected becomes a generic `TOOL_FAILED`.
+  `describe()` returns provider-neutral descriptors with a JSON Schema.
+- `tools/read-tools.ts` — `orders.get`, `carriers.get`, `freight.get_quotation`, `shipments.get`,
+  `tracking.get_timeline`, `occurrences.get`, `occurrences.list`. They omit personal data (recipient
+  document, e-mail, phone, carrier CNPJ). `tracking.get_timeline` and `occurrences.list` rely on
+  `TrackingApi.listShipmentTimeline` and `OccurrencesApi.listOccurrences`, added for this purpose.
+- Every invocation is reported to a `ToolAuditSink`; the only adapter is in memory. A failing sink
+  does not block a read; state-changing tools will have to fail closed, which is why they are
+  refused by the registry until approval and a persistent audit trail exist.
+
+## 13. Testing strategy
 
 - A scripted fake `LanguageModel` drives the orchestrator deterministically; no network in tests.
 - Per tool: argument validation, authorization denial, mapping of module errors, evidence refs.
@@ -294,7 +319,7 @@ enabled, even if their cards land later: until then the registry offers read too
 - Architecture: a test that every registered tool declares an effect and a permission; the lint
   rule keeps the assistant from importing module internals.
 
-## 13. Open questions
+## 14. Open questions
 
 - Which model and provider, and how the model identifier is pinned and audited (adapter detail).
 - Who may approve which action (roles; Q5) and the manager cost threshold (Q1).
