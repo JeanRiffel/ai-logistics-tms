@@ -4,8 +4,9 @@ import { carriersModule, createCarriersApi } from './carriers/index.js';
 import { createFreightApi, freightModule } from './freight/index.js';
 import { healthModule } from './health/index.js';
 import { createOrdersApi, ordersModule } from './orders/index.js';
+import { occurrencesModule } from './occurrences/index.js';
 import { createShipmentsApi, shipmentsModule } from './shipments/index.js';
-import { trackingModule } from './tracking/index.js';
+import { createTrackingApi, trackingModule } from './tracking/index.js';
 
 /** Versioned prefix for business APIs. Operational endpoints (health, docs) stay unversioned. */
 export const API_PREFIX = '/api/v1';
@@ -40,6 +41,10 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
     freight: freightApi,
     ...(overrides?.shipments && { repository: overrides.shipments }),
   });
+  const trackingApi = createTrackingApi({
+    db,
+    ...(overrides?.tracking && { repository: overrides.tracking }),
+  });
 
   await app.register(
     async (api) => {
@@ -70,6 +75,12 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
         shipments: shipmentsApi,
         carriers: carriersApi,
         ...(overrides?.tracking && { repository: overrides.tracking }),
+      });
+      await api.register(occurrencesModule, {
+        db,
+        shipments: shipmentsApi,
+        tracking: trackingApi,
+        ...(overrides?.occurrences && { repository: overrides.occurrences }),
       });
     },
     { prefix: API_PREFIX },

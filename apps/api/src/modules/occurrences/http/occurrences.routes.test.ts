@@ -1,0 +1,181 @@
+import {
+  ApiErrorResponseSchema,
+  ListOccurrencesResponseSchema,
+  OccurrenceSchema,
+  type Occurrence,
+} from '@tms/shared';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AppInstance } from '../../../shared/http/types.js';
+import { buildOccurrencesApp } from '../testing/build-occurrences-app.js';
+import { EVENT_ID, SHIPMENT_ID, UNKNOWN_ID } from '../testing/occurrence-fixtures.js';
+
+const BASE = '/occurrences';
+
+describe('occurrences HTTP API', () => {
+  let app: AppInstance;
+
+  beforeEach(async () => {
+    app = await buildOccurrencesApp();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  const body = (overrides = {}) => ({
+    shipmentId: SHIPMENT_ID,
+    type: 'delay',
+    severity: 'medium',
+    cause: 'Hub backlog',
+    description: 'No movement for 3 days',
+    actor: 'ana',
+    ...overrides,
+  });
+  const open = (overrides = {}) =>
+    app.inject({ method: 'POST', url: BASE, payload: body(overrides) });
+  const openOk = async (overrides = {}) => (await open(overrides)).json<Occurrence>();
+  const post = (id: string, action: string, payload: object) =>
+    app.inject({ method: 'POST', url: `${BASE}/${id}/${action}`, payload });
+
+  describe('POST /occurrences', () => {
+    it('opens an occurrence with the contract shape and its first history entry', async () => {
+      const response = await open();
+
+      expect(response.statusCode).toBe(201);
+      expect(OccurrenceSchema.parse(response.json())).toMatchObject({
+        status: 'open',
+        source: 'manual',
+        cause: 'hub backlog',
+        actions: [{ kind: 'opened', actor: 'ana' }],
+      });
+    });
+
+    it('opens from a tracking event', async () => {
+      const response = await open({ shipmentId: undefined, trackingEventId: EVENT_ID });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toMatchObject({
+        source: 'tracking_event',
+        trackingEventId: EVENT_ID,
+        shipmentId: SHIPMENT_ID,
+      });
+    });
+
+    it('returns 400 for an invalid body, or when neither shipment nor event is given', async () => {
+      const invalid = await open({ type: 'sunburn', description: '' });
+      expect(invalid.statusCode).toBe(400);
+      expect(ApiErrorResponseSchema.parse(invalid.json()).error.code).toBe('VALIDATION_FAILED');
+
+      expect((await open({ shipmentId: undefined })).statusCode).toBe(400);
+    });
+
+    it('returns 404 for an unknown shipment or event, 409 for a duplicate, 422 for an unmatched event', async () => {
+      expect((await open({ shipmentId: UNKNOWN_ID })).statusCode).toBe(404);
+      expect((await open({ shipmentId: undefined, trackingEventId: UNKNOWN_ID })).statusCode).toBe(
+        404,
+      );
+      await open();
+      const duplicate = await open();
+      expect(duplicate.statusCode).toBe(409);
+      expect(duplicate.json().error.code).toBe('OCCURRENCE_ALREADY_OPEN');
+      const unmatched = await open({
+        shipmentId: undefined,
+        trackingEventId: '6f1c1d4e-0000-4000-8000-0000000000e2',
+      });
+      expect(unmatched.statusCode).toBe(422);
+      expect(unmatched.json().error.code).toBe('TRACKING_EVENT_NOT_MATCHED');
+    });
+  });
+
+  describe('handling', () => {
+    it('walks the whole lifecycle and returns the history on GET', async () => {
+      const { id } = await openOk();
+
+      expect((await post(id, 'assign', { assignee: 'bruno', actor: 'ana' })).json().status).toBe(
+        'in_progress',
+      );
+      expect((await post(id, 'notes', { note: 'Called carrier', actor: 'bruno' })).statusCode).toBe(
+        200,
+      );
+      const resolved = await post(id, 'resolve', {
+        outcome: 'delivered',
+        summary: 'Delivered',
+        actor: 'bruno',
+      });
+      expect(resolved.json()).toMatchObject({
+        status: 'resolved',
+        resolution: { outcome: 'delivered' },
+      });
+      expect((await post(id, 'close', { reason: 'resolved', actor: 'ana' })).json().status).toBe(
+        'closed',
+      );
+      expect((await post(id, 'reopen', { actor: 'ana', note: 'Not received' })).json().status).toBe(
+        'open',
+      );
+
+      const found = await app.inject({ url: `${BASE}/${id}` });
+      expect(OccurrenceSchema.parse(found.json()).actions.map((a) => a.kind)).toEqual([
+        'opened',
+        'assigned',
+        'note',
+        'resolved',
+        'closed',
+        'reopened',
+      ]);
+    });
+
+    it('returns 422 for a transition that is not allowed', async () => {
+      const { id } = await openOk();
+
+      const response = await post(id, 'close', { reason: 'resolved', actor: 'ana' });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json().error.code).toBe('OCCURRENCE_INVALID_TRANSITION');
+    });
+
+    it('returns 400 for invalid bodies and 404 for an unknown occurrence', async () => {
+      const { id } = await openOk();
+
+      expect((await post(id, 'assign', { actor: 'ana' })).statusCode).toBe(400);
+      expect(
+        (await post(id, 'resolve', { outcome: 'magic', summary: 'x', actor: 'a' })).statusCode,
+      ).toBe(400);
+      expect((await post(UNKNOWN_ID, 'notes', { note: 'x', actor: 'a' })).statusCode).toBe(404);
+    });
+
+    it('needs a reason note to close as a false positive', async () => {
+      const { id } = await openOk();
+
+      expect((await post(id, 'close', { reason: 'false_positive', actor: 'ana' })).statusCode).toBe(
+        400,
+      );
+      const ok = await post(id, 'close', {
+        reason: 'false_positive',
+        note: 'Misfired',
+        actor: 'ana',
+      });
+      expect(ok.json()).toMatchObject({ status: 'closed', closeReason: 'false_positive' });
+    });
+  });
+
+  describe('GET /occurrences', () => {
+    it('lists occurrences without history, filtered', async () => {
+      await openOk({ cause: 'a' });
+      const second = await openOk({ cause: 'b', severity: 'high' });
+
+      const response = await app.inject({ url: `${BASE}?severity=high&limit=10` });
+
+      expect(response.statusCode).toBe(200);
+      const page = ListOccurrencesResponseSchema.parse(response.json());
+      expect(page).toMatchObject({ total: 1, limit: 10, offset: 0 });
+      expect(page.items[0]?.id).toBe(second.id);
+      expect(page.items[0]).not.toHaveProperty('actions');
+    });
+
+    it('returns 400 for a bad filter and for a malformed id; 404 for an unknown id', async () => {
+      expect((await app.inject({ url: `${BASE}?status=nope` })).statusCode).toBe(400);
+      expect((await app.inject({ url: `${BASE}/not-a-uuid` })).statusCode).toBe(400);
+      expect((await app.inject({ url: `${BASE}/${UNKNOWN_ID}` })).statusCode).toBe(404);
+    });
+  });
+});

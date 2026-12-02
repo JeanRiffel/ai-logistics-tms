@@ -1,6 +1,7 @@
 import type { CarrierRepository } from './modules/carriers/index.js';
 import type { QuotationRepository } from './modules/freight/index.js';
 import type { ShipmentRepository } from './modules/shipments/index.js';
+import type { OccurrenceRepository } from './modules/occurrences/index.js';
 import type { TrackingEventRepository } from './modules/tracking/index.js';
 import type { OrderRepository } from './modules/orders/index.js';
 import type { AppConfig } from './shared/config/env.js';
@@ -20,5 +21,6 @@ export interface AppDependencies {
     freight?: QuotationRepository;
     shipments?: ShipmentRepository;
     tracking?: TrackingEventRepository;
+    occurrences?: OccurrenceRepository;
   };
 }

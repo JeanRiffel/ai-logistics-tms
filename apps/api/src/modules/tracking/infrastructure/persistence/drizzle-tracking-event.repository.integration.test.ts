@@ -81,6 +81,14 @@ describeWithDatabase('Drizzle tracking event repository (PostgreSQL)', () => {
     expect(timeline.map((e) => e.snapshot().carrierStatus)).toEqual(['A', 'B', 'C']);
   });
 
+  it('finds an event by id', async () => {
+    const stored = event();
+    await repository.add(stored);
+
+    expect((await repository.findById(stored.id))?.snapshot()).toEqual(stored.snapshot());
+    expect(await repository.findById('6f1c1d4e-0000-4000-8000-0000000000ff')).toBeNull();
+  });
+
   it('keeps unmatched events out of any shipment timeline', async () => {
     await repository.add(event({}, null));
 

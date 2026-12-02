@@ -1,0 +1,150 @@
+import { ApplicationError, NotFoundError } from '../../../shared/errors/application-error.js';
+import type { ShipmentsApi } from '../../shipments/index.js';
+import type { TrackingApi } from '../../tracking/index.js';
+import {
+  trackingEventNotMatched,
+  trackingEventShipmentMismatch,
+} from '../domain/occurrence-errors.js';
+import {
+  Occurrence,
+  type CloseReason,
+  type OccurrenceSeverity,
+  type OccurrenceType,
+  type ResolutionOutcome,
+} from '../domain/occurrence.js';
+import type {
+  ListOccurrencesCriteria,
+  OccurrencePage,
+  OccurrenceRepository,
+} from '../domain/occurrence.repository.js';
+
+export interface OccurrenceUseCaseDeps {
+  occurrences: OccurrenceRepository;
+  shipments: Pick<ShipmentsApi, 'findShipment'>;
+  tracking: Pick<TrackingApi, 'findEvent'>;
+  newId: () => string;
+  now: () => Date;
+}
+
+export interface OpenOccurrenceCommand {
+  /** Required unless the tracking event identifies the shipment. */
+  shipmentId?: string | undefined;
+  /** Evidence: opening from an event derives (and checks) the shipment. */
+  trackingEventId?: string | undefined;
+  type: OccurrenceType;
+  severity: OccurrenceSeverity;
+  cause: string;
+  description: string;
+  actor: string;
+}
+
+export function makeOpenOccurrence({
+  occurrences,
+  shipments,
+  tracking,
+  newId,
+  now,
+}: OccurrenceUseCaseDeps) {
+  return async (command: OpenOccurrenceCommand): Promise<Occurrence> => {
+    let shipmentId = command.shipmentId;
+    let trackingEventId: string | null = null;
+
+    if (command.trackingEventId) {
+      const event = await tracking.findEvent(command.trackingEventId);
+      if (!event) throw new NotFoundError('Tracking event', command.trackingEventId);
+      if (!event.shipmentId) throw trackingEventNotMatched();
+      if (shipmentId && shipmentId !== event.shipmentId) throw trackingEventShipmentMismatch();
+      shipmentId = event.shipmentId;
+      trackingEventId = event.id;
+    }
+    if (!shipmentId) {
+      throw new ApplicationError('validation', 'Provide a shipmentId or a trackingEventId', {
+        details: [{ path: 'shipmentId', message: 'Required when there is no trackingEventId' }],
+      });
+    }
+    if (!(await shipments.findShipment(shipmentId)))
+      throw new NotFoundError('Shipment', shipmentId);
+
+    const occurrence = Occurrence.open({
+      id: newId(),
+      actionId: newId(),
+      shipmentId,
+      trackingEventId,
+      type: command.type,
+      severity: command.severity,
+      cause: command.cause,
+      description: command.description,
+      source: trackingEventId ? 'tracking_event' : 'manual',
+      actor: command.actor,
+      now: now(),
+    });
+    // The adapter also reports an active duplicate, which covers two requests racing past a check.
+    await occurrences.add(occurrence);
+    return occurrence;
+  };
+}
+
+export function makeGetOccurrence({ occurrences }: OccurrenceUseCaseDeps) {
+  return async (id: string): Promise<Occurrence> => {
+    const occurrence = await occurrences.findById(id);
+    if (!occurrence) throw new NotFoundError('Occurrence', id);
+    return occurrence;
+  };
+}
+
+export function makeListOccurrences({ occurrences }: OccurrenceUseCaseDeps) {
+  return (criteria: ListOccurrencesCriteria): Promise<OccurrencePage> => occurrences.list(criteria);
+}
+
+/** Loads, applies one handling step, saves. Each step appends to the occurrence's history. */
+function makeStep<Command extends { id: string; actor: string }>(
+  { occurrences, newId, now }: OccurrenceUseCaseDeps,
+  apply: (
+    occurrence: Occurrence,
+    command: Command,
+    step: { actionId: string; actor: string; now: Date },
+  ) => void,
+) {
+  return async (command: Command): Promise<Occurrence> => {
+    const occurrence = await occurrences.findById(command.id);
+    if (!occurrence) throw new NotFoundError('Occurrence', command.id);
+    apply(occurrence, command, { actionId: newId(), actor: command.actor, now: now() });
+    await occurrences.save(occurrence);
+    return occurrence;
+  };
+}
+
+export function makeOccurrenceUseCases(deps: OccurrenceUseCaseDeps) {
+  return {
+    openOccurrence: makeOpenOccurrence(deps),
+    getOccurrence: makeGetOccurrence(deps),
+    listOccurrences: makeListOccurrences(deps),
+    assignOccurrence: makeStep<{
+      id: string;
+      actor: string;
+      assignee: string;
+      note?: string | null;
+    }>(deps, (o, c, step) => o.assign(c.assignee, step, c.note)),
+    addNote: makeStep<{ id: string; actor: string; note: string }>(deps, (o, c, step) =>
+      o.addNote(c.note, step),
+    ),
+    resolveOccurrence: makeStep<{
+      id: string;
+      actor: string;
+      outcome: ResolutionOutcome;
+      summary: string;
+    }>(deps, (o, c, step) => o.resolve(c.outcome, c.summary, step)),
+    closeOccurrence: makeStep<{
+      id: string;
+      actor: string;
+      reason: CloseReason;
+      note?: string | null;
+    }>(deps, (o, c, step) => o.close(c.reason, step, c.note)),
+    reopenOccurrence: makeStep<{ id: string; actor: string; note?: string | null }>(
+      deps,
+      (o, c, step) => o.reopen(step, c.note),
+    ),
+  };
+}
+
+export type OccurrenceUseCases = ReturnType<typeof makeOccurrenceUseCases>;

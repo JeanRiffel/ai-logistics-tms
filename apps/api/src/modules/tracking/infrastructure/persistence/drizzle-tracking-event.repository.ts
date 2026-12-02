@@ -31,6 +31,15 @@ export function createDrizzleTrackingEventRepository(db: Database): TrackingEven
       return { event: TrackingEvent.restore(existing as typeof values), duplicate: true };
     },
 
+    async findById(id) {
+      const [row] = await db
+        .select()
+        .from(trackingEvents)
+        .where(eq(trackingEvents.id, id))
+        .limit(1);
+      return row ? TrackingEvent.restore(row) : null;
+    },
+
     async listByShipment(shipmentId) {
       const rows = await db
         .select()
