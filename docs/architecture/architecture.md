@@ -123,7 +123,8 @@ call and back (see `modules/health/http/health.routes.ts`).
 Use cases are plain functions or classes with explicit dependencies, created in the module's
 `index.ts`. There is no DI container: the composition is small, explicit and type-checked. This also
 means the future AI Assistant can invoke the **same** use cases as the HTTP layer, as tools, without
-going through HTTP.
+going through HTTP. Its design is in [ai-assistant-architecture.md](ai-assistant-architecture.md)
+([ADR-004](decisions/ADR-004-ai-assistant-as-application-orchestrator.md)).
 
 ### 4.3 Module boundaries
 
