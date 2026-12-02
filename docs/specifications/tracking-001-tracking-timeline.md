@@ -1,0 +1,63 @@
+# Tracking 001 — Tracking event ingestion and timeline
+
+**Status:** implemented (first slice, no real carrier integration). **Module:**
+`apps/api/src/modules/tracking`. **Context:** [bounded contexts](../domain/bounded-contexts.md) ·
+[entities](../domain/entities-and-invariants.md) §7 · [workflows](../domain/operational-workflows.md) W4 ·
+[Shipments 001](shipments-001-shipment-lifecycle.md).
+
+## Scope
+
+Record what carriers report about a shipment, normalized and idempotent, and expose the shipment's
+timeline. Tracking reports; **Shipments decides** the resulting status through
+`ShipmentsApi.advanceShipment`. **Out of scope:** webhooks and real carrier adapters (a carrier
+adapter only has to produce the provider-neutral event below), re-matching unmatched events when a
+tracking code appears later, a review list of unmatched or `unknown` events, per-carrier status
+mappings, delay detection and occurrences (W5).
+
+## Model — `TrackingEvent` (immutable, append-only)
+
+| Field                       | Rules                                                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `carrierId`, `trackingCode` | Carrier must exist (`404`). The code is the carrier's; it identifies the shipment.                                                  |
+| `carrierStatus`             | The carrier's own wording, 1–100 characters, stored as reported.                                                                    |
+| `normalizedStatus`          | `dispatched`, `in_transit`, `out_for_delivery`, `delivery_attempt_failed`, `delivered`, `returning`, `returned`, `lost`, `unknown`. |
+| `occurredAt` / `recordedAt` | Carrier time (drives ordering) / time the platform stored it. UTC (`timestamptz`).                                                  |
+| `location`, `source`        | Optional free text (≤200); channel such as `mock`, `webhook`, `manual` (1–50).                                                      |
+| `rawReference`              | Optional opaque pointer to the provider payload (≤500). The domain never parses it.                                                 |
+| `shipmentId`                | `null` when no shipment has that code for that carrier (**unmatched**, kept, never dropped).                                        |
+
+Status mapping is a pure domain table (`carrier-status.ts`): wording is canonicalized (case,
+accents, punctuation) and looked up; anything unmapped becomes `unknown` and is stored raw.
+
+## Business rules
+
+1. **Idempotency:** (`carrierId`, `trackingCode`, `carrierStatus`, `occurredAt`) is unique. A repeat
+   is not stored again; the first event is returned with `duplicate: true`.
+2. **Ordering:** the timeline is sorted by `occurredAt`, then `recordedAt`, then `id` — always the
+   same order, regardless of arrival order.
+3. **Status follows the latest event only:** after storing, the shipment is advanced when the event
+   maps to a progress status (`in_transit`, `out_for_delivery`, `delivered`, `returning`,
+   `returned`, `lost`), differs from the current status, is the last of the timeline, and
+   Shipments accepts the transition. Otherwise the event is only recorded (`statusApplied: false`).
+   `dispatched`, `delivery_attempt_failed` and `unknown` never change the shipment.
+4. Events are never edited or deleted. Provider payloads do not enter the domain.
+5. The event is stored before the shipment is advanced; there is no transaction across modules. If
+   Shipments fails unexpectedly the error is returned and a retry is a harmless duplicate.
+
+## HTTP API (`/api/v1`, OpenAPI tag `Tracking`)
+
+| Method and path                       | Purpose                         | Success                     | Errors   |
+| ------------------------------------- | ------------------------------- | --------------------------- | -------- |
+| `POST /tracking/events`               | Ingest a provider-neutral event | `201` new · `200` duplicate | 400, 404 |
+| `GET /shipments/:shipmentId/tracking` | Timeline, oldest first          | `200`                       | 400, 404 |
+
+## Persistence
+
+Schema `tracking`, table `tracking_events`, unique index on the idempotency key and a timeline
+index on (`shipment_id`, `occurred_at`, `recorded_at`, `id`). No foreign keys to other schemas.
+
+## Acceptance criteria
+
+Source, timestamps and raw reference are preserved; duplicates are idempotent; timelines are
+deterministic; provider wording stays out of the domain model; unit, HTTP and PostgreSQL
+integration tests cover duplicates, ordering and status mapping.

@@ -96,6 +96,17 @@ describeWithDatabase('Drizzle shipment repository (PostgreSQL)', () => {
     await expect(repository.save(b)).rejects.toMatchObject({ code: 'TRACKING_CODE_ALREADY_USED' });
   });
 
+  it('finds a shipment by carrier and tracking code', async () => {
+    const a = shipment(ID_A);
+    await repository.add(a);
+    a.dispatch('TRK-1', T0);
+    await repository.save(a);
+
+    expect((await repository.findByTrackingCode(CARRIER_ID, 'TRK-1'))?.id).toBe(ID_A);
+    expect(await repository.findByTrackingCode(OTHER_CARRIER, 'TRK-1')).toBeNull();
+    expect(await repository.findByTrackingCode(CARRIER_ID, 'TRK-2')).toBeNull();
+  });
+
   it('allows the same tracking code for a different carrier', async () => {
     const a = shipment(ID_A);
     const b = shipment(ID_B, { orderId: OTHER_ORDER, carrierId: OTHER_CARRIER });

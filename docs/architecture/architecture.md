@@ -85,6 +85,7 @@ apps/api/src/
 │   ├── orders/          # Order intake and lifecycle; exposes OrdersApi to Freight/Shipments
 │   ├── freight/         # Quotations; carrier pricing behind a provider port (mock adapter first)
 │   ├── shipments/       # Shipment creation and lifecycle; exposes ShipmentsApi to Tracking
+│   ├── tracking/        # Carrier event ingestion and shipment timeline
 │   └── <module>/        # orders, freight, shipments, tracking, occurrences, ai-assistant
 ├── shared/              # Technical cross-cutting concerns only — no business logic
 │   ├── config/          # Zod-validated environment → typed AppConfig

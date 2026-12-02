@@ -46,6 +46,13 @@ export class InMemoryShipmentRepository implements ShipmentRepository {
     return Promise.resolve(row ? copy(row) : null);
   }
 
+  findByTrackingCode(carrierId: string, trackingCode: string): Promise<Shipment | null> {
+    const row = [...this.rows.values()].find(
+      (s) => s.carrierId === carrierId && s.trackingCode === trackingCode,
+    );
+    return Promise.resolve(row ? copy(row) : null);
+  }
+
   list({ orderId, status, limit, offset }: ListShipmentsCriteria): Promise<ShipmentPage> {
     const matching = [...this.rows.values()]
       .filter((s) => orderId === undefined || s.orderId === orderId)
