@@ -57,6 +57,8 @@ packages/config                 tsconfig + ESLint presets
 
 ## Coding conventions
 
+- Inspect the existing code before changing it: find how a similar case is already solved and follow
+  that pattern.
 - TypeScript strict, ESM. Relative imports in `apps/api` and packages use the `.js` extension.
 - Validate all input at the edge with Zod route schemas; never read `process.env` outside
   `shared/config/env.ts`.
