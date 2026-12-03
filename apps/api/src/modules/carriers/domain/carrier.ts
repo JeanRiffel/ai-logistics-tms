@@ -9,6 +9,8 @@ export interface CarrierProps {
   active: boolean;
   createdAt: Date;
   updatedAt: Date;
+  /** Optimistic concurrency token: the stored version this object was read at. */
+  version: number;
 }
 
 export interface RegisterCarrierInput {
@@ -55,6 +57,7 @@ export class Carrier {
         input.tradeName === undefined ? null : requireText('tradeName', input.tradeName, 120),
       cnpj: input.cnpj,
       active: true,
+      version: 1,
       createdAt: input.now,
       updatedAt: input.now,
     });
@@ -105,6 +108,11 @@ export class Carrier {
   }
   get updatedAt(): Date {
     return this.props.updatedAt;
+  }
+
+  /** Called by the repository once the changes are stored. */
+  markSaved(): void {
+    this.props = { ...this.props, version: this.props.version + 1 };
   }
 
   snapshot(): CarrierProps {
