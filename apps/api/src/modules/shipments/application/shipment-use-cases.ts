@@ -1,4 +1,7 @@
-import { NotFoundError } from '../../../shared/errors/application-error.js';
+import {
+  ConcurrentModificationError,
+  NotFoundError,
+} from '../../../shared/errors/application-error.js';
 import type { CarriersApi } from '../../carriers/index.js';
 import type { FreightApi } from '../../freight/index.js';
 import type { OrdersApi } from '../../orders/index.js';
@@ -134,12 +137,29 @@ export function makeCancelShipment({ shipments, now }: ShipmentUseCaseDeps) {
   };
 }
 
+/** How often a carrier-reported move is re-evaluated when the shipment changes underneath it. */
+const ADVANCE_ATTEMPTS = 5;
+
+/**
+ * Applies a carrier-reported move. Unlike a person's command, it is retried on a concurrent change:
+ * the event is already stored and resending it would be ignored as a duplicate. Each attempt reads
+ * the shipment again, so the lifecycle rules decide on current data.
+ */
 export function makeAdvanceShipment({ shipments, now }: ShipmentUseCaseDeps) {
   return async (command: { id: string; to: ProgressStatus }): Promise<void> => {
-    const shipment = await shipments.findById(command.id);
-    if (!shipment) throw new NotFoundError('Shipment', command.id);
-    shipment.advance(command.to, now());
-    await shipments.save(shipment);
+    for (let attempt = 1; ; attempt++) {
+      const shipment = await shipments.findById(command.id);
+      if (!shipment) throw new NotFoundError('Shipment', command.id);
+      shipment.advance(command.to, now());
+      try {
+        await shipments.save(shipment);
+        return;
+      } catch (error) {
+        if (!(error instanceof ConcurrentModificationError) || attempt === ADVANCE_ATTEMPTS) {
+          throw error;
+        }
+      }
+    }
   };
 }
 

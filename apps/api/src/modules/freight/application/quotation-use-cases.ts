@@ -1,4 +1,7 @@
-import { NotFoundError } from '../../../shared/errors/application-error.js';
+import {
+  ConcurrentModificationError,
+  NotFoundError,
+} from '../../../shared/errors/application-error.js';
 import type { CarriersApi } from '../../carriers/index.js';
 import type { OrdersApi, OrderSummary } from '../../orders/index.js';
 import { orderNotQuotable } from '../domain/quotation-errors.js';
@@ -131,11 +134,24 @@ export function makeRequestQuotation(deps: QuotationUseCaseDeps) {
 }
 
 export function makeGetQuotation({ quotations, now }: QuotationUseCaseDeps) {
-  return async (id: string): Promise<Quotation> => {
+  const read = async (id: string) => {
     const quotation = await quotations.findById(id);
     if (!quotation) throw new NotFoundError('Quotation', id);
-    if (quotation.expireIfDue(now())) await quotations.save(quotation);
     return quotation;
+  };
+  return async (id: string): Promise<Quotation> => {
+    const quotation = await read(id);
+    if (!quotation.expireIfDue(now())) return quotation;
+    try {
+      await quotations.save(quotation);
+      return quotation;
+    } catch (error) {
+      if (!(error instanceof ConcurrentModificationError)) throw error;
+      // A read must not fail because someone else changed it first: answer with what is stored.
+      const current = await read(id);
+      current.expireIfDue(now());
+      return current;
+    }
   };
 }
 

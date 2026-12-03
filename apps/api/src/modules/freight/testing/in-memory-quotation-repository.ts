@@ -1,3 +1,4 @@
+import { ConcurrentModificationError } from '../../../shared/errors/application-error.js';
 import { Quotation } from '../domain/quotation.js';
 import type {
   ListQuotationsCriteria,
@@ -15,7 +16,12 @@ export class InMemoryQuotationRepository implements QuotationRepository {
   }
 
   save(quotation: Quotation): Promise<void> {
-    return this.add(quotation);
+    if (this.rows.get(quotation.id)?.snapshot().version !== quotation.snapshot().version) {
+      return Promise.reject(new ConcurrentModificationError('quotation'));
+    }
+    quotation.markSaved();
+    this.rows.set(quotation.id, Quotation.restore(quotation.snapshot()));
+    return Promise.resolve();
   }
 
   findById(id: string): Promise<Quotation | null> {

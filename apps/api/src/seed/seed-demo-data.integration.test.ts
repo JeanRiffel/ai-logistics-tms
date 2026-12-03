@@ -50,5 +50,6 @@ describeWithDatabase('demo data seed', () => {
       occurrences: 5,
     });
     await expect(seedDemoData(app)).rejects.toThrow('already has data');
-  });
+    // Well over a hundred requests against a real database: too slow for the 5 s default.
+  }, 30_000);
 });

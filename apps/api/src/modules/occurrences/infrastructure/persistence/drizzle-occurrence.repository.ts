@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
 import { occurrenceAlreadyOpen } from '../../domain/occurrence-errors.js';
 import { Occurrence } from '../../domain/occurrence.js';
@@ -56,7 +57,15 @@ export function createDrizzleOccurrenceRepository(db: Database): OccurrenceRepos
     try {
       await db.transaction(async (tx) => {
         if (mode === 'insert') await tx.insert(occurrences).values(row);
-        else await tx.update(occurrences).set(row).where(eq(occurrences.id, row.id));
+        else {
+          const updated = await tx
+            .update(occurrences)
+            .set({ ...row, version: row.version + 1 })
+            .where(and(eq(occurrences.id, row.id), eq(occurrences.version, row.version)))
+            .returning({ id: occurrences.id });
+          // Throwing rolls back, so the history never records a step that was not applied.
+          if (updated.length === 0) throw new ConcurrentModificationError('occurrence');
+        }
         await tx
           .insert(occurrenceActions)
           .values(actions.map((action) => ({ ...action, occurrenceId: row.id })))
@@ -70,7 +79,10 @@ export function createDrizzleOccurrenceRepository(db: Database): OccurrenceRepos
 
   return {
     add: (occurrence) => persist(occurrence, 'insert'),
-    save: (occurrence) => persist(occurrence, 'update'),
+    async save(occurrence) {
+      await persist(occurrence, 'update');
+      occurrence.markSaved();
+    },
 
     async findById(id) {
       const [row] = await db.select().from(occurrences).where(eq(occurrences.id, id)).limit(1);

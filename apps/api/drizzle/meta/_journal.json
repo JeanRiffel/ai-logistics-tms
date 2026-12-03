@@ -43,6 +43,13 @@
       "when": 1796231442350,
       "tag": "0005_create_occurrences",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796322954858,
+      "tag": "0006_add_version_columns",
+      "breakpoints": true
     }
   ]
 }

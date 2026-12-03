@@ -15,7 +15,10 @@ export interface OrderPage {
 export interface OrderRepository {
   /** Rejects with `ConflictError` (`ORDER_ALREADY_EXISTS`) when source + reference exist. */
   add(order: Order): Promise<void>;
-  /** Persists the order's status and `updatedAt`; nothing else changes after creation. */
+  /**
+   * Persists the order's status and `updatedAt`; nothing else changes after creation.
+   * Rejects with `ConcurrentModificationError` when the order changed since it was read.
+   */
   save(order: Order): Promise<void>;
   findById(id: string): Promise<Order | null>;
   findBySourceReference(source: string, externalReference: string): Promise<Order | null>;

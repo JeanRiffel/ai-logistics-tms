@@ -61,6 +61,8 @@ export interface OccurrenceProps {
   createdAt: Date;
   updatedAt: Date;
   actions: OccurrenceAction[];
+  /** Optimistic concurrency token: the stored version this object was read at. */
+  version: number;
 }
 
 /** Context of one handling step. */
@@ -129,6 +131,7 @@ export class Occurrence {
       closedAt: null,
       createdAt: input.now,
       updatedAt: input.now,
+      version: 1,
       actions: [
         {
           id: input.actionId,
@@ -259,6 +262,11 @@ export class Occurrence {
   }
   get createdAt(): Date {
     return this.props.createdAt;
+  }
+
+  /** Called by the repository once the changes are stored. */
+  markSaved(): void {
+    this.props = { ...this.props, version: this.props.version + 1 };
   }
 
   snapshot(): OccurrenceProps {

@@ -51,6 +51,8 @@ export interface QuotationProps {
   selectedQuoteId: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /** Optimistic concurrency token: the stored version this object was read at. */
+  version: number;
 }
 
 export interface RequestQuotationInput {
@@ -149,6 +151,7 @@ export class Quotation {
       selectedQuoteId: null,
       createdAt: input.now,
       updatedAt: input.now,
+      version: 1,
     });
   }
 
@@ -207,6 +210,11 @@ export class Quotation {
   }
   get request(): QuotationRequest {
     return { ...this.props.request };
+  }
+
+  /** Called by the repository once the changes are stored. */
+  markSaved(): void {
+    this.props = { ...this.props, version: this.props.version + 1 };
   }
 
   snapshot(): QuotationProps {

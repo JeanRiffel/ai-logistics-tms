@@ -1,4 +1,5 @@
 import { and, count, desc, eq } from 'drizzle-orm';
+import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
 import { duplicateOrder } from '../../domain/order-errors.js';
 import { Order } from '../../domain/order.js';
@@ -31,8 +32,14 @@ export function createDrizzleOrderRepository(db: Database): OrderRepository {
     },
 
     async save(order) {
-      const { id, status, updatedAt } = order.snapshot();
-      await db.update(orders).set({ status, updatedAt }).where(eq(orders.id, id));
+      const { id, status, updatedAt, version } = order.snapshot();
+      const updated = await db
+        .update(orders)
+        .set({ status, updatedAt, version: version + 1 })
+        .where(and(eq(orders.id, id), eq(orders.version, version)))
+        .returning({ id: orders.id });
+      if (updated.length === 0) throw new ConcurrentModificationError('order');
+      order.markSaved();
     },
 
     async findById(id) {

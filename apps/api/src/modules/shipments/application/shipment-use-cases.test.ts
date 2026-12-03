@@ -264,4 +264,58 @@ describe('shipment use cases', () => {
       expect((await useCases.listShipments({ limit: 1, offset: 1 })).items).toHaveLength(1);
     });
   });
+
+  describe('concurrent changes', () => {
+    const dispatched = async () => {
+      const useCases = build();
+      const { id } = await useCases.createShipment({ quotationId: 'x' });
+      await useCases.dispatchShipment({ id, trackingCode: 'TRK-1' });
+      return { useCases, id };
+    };
+    /** Makes the next `times` saves lose to a change made in between. */
+    const interfere = (times: number) => {
+      const save = repository.save.bind(repository);
+      return vi.spyOn(repository, 'save').mockImplementation(async (shipment) => {
+        if (times-- > 0) await save((await repository.findById(shipment.id))!);
+        return save(shipment);
+      });
+    };
+
+    it('lets only one of dispatch and cancel win, telling Orders only if it was dispatch', async () => {
+      const useCases = build();
+      const { id } = await useCases.createShipment({ quotationId: 'x' });
+
+      const results = await Promise.allSettled([
+        useCases.dispatchShipment({ id, trackingCode: 'TRK-1' }),
+        useCases.cancelShipment(id),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+        reason: { code: 'CONCURRENT_MODIFICATION' },
+      });
+      const { status } = await useCases.getShipment(id);
+      expect(markShipped).toHaveBeenCalledTimes(status === 'dispatched' ? 1 : 0);
+    });
+
+    it('retries a carrier-reported move that lost to another change', async () => {
+      const { useCases, id } = await dispatched();
+      const save = interfere(2);
+
+      await useCases.advanceShipment({ id, to: 'in_transit' });
+
+      expect((await useCases.getShipment(id)).status).toBe('in_transit');
+      expect(save).toHaveBeenCalledTimes(3);
+    });
+
+    it('gives up after repeated conflicts', async () => {
+      const { useCases, id } = await dispatched();
+      const save = interfere(Number.POSITIVE_INFINITY);
+
+      await expect(useCases.advanceShipment({ id, to: 'in_transit' })).rejects.toMatchObject({
+        code: 'CONCURRENT_MODIFICATION',
+      });
+      expect(save).toHaveBeenCalledTimes(5);
+    });
+  });
 });

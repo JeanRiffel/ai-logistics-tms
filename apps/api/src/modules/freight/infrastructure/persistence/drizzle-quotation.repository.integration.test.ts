@@ -80,4 +80,33 @@ describeWithDatabase('Drizzle quotation repository (PostgreSQL)', () => {
     ).toEqual([ID_B]);
     expect((await repository.list({ limit: 1, offset: 1 })).items.map((q) => q.id)).toEqual([ID_A]);
   });
+
+  it('lets exactly one of two concurrent changes win', async () => {
+    const created = Quotation.request({
+      id: ID_A,
+      orderId: ORDER_ID,
+      request,
+      quotes: [1, 2].map((n) =>
+        offer({
+          id: `6f1c1d4e-0000-4000-8000-0000000000e${n}`,
+          validUntil: new Date(T0.getTime() + 24 * HOUR),
+        }),
+      ),
+      now: T0,
+    });
+    await repository.add(created);
+    const first = (await repository.findById(ID_A)) as Quotation;
+    const second = (await repository.findById(ID_A)) as Quotation;
+    first.select(first.snapshot().quotes[0]!.id, T1);
+    second.select(second.snapshot().quotes[1]!.id, T1);
+
+    const results = await Promise.allSettled([repository.save(first), repository.save(second)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { code: 'CONCURRENT_MODIFICATION' },
+    });
+    const winner = results[0].status === 'fulfilled' ? first : second;
+    expect((await repository.findById(ID_A))?.snapshot()).toEqual(winner.snapshot());
+  });
 });

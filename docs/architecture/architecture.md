@@ -169,6 +169,15 @@ direction inside a module (e.g. `domain` importing `infrastructure`) — covered
 | Persistence        | Drizzle ORM over `postgres.js`. One shared, schema-agnostic client; each module defines its tables in its own PostgreSQL schema (`modules/<m>/infrastructure/persistence/<m>.schema.ts`), discovered by `drizzle-kit` via glob. Migrations are generated into `apps/api/drizzle/` (ADR-002).                                                                                                                                                                                                                                                                                                                                      |
 | Lifecycle          | SIGINT/SIGTERM close the HTTP server, then the connection pool, with a timeout.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
+**Concurrent changes.** Every table whose rows are updated has a `version` column (optimistic
+concurrency). A repository's `save` updates only the version it read and otherwise throws
+`ConcurrentModificationError`, answered as `409 CONCURRENT_MODIFICATION`: the caller reads again and
+decides again. Nothing is locked. Two internal paths handle the conflict themselves: carrier-reported
+progress is retried by Shipments (its event is already stored), and reading an expired quotation
+answers with what is stored. This protects a single record; it does not make a workflow across
+modules atomic, and it does not detect that a person acted on a screen that was already stale (the
+version is not part of the API). New updatable tables must follow the same rule.
+
 ### 4.5 HTTP conventions
 
 - Business endpoints are versioned under `/api/v1`; operational endpoints (`/health`, `/docs`) are not.

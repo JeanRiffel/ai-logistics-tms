@@ -285,4 +285,29 @@ describe('shipments HTTP API', () => {
       ).toBe(404);
     });
   });
+
+  it('answers 409 CONCURRENT_MODIFICATION to a change decided on stale data', async () => {
+    const { id } = await createOk();
+    let cancelled = 0;
+    // The cancel lands after dispatch has read the shipment and before it saves.
+    fakes.duringFindOrder = async () => {
+      cancelled = (await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` })).statusCode;
+    };
+
+    const dispatch = await app.inject({
+      method: 'POST',
+      url: `${BASE}/${id}/dispatch`,
+      payload: { trackingCode: 'BR123' },
+    });
+
+    expect(cancelled).toBe(200);
+    expect(dispatch.statusCode).toBe(409);
+    expect(ApiErrorResponseSchema.parse(dispatch.json()).error.code).toBe(
+      'CONCURRENT_MODIFICATION',
+    );
+    const stored = await app.inject({ method: 'GET', url: `${BASE}/${id}` });
+    expect(stored.json()).toMatchObject({ status: 'cancelled', trackingCode: null });
+    expect(stored.json()).not.toHaveProperty('version');
+    expect(fakes.shippedOrders).toEqual([]);
+  });
 });

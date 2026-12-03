@@ -73,11 +73,13 @@ export interface ShipmentProps {
   deliveredAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** Optimistic concurrency token: the stored version this object was read at. */
+  version: number;
 }
 
 export type CreateShipmentInput = Omit<
   ShipmentProps,
-  'status' | 'trackingCode' | 'dispatchedAt' | 'deliveredAt' | 'createdAt' | 'updatedAt'
+  'status' | 'trackingCode' | 'dispatchedAt' | 'deliveredAt' | 'createdAt' | 'updatedAt' | 'version'
 > & { now: Date };
 
 function invalid(path: string, message: string): never {
@@ -117,6 +119,7 @@ export class Shipment {
       deliveredAt: null,
       createdAt: now,
       updatedAt: now,
+      version: 1,
     });
   }
 
@@ -186,6 +189,11 @@ export class Shipment {
   }
   get createdAt(): Date {
     return this.props.createdAt;
+  }
+
+  /** Called by the repository once the changes are stored. */
+  markSaved(): void {
+    this.props = { ...this.props, version: this.props.version + 1 };
   }
 
   snapshot(): ShipmentProps {

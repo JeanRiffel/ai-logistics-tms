@@ -1,3 +1,4 @@
+import { ConcurrentModificationError } from '../../../shared/errors/application-error.js';
 import { duplicateOrder } from '../domain/order-errors.js';
 import { Order } from '../domain/order.js';
 import type { ListOrdersCriteria, OrderPage, OrderRepository } from '../domain/order.repository.js';
@@ -16,6 +17,10 @@ export class InMemoryOrderRepository implements OrderRepository {
   }
 
   save(order: Order): Promise<void> {
+    if (this.rows.get(order.id)?.snapshot().version !== order.snapshot().version) {
+      return Promise.reject(new ConcurrentModificationError('order'));
+    }
+    order.markSaved();
     this.rows.set(order.id, Order.restore(order.snapshot()));
     return Promise.resolve();
   }

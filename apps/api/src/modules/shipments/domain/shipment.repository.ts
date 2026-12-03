@@ -19,6 +19,7 @@ export interface ShipmentRepository {
   /**
    * Persists status, tracking code, dates and `updatedAt`. Rejects with `ConflictError`
    * (`TRACKING_CODE_ALREADY_USED`) when the carrier already has that code.
+   * Rejects with `ConcurrentModificationError` when the shipment changed since it was read.
    */
   save(shipment: Shipment): Promise<void>;
   findById(id: string): Promise<Shipment | null>;
