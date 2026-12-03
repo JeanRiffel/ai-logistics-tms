@@ -18,6 +18,8 @@ export interface ShipmentsFakes {
   quotations: Map<string, QuotationSummary>;
   /** Order ids Orders was told shipped. */
   shippedOrders: string[];
+  /** Runs inside the next order lookup, to make something happen in the middle of a request. */
+  duringFindOrder?: (() => Promise<unknown>) | undefined;
 }
 
 /**
@@ -35,7 +37,12 @@ export async function buildShipmentsApp(fakes: ShipmentsFakes): Promise<AppInsta
     db: {} as never,
     repository: new InMemoryShipmentRepository(),
     orders: {
-      findOrder: (id) => Promise.resolve(fakes.orders.get(id) ?? null),
+      findOrder: async (id) => {
+        const during = fakes.duringFindOrder;
+        fakes.duringFindOrder = undefined;
+        await during?.();
+        return fakes.orders.get(id) ?? null;
+      },
       markShipped: (id) => {
         fakes.shippedOrders.push(id);
         return Promise.resolve();

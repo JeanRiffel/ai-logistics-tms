@@ -139,4 +139,21 @@ describeWithDatabase('Drizzle shipment repository (PostgreSQL)', () => {
     ).toEqual([ID_A]);
     expect((await repository.list({ limit: 1, offset: 1 })).items.map((s) => s.id)).toEqual([ID_A]);
   });
+
+  it('lets exactly one of two concurrent changes win', async () => {
+    await repository.add(shipment(ID_A));
+    const first = (await repository.findById(ID_A)) as Shipment;
+    const second = (await repository.findById(ID_A)) as Shipment;
+    first.dispatch('TRK-1', T1);
+    second.cancel(T1);
+
+    const results = await Promise.allSettled([repository.save(first), repository.save(second)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { code: 'CONCURRENT_MODIFICATION' },
+    });
+    const winner = results[0].status === 'fulfilled' ? first : second;
+    expect((await repository.findById(ID_A))?.snapshot()).toEqual(winner.snapshot());
+  });
 });

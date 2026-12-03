@@ -35,6 +35,7 @@ export const shipments = shipmentsSchema.table(
     deliveredAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
+    version: integer().notNull().default(1),
   },
   (table) => [
     // An order has at most one shipment that is not in a final status.

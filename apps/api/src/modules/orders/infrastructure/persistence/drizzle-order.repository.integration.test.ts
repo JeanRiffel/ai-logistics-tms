@@ -78,4 +78,21 @@ describeWithDatabase('Drizzle order repository (PostgreSQL)', () => {
     const cancelled = await repository.list({ status: 'cancelled', limit: 10, offset: 0 });
     expect([cancelled.total, cancelled.items[0]?.id]).toEqual([1, ID_B]);
   });
+
+  it('lets exactly one of two concurrent changes win', async () => {
+    await repository.add(Order.receive(receiveInput({ id: ID_A })));
+    const first = (await repository.findById(ID_A)) as Order;
+    const second = (await repository.findById(ID_A)) as Order;
+    first.cancel(T1);
+    second.markShipped(T1);
+
+    const results = await Promise.allSettled([repository.save(first), repository.save(second)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { code: 'CONCURRENT_MODIFICATION' },
+    });
+    const winner = results[0].status === 'fulfilled' ? first : second;
+    expect((await repository.findById(ID_A))?.snapshot()).toEqual(winner.snapshot());
+  });
 });

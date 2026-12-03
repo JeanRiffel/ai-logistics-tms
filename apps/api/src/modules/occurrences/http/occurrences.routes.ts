@@ -122,7 +122,7 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
         description: 'Moves an `open` occurrence to `in_progress`; an owner can be replaced.',
         params: OccurrenceParamsSchema,
         body: AssignOccurrenceRequestSchema,
-        response: { 200: OccurrenceSchema, ...errors },
+        response: { 200: OccurrenceSchema, ...errors, 409: ApiErrorResponseSchema },
       },
     },
     async (request) =>
@@ -137,7 +137,7 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
         summary: 'Add an investigation note',
         params: OccurrenceParamsSchema,
         body: AddOccurrenceNoteRequestSchema,
-        response: { 200: OccurrenceSchema, ...errors },
+        response: { 200: OccurrenceSchema, ...errors, 409: ApiErrorResponseSchema },
       },
     },
     async (request) => toDto(await useCases.addNote({ id: request.params.id, ...request.body })),
@@ -151,7 +151,7 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
         summary: 'Resolve an occurrence with an outcome',
         params: OccurrenceParamsSchema,
         body: ResolveOccurrenceRequestSchema,
-        response: { 200: OccurrenceSchema, ...errors },
+        response: { 200: OccurrenceSchema, ...errors, 409: ApiErrorResponseSchema },
       },
     },
     async (request) =>
@@ -169,7 +169,7 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
           'and needs a `note` with the reason.',
         params: OccurrenceParamsSchema,
         body: CloseOccurrenceRequestSchema,
-        response: { 200: OccurrenceSchema, ...errors },
+        response: { 200: OccurrenceSchema, ...errors, 409: ApiErrorResponseSchema },
       },
     },
     async (request) =>

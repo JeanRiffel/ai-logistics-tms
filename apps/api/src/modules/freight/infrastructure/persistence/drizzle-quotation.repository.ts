@@ -1,4 +1,5 @@
 import { and, count, desc, eq } from 'drizzle-orm';
+import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
 import { Quotation, type Quote } from '../../domain/quotation.js';
 import type {
@@ -30,11 +31,14 @@ export function createDrizzleQuotationRepository(db: Database): QuotationReposit
     },
 
     async save(quotation) {
-      const { id, status, selectedQuoteId, updatedAt } = quotation.snapshot();
-      await db
+      const { id, status, selectedQuoteId, updatedAt, version } = quotation.snapshot();
+      const updated = await db
         .update(quotations)
-        .set({ status, selectedQuoteId, updatedAt })
-        .where(eq(quotations.id, id));
+        .set({ status, selectedQuoteId, updatedAt, version: version + 1 })
+        .where(and(eq(quotations.id, id), eq(quotations.version, version)))
+        .returning({ id: quotations.id });
+      if (updated.length === 0) throw new ConcurrentModificationError('quotation');
+      quotation.markSaved();
     },
 
     async findById(id) {

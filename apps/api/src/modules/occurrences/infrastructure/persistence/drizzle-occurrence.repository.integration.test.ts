@@ -119,4 +119,23 @@ describeWithDatabase('Drizzle occurrence repository (PostgreSQL)', () => {
     expect(high.items.map((o) => o.id)).toEqual([ID_B]);
     expect((await repository.list({ limit: 1, offset: 1 })).items[0]?.id).toBe(ID_A);
   });
+
+  it('lets exactly one of two concurrent steps win, even when the status does not change', async () => {
+    await repository.add(occurrence(ID_A));
+    const first = (await repository.findById(ID_A)) as Occurrence;
+    const second = (await repository.findById(ID_A)) as Occurrence;
+    first.assign('bruno', step());
+    second.addNote('Called the carrier', step());
+
+    const results = await Promise.allSettled([repository.save(first), repository.save(second)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { code: 'CONCURRENT_MODIFICATION' },
+    });
+    const winner = results[0].status === 'fulfilled' ? first : second;
+    expect((await repository.findById(ID_A))?.snapshot()).toEqual(winner.snapshot());
+    // The loser's history entry was rolled back with its change.
+    expect((await repository.findById(ID_A))?.snapshot().actions).toHaveLength(2);
+  });
 });

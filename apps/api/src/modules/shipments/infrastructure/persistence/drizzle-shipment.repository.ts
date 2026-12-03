@@ -1,4 +1,5 @@
 import { and, count, desc, eq, notInArray } from 'drizzle-orm';
+import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
 import { shipmentAlreadyActive, trackingCodeAlreadyUsed } from '../../domain/shipment-errors.js';
 import { FINAL_STATUSES, Shipment } from '../../domain/shipment.js';
@@ -31,17 +32,21 @@ export function createDrizzleShipmentRepository(db: Database): ShipmentRepositor
     },
 
     async save(shipment) {
-      const { id, status, trackingCode, dispatchedAt, deliveredAt, updatedAt } =
+      const { id, status, trackingCode, dispatchedAt, deliveredAt, updatedAt, version } =
         shipment.snapshot();
+      let updated: { id: string }[];
       try {
-        await db
+        updated = await db
           .update(shipments)
-          .set({ status, trackingCode, dispatchedAt, deliveredAt, updatedAt })
-          .where(eq(shipments.id, id));
+          .set({ status, trackingCode, dispatchedAt, deliveredAt, updatedAt, version: version + 1 })
+          .where(and(eq(shipments.id, id), eq(shipments.version, version)))
+          .returning({ id: shipments.id });
       } catch (error) {
         if (isUniqueViolation(error)) throw trackingCodeAlreadyUsed();
         throw error;
       }
+      if (updated.length === 0) throw new ConcurrentModificationError('shipment');
+      shipment.markSaved();
     },
 
     async findById(id) {

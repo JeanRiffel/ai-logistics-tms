@@ -30,6 +30,7 @@ export interface OccurrenceRepository {
   /**
    * Persists the changed state and appends the history entries not stored yet, atomically.
    * Rejects with the same conflict when a reopened occurrence collides with an active one.
+   * Rejects with `ConcurrentModificationError` when the occurrence changed since it was read.
    */
   save(occurrence: Occurrence): Promise<void>;
   /** The occurrence with its whole history, oldest entry first. */

@@ -1,3 +1,4 @@
+import { ConcurrentModificationError } from '../../../shared/errors/application-error.js';
 import { shipmentAlreadyActive, trackingCodeAlreadyUsed } from '../domain/shipment-errors.js';
 import { isFinal, Shipment } from '../domain/shipment.js';
 import type {
@@ -22,6 +23,9 @@ export class InMemoryShipmentRepository implements ShipmentRepository {
   }
 
   save(shipment: Shipment): Promise<void> {
+    if (this.rows.get(shipment.id)?.snapshot().version !== shipment.snapshot().version) {
+      return Promise.reject(new ConcurrentModificationError('shipment'));
+    }
     const code = shipment.trackingCode;
     const duplicate =
       code !== null &&
@@ -32,6 +36,7 @@ export class InMemoryShipmentRepository implements ShipmentRepository {
           row.trackingCode === code,
       );
     if (duplicate) return Promise.reject(trackingCodeAlreadyUsed());
+    shipment.markSaved();
     this.rows.set(shipment.id, copy(shipment));
     return Promise.resolve();
   }

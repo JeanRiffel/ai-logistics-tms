@@ -139,6 +139,7 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
           200: ShipmentSchema,
           400: ApiErrorResponseSchema,
           404: ApiErrorResponseSchema,
+          409: ApiErrorResponseSchema,
           422: ApiErrorResponseSchema,
         },
       },

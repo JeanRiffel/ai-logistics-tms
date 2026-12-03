@@ -72,6 +72,8 @@ packages/config                 tsconfig + ESLint presets
   (they generate OpenAPI).
 - Prefer the simplest design that respects the boundaries. Do not add abstractions, packages or
   layers "for later"; extract shared building blocks only when a second module needs them.
+- Updatable records carry a `version`; repository `save` checks it and throws
+  `ConcurrentModificationError` (see architecture §4.4).
 - Money in BRL is stored as integer centavos. Timestamps are `timestamptz`, handled as UTC.
 - Frontend: Server Components by default, `'use client'` only for interactivity; shadcn/ui
   components in `src/components/ui` (use `@/lib/utils` for `cn`).

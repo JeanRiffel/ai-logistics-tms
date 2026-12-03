@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrderSummary } from '../../orders/index.js';
 import type { CarrierQuoteProvider } from '../domain/quote-provider.js';
 import { QuoteProviderError } from '../domain/quote-provider.js';
@@ -198,5 +198,20 @@ describe('quotation use cases', () => {
     expect((await useCases.listQuotations({ orderId: 'other', limit: 10, offset: 0 })).total).toBe(
       0,
     );
+  });
+
+  it('answers a read with the stored quotation when saving its expiry loses to another change', async () => {
+    const useCases = build();
+    const { id } = await useCases.requestQuotation({ orderId: ORDER_ID });
+    const save = repository.save.bind(repository);
+    vi.spyOn(repository, 'save').mockImplementationOnce(async (stale) => {
+      const concurrent = (await repository.findById(id))!;
+      concurrent.select(concurrent.snapshot().quotes[0]!.id, T0);
+      await save(concurrent);
+      return save(stale);
+    });
+    clock = new Date(T0.getTime() + 25 * HOUR);
+
+    expect((await useCases.getQuotation(id)).status).toBe('selected');
   });
 });

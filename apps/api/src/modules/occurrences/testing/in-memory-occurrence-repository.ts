@@ -1,3 +1,4 @@
+import { ConcurrentModificationError } from '../../../shared/errors/application-error.js';
 import { occurrenceAlreadyOpen } from '../domain/occurrence-errors.js';
 import { isActive, Occurrence } from '../domain/occurrence.js';
 import type {
@@ -33,7 +34,13 @@ export class InMemoryOccurrenceRepository implements OccurrenceRepository {
   }
 
   save(occurrence: Occurrence): Promise<void> {
-    return this.add(occurrence);
+    if (this.rows.get(occurrence.id)?.snapshot().version !== occurrence.snapshot().version) {
+      return Promise.reject(new ConcurrentModificationError('occurrence'));
+    }
+    if (this.collides(occurrence)) return Promise.reject(occurrenceAlreadyOpen());
+    occurrence.markSaved();
+    this.rows.set(occurrence.id, copy(occurrence));
+    return Promise.resolve();
   }
 
   findById(id: string): Promise<Occurrence | null> {

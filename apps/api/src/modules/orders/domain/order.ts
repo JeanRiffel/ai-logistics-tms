@@ -43,6 +43,8 @@ export interface OrderProps {
   declaredValueCents: number;
   receivedAt: Date;
   updatedAt: Date;
+  /** Optimistic concurrency token: the stored version this object was read at. */
+  version: number;
 }
 
 export interface ReceiveOrderInput {
@@ -121,6 +123,7 @@ export class Order {
       declaredValueCents: input.declaredValueCents,
       receivedAt: input.now,
       updatedAt: input.now,
+      version: 1,
     });
   }
 
@@ -166,6 +169,11 @@ export class Order {
   }
   get updatedAt(): Date {
     return this.props.updatedAt;
+  }
+
+  /** Called by the repository once the changes are stored. */
+  markSaved(): void {
+    this.props = { ...this.props, version: this.props.version + 1 };
   }
 
   snapshot(): OrderProps {

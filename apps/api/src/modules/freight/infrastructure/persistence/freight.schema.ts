@@ -1,4 +1,4 @@
-import { index, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { QuotationRequest, QuotationStatus } from '../../domain/quotation.js';
 
 export const freightSchema = pgSchema('freight');
@@ -27,6 +27,7 @@ export const quotations = freightSchema.table(
     selectedQuoteId: uuid(),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
+    version: integer().notNull().default(1),
   },
   (table) => [index('quotations_order_id_idx').on(table.orderId, table.createdAt)],
 );

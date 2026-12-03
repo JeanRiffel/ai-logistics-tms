@@ -26,6 +26,7 @@ export const orders = ordersSchema.table(
     declaredValueCents: integer().notNull(),
     receivedAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
+    version: integer().notNull().default(1),
   },
   (table) => [
     unique('orders_source_external_reference_unique').on(table.source, table.externalReference),

@@ -15,7 +15,10 @@ export interface QuotationPage {
 /** Port implemented by the persistence adapter. */
 export interface QuotationRepository {
   add(quotation: Quotation): Promise<void>;
-  /** Persists status, selected quote and `updatedAt`; the request and quotes never change. */
+  /**
+   * Persists status, selected quote and `updatedAt`; the request and quotes never change.
+   * Rejects with `ConcurrentModificationError` when the quotation changed since it was read.
+   */
   save(quotation: Quotation): Promise<void>;
   findById(id: string): Promise<Quotation | null>;
   list(criteria: ListQuotationsCriteria): Promise<QuotationPage>;
