@@ -1,4 +1,5 @@
-import { asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq } from 'drizzle-orm';
+import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
 import { duplicateCnpj } from '../../domain/carrier-errors.js';
 import { Carrier } from '../../domain/carrier.js';
@@ -42,8 +43,14 @@ export function createDrizzleCarrierRepository(db: Database): CarrierRepository 
     },
 
     async save(carrier) {
-      const { id, cnpj: _cnpj, createdAt: _createdAt, ...mutable } = toRow(carrier);
-      await db.update(carriers).set(mutable).where(eq(carriers.id, id));
+      const { id, cnpj: _cnpj, createdAt: _createdAt, version, ...mutable } = toRow(carrier);
+      const updated = await db
+        .update(carriers)
+        .set({ ...mutable, version: version + 1 })
+        .where(and(eq(carriers.id, id), eq(carriers.version, version)))
+        .returning({ id: carriers.id });
+      if (updated.length === 0) throw new ConcurrentModificationError('carrier');
+      carrier.markSaved();
     },
 
     async findById(id) {

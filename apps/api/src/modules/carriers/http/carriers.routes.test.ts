@@ -202,5 +202,24 @@ describe('carriers HTTP API', () => {
       });
       await expect(api.findCarrier('unknown')).resolves.toBeNull();
     });
+
+    it('lists only active carriers, ordered by legal name', async () => {
+      const veloz = CarrierSchema.parse(
+        (await register({ legalName: 'Veloz Ltda', cnpj: '11444777000161' })).json(),
+      );
+      const rapido = CarrierSchema.parse((await register()).json());
+      const inactive = CarrierSchema.parse(
+        (await register({ legalName: 'Antiga Ltda', cnpj: '45723174000110' })).json(),
+      );
+      await app.inject({
+        method: 'PATCH',
+        url: `${BASE}/${inactive.id}`,
+        payload: { active: false },
+      });
+      const api = createCarriersApi({ db: {} as never, repository });
+
+      const active = await api.listActiveCarriers();
+      expect(active.map((carrier) => carrier.id)).toEqual([rapido.id, veloz.id]);
+    });
   });
 });

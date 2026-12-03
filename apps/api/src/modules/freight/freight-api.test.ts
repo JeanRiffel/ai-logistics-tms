@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { createFreightApi } from './index.js';
+import { Quotation } from './domain/quotation.js';
+import { InMemoryQuotationRepository } from './testing/in-memory-quotation-repository.js';
+import { failure, offer, ORDER_ID, request, T0 } from './testing/quotation-fixtures.js';
+
+const ID = '6f1c1d4e-0000-4000-8000-0000000000f1';
+
+describe('FreightApi', () => {
+  it('returns null for an unknown quotation', async () => {
+    const api = createFreightApi({
+      db: {} as never,
+      repository: new InMemoryQuotationRepository(),
+    });
+    await expect(api.findQuotation(ID)).resolves.toBeNull();
+  });
+
+  it('summarizes a quotation without a selection, then with the selected quote', async () => {
+    const repository = new InMemoryQuotationRepository();
+    const chosen = offer({ priceCents: 1800, leadTimeBusinessDays: 4 });
+    const quotation = Quotation.request({
+      id: ID,
+      orderId: ORDER_ID,
+      request,
+      quotes: [failure(), chosen],
+      now: T0,
+    });
+    await repository.add(quotation);
+    const api = createFreightApi({ db: {} as never, repository });
+
+    await expect(api.findQuotation(ID)).resolves.toMatchObject({
+      id: ID,
+      orderId: ORDER_ID,
+      status: 'quoted',
+      request,
+      selectedQuote: null,
+    });
+
+    quotation.select(chosen.id, T0);
+    await repository.save(quotation);
+    await expect(api.findQuotation(ID)).resolves.toMatchObject({
+      status: 'selected',
+      selectedQuote: {
+        quoteId: chosen.id,
+        carrierId: chosen.carrierId,
+        priceCents: 1800,
+        leadTimeBusinessDays: 4,
+        validUntil: chosen.validUntil,
+      },
+    });
+  });
+});

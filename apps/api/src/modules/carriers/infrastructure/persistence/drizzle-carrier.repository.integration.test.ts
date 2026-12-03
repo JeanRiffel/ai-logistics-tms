@@ -60,6 +60,7 @@ describeWithDatabase('Drizzle carrier repository (PostgreSQL)', () => {
       active: true,
       createdAt: T0,
       updatedAt: T0,
+      version: 1,
     });
   });
 
@@ -95,6 +96,7 @@ describeWithDatabase('Drizzle carrier repository (PostgreSQL)', () => {
       active: false,
       createdAt: T0,
       updatedAt: T1,
+      version: 2,
     });
   });
 
@@ -144,5 +146,22 @@ describeWithDatabase('Drizzle carrier repository (PostgreSQL)', () => {
     } finally {
       await app.close();
     }
+  });
+
+  it('lets exactly one of two concurrent changes win', async () => {
+    await repository.add(carrier(ID_A, 'Rapido Ltda', CNPJ_A));
+    const first = (await repository.findById(ID_A)) as Carrier;
+    const second = (await repository.findById(ID_A)) as Carrier;
+    first.update({ legalName: 'Outro Nome Ltda', now: T1 });
+    second.update({ active: false, now: T1 });
+
+    const results = await Promise.allSettled([repository.save(first), repository.save(second)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { code: 'CONCURRENT_MODIFICATION' },
+    });
+    const winner = results[0].status === 'fulfilled' ? first : second;
+    expect((await repository.findById(ID_A))?.snapshot()).toEqual(winner.snapshot());
   });
 });

@@ -29,6 +29,7 @@ describe('Carrier', () => {
       active: true,
       createdAt: T0,
       updatedAt: T0,
+      version: 1,
     });
   });
 

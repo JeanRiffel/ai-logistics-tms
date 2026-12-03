@@ -8,6 +8,48 @@
       "when": 1796134798133,
       "tag": "0000_create_carriers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796149397525,
+      "tag": "0001_create_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796156637564,
+      "tag": "0002_create_freight_quotations",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796157448974,
+      "tag": "0003_create_shipments",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796215070412,
+      "tag": "0004_create_tracking_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796231442350,
+      "tag": "0005_create_occurrences",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796322954858,
+      "tag": "0006_add_version_columns",
+      "breakpoints": true
     }
   ]
 }

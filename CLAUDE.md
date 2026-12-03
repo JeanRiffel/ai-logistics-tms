@@ -6,7 +6,9 @@ the linked docs — read them before structural changes.
 - Architecture: [docs/architecture/architecture.md](docs/architecture/architecture.md)
 - Decisions: [ADR-001 Modular monolith + monorepo](docs/architecture/decisions/ADR-001-modular-monolith-and-monorepo.md),
   [ADR-002 Schema per module](docs/architecture/decisions/ADR-002-database-schema-per-module.md),
-  [ADR-003 Shared local PostgreSQL](docs/architecture/decisions/ADR-003-shared-local-postgresql.md)
+  [ADR-003 Shared local PostgreSQL](docs/architecture/decisions/ADR-003-shared-local-postgresql.md),
+  [ADR-004 AI assistant as orchestrator](docs/architecture/decisions/ADR-004-ai-assistant-as-application-orchestrator.md)
+- AI assistant design: [docs/architecture/ai-assistant-architecture.md](docs/architecture/ai-assistant-architecture.md)
 - Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
 
 ## Product
@@ -14,7 +16,7 @@ the linked docs — read them before structural changes.
 AI-native Transportation Management System for e-commerce logistics in Brazil. Planned modules:
 Orders, Carriers, Freight (quotations), Shipments, Tracking, Occurrences, and an AI Operations
 Assistant that investigates problems and executes **authorized** operations through the same use
-cases as the HTTP API. Status: foundation plus the first business module (Carriers); the others are not built yet. Business terms may
+cases as the HTTP API. Status: foundation plus the Carriers, Orders, Freight (quotation), Shipments, Tracking and Occurrences modules plus the AI assistant's tool registry (read-only tools, not exposed); the others are not built yet. Business terms may
 be Brazilian (NF-e, CT-e, CEP, CNPJ); code and docs are in English.
 
 ## Architecture in one paragraph
@@ -55,6 +57,8 @@ packages/config                 tsconfig + ESLint presets
 
 ## Coding conventions
 
+- Inspect the existing code before changing it: find how a similar case is already solved and follow
+  that pattern.
 - TypeScript strict, ESM. Relative imports in `apps/api` and packages use the `.js` extension.
 - Validate all input at the edge with Zod route schemas; never read `process.env` outside
   `shared/config/env.ts`.
@@ -68,6 +72,8 @@ packages/config                 tsconfig + ESLint presets
   (they generate OpenAPI).
 - Prefer the simplest design that respects the boundaries. Do not add abstractions, packages or
   layers "for later"; extract shared building blocks only when a second module needs them.
+- Updatable records carry a `version`; repository `save` checks it and throws
+  `ConcurrentModificationError` (see architecture §4.4).
 - Money in BRL is stored as integer centavos. Timestamps are `timestamptz`, handled as UTC.
 - Frontend: Server Components by default, `'use client'` only for interactivity; shadcn/ui
   components in `src/components/ui` (use `@/lib/utils` for `cn`).
@@ -90,6 +96,7 @@ pnpm format                                    # Prettier
 pnpm db:provision                              # create tms role/database in the shared lab PostgreSQL
 pnpm db:generate                               # migration from module schema changes (commit it)
 pnpm db:migrate                                # apply migrations
+pnpm db:seed                                   # demo data into an empty database (apps/api/src/seed)
 pnpm --filter @tms/api test:watch              # single workspace
 ```
 
