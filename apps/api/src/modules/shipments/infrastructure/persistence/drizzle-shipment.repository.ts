@@ -23,9 +23,9 @@ function isUniqueViolation(error: unknown): boolean {
 
 export function createDrizzleShipmentRepository(db: Database): ShipmentRepository {
   return {
-    async add(shipment) {
+    async add(shipment, tx) {
       try {
-        await db.insert(shipments).values(shipment.snapshot());
+        await executorFor(db, tx).insert(shipments).values(shipment.snapshot());
       } catch (error) {
         if (isUniqueViolation(error)) throw shipmentAlreadyActive();
         throw error;
@@ -55,8 +55,8 @@ export function createDrizzleShipmentRepository(db: Database): ShipmentRepositor
       return row ? Shipment.restore(row) : null;
     },
 
-    async findActiveByOrderId(orderId) {
-      const [row] = await db
+    async findActiveByOrderId(orderId, tx) {
+      const [row] = await executorFor(db, tx)
         .select()
         .from(shipments)
         .where(

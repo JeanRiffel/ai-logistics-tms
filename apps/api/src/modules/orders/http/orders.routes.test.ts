@@ -1,7 +1,9 @@
 import { ApiErrorResponseSchema, ListOrdersResponseSchema, OrderSchema } from '@tms/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppInstance } from '../../../shared/http/types.js';
 import { buildTestApp } from '../../../testing/build-test-app.js';
+import { runImmediately } from '../../../testing/immediate-transaction.js';
+import type { ShipmentRepository } from '../../shipments/index.js';
 import { createOrdersApi } from '../index.js';
 import { InMemoryOrderRepository } from '../testing/in-memory-order-repository.js';
 
@@ -37,10 +39,22 @@ const payload = {
 describe('orders HTTP API', () => {
   let app: AppInstance;
   let repository: InMemoryOrderRepository;
+  let findOpenShipment: ReturnType<typeof vi.fn<ShipmentRepository['findActiveByOrderId']>>;
 
   beforeEach(async () => {
     repository = new InMemoryOrderRepository();
-    app = await buildTestApp(undefined, {}, { orders: repository });
+    // Cancelling asks Shipments for an open shipment; none here. The cancellation of a real one is
+    // covered against PostgreSQL in shipments/order-shipment-consistency.integration.test.ts.
+    findOpenShipment = vi.fn<ShipmentRepository['findActiveByOrderId']>().mockResolvedValue(null);
+    app = await buildTestApp(
+      undefined,
+      {},
+      {
+        orders: repository,
+        shipments: { findActiveByOrderId: findOpenShipment } as unknown as ShipmentRepository,
+        runInTransaction: runImmediately,
+      },
+    );
   });
 
   afterEach(async () => {
@@ -174,6 +188,16 @@ describe('orders HTTP API', () => {
 
       expect(response.statusCode).toBe(200);
       expect(response.json()).toMatchObject({ id, status: 'cancelled' });
+      expect(findOpenShipment).toHaveBeenCalledWith(id, expect.anything());
+    });
+
+    it('returns 500 when the open shipment cannot be handled', async () => {
+      const { id } = (await create()).json<{ id: string }>();
+      findOpenShipment.mockRejectedValueOnce(new Error('shipments down'));
+
+      const response = await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
+
+      expect(response.statusCode).toBe(500);
     });
 
     it('returns 409 ORDER_NOT_CANCELLABLE when cancelled twice or after shipping', async () => {

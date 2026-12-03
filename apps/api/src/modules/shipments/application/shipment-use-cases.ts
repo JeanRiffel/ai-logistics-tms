@@ -1,4 +1,7 @@
-import type { TransactionRunner } from '../../../shared/application/transaction.js';
+import type {
+  TransactionContext,
+  TransactionRunner,
+} from '../../../shared/application/transaction.js';
 import {
   ConcurrentModificationError,
   NotFoundError,
@@ -22,7 +25,7 @@ import type {
 
 export interface ShipmentUseCaseDeps {
   shipments: ShipmentRepository;
-  orders: Pick<OrdersApi, 'findOrder' | 'markShipped'>;
+  orders: Pick<OrdersApi, 'findOrder' | 'markShipped' | 'holdForShipment'>;
   carriers: Pick<CarriersApi, 'findCarrier'>;
   freight: Pick<FreightApi, 'findQuotation'>;
   runInTransaction: TransactionRunner;
@@ -39,6 +42,7 @@ export function makeCreateShipment({
   orders,
   carriers,
   freight,
+  runInTransaction,
   newId,
   now,
 }: ShipmentUseCaseDeps) {
@@ -86,8 +90,12 @@ export function makeCreateShipment({
       promisedBy: addBusinessDays(at, quote.leadTimeBusinessDays),
       now: at,
     });
-    // The adapter also reports an active shipment, which covers two requests racing past the check.
-    await shipments.add(shipment);
+    // The order is held so that cancelling it cannot miss this shipment (ADR-006). The adapter also
+    // reports an active shipment, which covers two requests racing past the check above.
+    await runInTransaction(async (tx) => {
+      await orders.holdForShipment(order.id, tx);
+      await shipments.add(shipment, tx);
+    });
     return shipment;
   };
 }
@@ -108,7 +116,8 @@ export function makeListShipments({ shipments }: ShipmentUseCaseDeps) {
  * Records that the carrier took the parcel. The order must still be `ready_to_ship` (it may have
  * been cancelled since the shipment was created). Saving the shipment and telling Orders the order
  * shipped happen in one transaction (ADR-005): if either fails, or the order changes meanwhile,
- * nothing is stored and the same command can be sent again.
+ * nothing is stored and the same command can be sent again. The order is held before the shipment
+ * is written: everything that locks both locks the order first (ADR-006).
  */
 export function makeDispatchShipment({
   shipments,
@@ -129,6 +138,7 @@ export function makeDispatchShipment({
     if (order.status !== 'ready_to_ship') throw orderNotShippable(order.status);
 
     await runInTransaction(async (tx) => {
+      await orders.holdForShipment(shipment.orderId, tx);
       await shipments.save(shipment, tx);
       await orders.markShipped(shipment.orderId, tx);
     });
@@ -143,6 +153,19 @@ export function makeCancelShipment({ shipments, now }: ShipmentUseCaseDeps) {
     shipment.cancel(now());
     await shipments.save(shipment);
     return shipment;
+  };
+}
+
+/**
+ * The order is being cancelled, in `tx`: cancels its open shipment, if any. A shipment already with
+ * the carrier cannot be cancelled this way, so the transition error stops the whole cancellation.
+ */
+export function makeCancelShipmentOfOrder({ shipments, now }: ShipmentUseCaseDeps) {
+  return async (orderId: string, tx: TransactionContext): Promise<void> => {
+    const shipment = await shipments.findActiveByOrderId(orderId, tx);
+    if (!shipment) return;
+    shipment.cancel(now());
+    await shipments.save(shipment, tx);
   };
 }
 
@@ -179,6 +202,7 @@ export type ShipmentUseCases = {
   dispatchShipment: ReturnType<typeof makeDispatchShipment>;
   cancelShipment: ReturnType<typeof makeCancelShipment>;
   advanceShipment: ReturnType<typeof makeAdvanceShipment>;
+  cancelShipmentOfOrder: ReturnType<typeof makeCancelShipmentOfOrder>;
 };
 
 export function makeShipmentUseCases(deps: ShipmentUseCaseDeps): ShipmentUseCases {
@@ -189,5 +213,6 @@ export function makeShipmentUseCases(deps: ShipmentUseCaseDeps): ShipmentUseCase
     dispatchShipment: makeDispatchShipment(deps),
     cancelShipment: makeCancelShipment(deps),
     advanceShipment: makeAdvanceShipment(deps),
+    cancelShipmentOfOrder: makeCancelShipmentOfOrder(deps),
   };
 }

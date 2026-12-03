@@ -53,15 +53,18 @@ is personal data (LGPD): it is returned by the API but never logged.
 5. Only a `ready_to_ship` order can be marked shipped (`ORDER_NOT_READY_TO_SHIP`).
 6. A `shipped` or `cancelled` order cannot be cancelled (`409 ORDER_NOT_CANCELLABLE`); changes after
    shipping are handled as occurrences.
+7. Cancelling an order also cancels what depends on it, today its `created` shipment, in the same
+   transaction: all of it is cancelled or nothing is
+   ([ADR-006](../architecture/decisions/ADR-006-cancel-open-shipment-with-order.md)).
 
 ## HTTP API (`/api/v1`, OpenAPI tag `Orders`)
 
-| Method and path            | Purpose                              | Success | Errors                                              |
-| -------------------------- | ------------------------------------ | ------- | --------------------------------------------------- |
-| `POST /orders`             | Create an order                      | `201`   | `400 VALIDATION_FAILED`, `409 ORDER_ALREADY_EXISTS` |
-| `GET /orders`              | List, newest first                   | `200`   | `400 VALIDATION_FAILED`                             |
-| `GET /orders/{id}`         | Get one                              | `200`   | `400 VALIDATION_FAILED`, `404 NOT_FOUND`            |
-| `POST /orders/{id}/cancel` | Cancel an order that has not shipped | `200`   | `400`, `404 NOT_FOUND`, `409 ORDER_NOT_CANCELLABLE` |
+| Method and path            | Purpose                              | Success | Errors                                                                                                             |
+| -------------------------- | ------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /orders`             | Create an order                      | `201`   | `400 VALIDATION_FAILED`, `409 ORDER_ALREADY_EXISTS`                                                                |
+| `GET /orders`              | List, newest first                   | `200`   | `400 VALIDATION_FAILED`                                                                                            |
+| `GET /orders/{id}`         | Get one                              | `200`   | `400 VALIDATION_FAILED`, `404 NOT_FOUND`                                                                           |
+| `POST /orders/{id}/cancel` | Cancel an order that has not shipped | `200`   | `400`, `404 NOT_FOUND`, `409 ORDER_NOT_CANCELLABLE` / `CONCURRENT_MODIFICATION`, `422 SHIPMENT_INVALID_TRANSITION` |
 
 `GET /orders` takes `status`, `limit` (1–100, default 50) and `offset` (default 0) and answers
 `{ items, total, limit, offset }`, ordered by `receivedAt` descending.
@@ -76,11 +79,15 @@ is personal data (LGPD): it is returned by the API but never logged.
 - `markShipped(id, tx?): Promise<void>` — `NotFoundError`, or `ORDER_NOT_READY_TO_SHIP` when the
   rule 5 fails. Shipments passes its transaction, so the order and the shipment are stored together
   ([ADR-005](../architecture/decisions/ADR-005-atomic-shipment-dispatch.md)).
+- `holdForShipment(id, tx): Promise<void>` — same errors as `markShipped`. Keeps the order from
+  changing until the transaction ends, while Shipments writes; changes no order data.
+
+The module also requires an `onCancel(orderId, tx)` handler, run inside the cancellation
+transaction. Orders does not know who implements it.
 
 Other modules must not import anything else from the module, nor read its tables.
 
 ## Open questions
 
 - How are measures completed on a `pending_data` order (edit endpoint vs. re-import)?
-- Should cancelling an order with an active shipment be blocked here or by Shipments?
 - Do we need a CPF/CNPJ check-digit validation for recipients (only the format is checked today)?

@@ -94,13 +94,15 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (
         tags: ['Orders'],
         summary: 'Cancel an order',
         description:
-          'Allowed until the order ships. A shipped or cancelled order cannot be cancelled.',
+          'Allowed until the order ships. A shipped or cancelled order cannot be cancelled. ' +
+          'Its open shipment, if any, is cancelled with it.',
         params: OrderParamsSchema,
         response: {
           200: OrderSchema,
           400: ApiErrorResponseSchema,
           404: ApiErrorResponseSchema,
           409: ApiErrorResponseSchema,
+          422: ApiErrorResponseSchema,
         },
       },
     },

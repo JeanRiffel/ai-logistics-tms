@@ -38,7 +38,7 @@ created ──(dispatch)──► dispatched ──► in_transit ──► out_
 
 | From               | To                                      | Done by                                   |
 | ------------------ | --------------------------------------- | ----------------------------------------- |
-| `created`          | `dispatched`, `cancelled`               | `POST …/dispatch`, `POST …/cancel`        |
+| `created`          | `dispatched`, `cancelled`               | `POST …/dispatch`, `POST …/cancel`, order |
 | `dispatched`       | `in_transit`                            | `ShipmentsApi.advanceShipment` (Tracking) |
 | `in_transit`       | `out_for_delivery`, `returning`, `lost` | same                                      |
 | `out_for_delivery` | `delivered`, `returning`                | same                                      |
@@ -55,7 +55,11 @@ an occurrence), so it is refused too until that workflow exists.
    (`422 ORDER_NOT_SHIPPABLE`).
 2. An order has at most one shipment that is not final (`409 SHIPMENT_ALREADY_ACTIVE`), enforced by a
    partial unique index so two concurrent requests cannot both succeed. After cancelling, a new
-   shipment can be created from a (new or the same) valid selected quote.
+   shipment can be created from a (new or the same) valid selected quote. The order is held while
+   the shipment is stored
+   ([ADR-006](../architecture/decisions/ADR-006-cancel-open-shipment-with-order.md)), so a request
+   racing another change to the order may instead get `409 CONCURRENT_MODIFICATION` or
+   `422 ORDER_NOT_READY_TO_SHIP`; nothing is stored.
 3. Carrier, service, price and promised date equal the quote's and never change.
 4. Dispatch requires a tracking code, unique per carrier (`409 TRACKING_CODE_ALREADY_USED`).
 5. Only a shipment whose order is still `ready_to_ship` can be dispatched (`422
@@ -68,12 +72,14 @@ ORDER_NOT_SHIPPABLE`), e.g. not after the order was cancelled; the shipment stay
    shipment stays `created`.
 6. Timestamps are monotonic: a shipment cannot progress to a time before its dispatch.
 7. Cancelling a `created` shipment leaves the order `ready_to_ship`; nothing is sent to Orders.
+8. Cancelling the order cancels its `created` shipment in the same transaction
+   (`ShipmentsApi.cancelForOrder`): both are stored or neither is.
 
 ## HTTP API (`/api/v1`, OpenAPI tag `Shipments`)
 
 | Method and path                 | Purpose                              | Success | Errors                                                                                                                                                            |
 | ------------------------------- | ------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /shipments`               | Create from `{ quotationId }`        | `201`   | `400`, `404`, `409 SHIPMENT_ALREADY_ACTIVE`, `422` (rule 1)                                                                                                       |
+| `POST /shipments`               | Create from `{ quotationId }`        | `201`   | `400`, `404`, `409 SHIPMENT_ALREADY_ACTIVE` / `CONCURRENT_MODIFICATION`, `422` (rules 1, 2)                                                                       |
 | `GET /shipments`                | List, newest first                   | `200`   | `400`                                                                                                                                                             |
 | `GET /shipments/{id}`           | Get one                              | `200`   | `400`, `404 NOT_FOUND`                                                                                                                                            |
 | `POST /shipments/{id}/dispatch` | Record dispatch (`{ trackingCode }`) | `200`   | `400`, `404`, `409 TRACKING_CODE_ALREADY_USED` / `CONCURRENT_MODIFICATION`, `422 SHIPMENT_INVALID_TRANSITION` / `ORDER_NOT_SHIPPABLE` / `ORDER_NOT_READY_TO_SHIP` |
@@ -83,7 +89,10 @@ ORDER_NOT_SHIPPABLE`), e.g. not after the order was cancelled; the shipment stay
 
 ## Contracts with other modules
 
-- **Orders** (consumed): `OrdersApi.findOrder`, `OrdersApi.markShipped`.
+- **Orders** (consumed): `OrdersApi.findOrder`, `OrdersApi.holdForShipment`,
+  `OrdersApi.markShipped`.
+- **Orders** (provided): `ShipmentsApi.cancelForOrder(orderId, tx)`, connected to the Orders
+  cancellation by the module registry.
 - **Freight** (consumed): the new `FreightApi.findQuotation(id)` returns a copy: order id, status,
   parcel snapshot and the selected quote (`null` if none). Freight never learns about shipments.
 - **Carriers** (consumed): `CarriersApi.findCarrier` for the carrier name snapshot. An inactive

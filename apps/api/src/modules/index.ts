@@ -44,6 +44,7 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
     carriers: carriersApi,
     freight: freightApi,
     ...(overrides?.shipments && { repository: overrides.shipments }),
+    ...(overrides?.runInTransaction && { runInTransaction: overrides.runInTransaction }),
   });
   const trackingApi = createTrackingApi({
     db,
@@ -55,7 +56,10 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
       // Business modules are mounted here as they are implemented.
       await api.register(ordersModule, {
         db,
+        // Shipments depends on Orders, never the reverse: the registry connects the two (ADR-006).
+        onCancel: (orderId, tx) => shipmentsApi.cancelForOrder(orderId, tx),
         ...(overrides?.orders && { repository: overrides.orders }),
+        ...(overrides?.runInTransaction && { runInTransaction: overrides.runInTransaction }),
       });
       await api.register(carriersModule, {
         db,
@@ -73,6 +77,7 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
         carriers: carriersApi,
         freight: freightApi,
         ...(overrides?.shipments && { repository: overrides.shipments }),
+        ...(overrides?.runInTransaction && { runInTransaction: overrides.runInTransaction }),
       });
       await api.register(trackingModule, {
         db,

@@ -23,13 +23,16 @@ describe('shipment use cases', () => {
   let carrier: CarrierSummary | null;
   let quotation: QuotationSummary | null;
   let markShipped: ReturnType<typeof vi.fn<(id: string, tx?: TransactionContext) => Promise<void>>>;
+  let holdForShipment: ReturnType<
+    typeof vi.fn<(id: string, tx: TransactionContext) => Promise<void>>
+  >;
   let clock: Date;
   let seq: number;
 
   const build = () =>
     makeShipmentUseCases({
       shipments: repository,
-      orders: { findOrder: () => Promise.resolve(order), markShipped },
+      orders: { findOrder: () => Promise.resolve(order), markShipped, holdForShipment },
       carriers: { findCarrier: () => Promise.resolve(carrier) },
       freight: { findQuotation: () => Promise.resolve(quotation) },
       runInTransaction: runImmediately,
@@ -44,6 +47,9 @@ describe('shipment use cases', () => {
     quotation = quotationSummary();
     markShipped = vi
       .fn<(id: string, tx?: TransactionContext) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    holdForShipment = vi
+      .fn<(id: string, tx: TransactionContext) => Promise<void>>()
       .mockResolvedValue(undefined);
     clock = T0;
     seq = 0;
@@ -130,6 +136,54 @@ describe('shipment use cases', () => {
     });
   });
 
+  describe('order cancellation', () => {
+    const tx = {} as TransactionContext;
+
+    it('holds the order in the same transaction that stores the new shipment', async () => {
+      const add = vi.spyOn<ShipmentRepository, 'add'>(repository, 'add');
+
+      await build().createShipment({ quotationId: 'x' });
+
+      expect(holdForShipment).toHaveBeenCalledWith(ORDER_ID, add.mock.calls[0]?.[1]);
+      expect(add.mock.calls[0]?.[1]).toBeDefined();
+    });
+
+    it('stores no shipment when the order cannot be held', async () => {
+      const useCases = build();
+      holdForShipment.mockRejectedValueOnce(new Error('order cancelled'));
+
+      await expect(useCases.createShipment({ quotationId: 'x' })).rejects.toThrow(
+        'order cancelled',
+      );
+      expect((await useCases.listShipments({ limit: 10, offset: 0 })).total).toBe(0);
+    });
+
+    it('cancels the open shipment of the order', async () => {
+      const useCases = build();
+      const { id } = await useCases.createShipment({ quotationId: 'x' });
+
+      await useCases.cancelShipmentOfOrder(ORDER_ID, tx);
+
+      expect((await useCases.getShipment(id)).status).toBe('cancelled');
+    });
+
+    it('does nothing when the order has no open shipment', async () => {
+      const useCases = build();
+      await expect(useCases.cancelShipmentOfOrder(ORDER_ID, tx)).resolves.toBeUndefined();
+    });
+
+    it('refuses when the shipment is already with the carrier', async () => {
+      const useCases = build();
+      const { id } = await useCases.createShipment({ quotationId: 'x' });
+      await useCases.dispatchShipment({ id, trackingCode: 'TRK-1' });
+
+      await expect(useCases.cancelShipmentOfOrder(ORDER_ID, tx)).rejects.toMatchObject({
+        code: 'SHIPMENT_INVALID_TRANSITION',
+      });
+      expect((await useCases.getShipment(id)).status).toBe('dispatched');
+    });
+  });
+
   describe('dispatchShipment', () => {
     it('records the dispatch, then tells Orders the order shipped', async () => {
       const useCases = build();
@@ -213,10 +267,16 @@ describe('shipment use cases', () => {
       const tx = save.mock.calls[0]?.[1];
       expect(tx).toBeDefined();
       expect(markShipped.mock.calls[0]?.[1]).toBe(tx);
+      // The order is held before the shipment is written (lock order, ADR-006).
+      const held = holdForShipment.mock.calls.length - 1;
+      expect(holdForShipment.mock.calls[held]?.[1]).toBe(tx);
+      expect(holdForShipment.mock.invocationCallOrder[held]).toBeLessThan(
+        save.mock.invocationCallOrder[0]!,
+      );
     });
 
     it('lets a failure in Orders reach the transaction and the caller', async () => {
-      // The rollback itself needs a real database: see dispatch.integration.test.ts.
+      // The rollback itself needs a real database: see order-shipment-consistency.integration.test.ts.
       const useCases = build();
       const { id } = await useCases.createShipment({ quotationId: 'x' });
       markShipped.mockRejectedValueOnce(new Error('orders down'));

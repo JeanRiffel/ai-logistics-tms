@@ -5,6 +5,7 @@ import type { OccurrenceRepository } from './modules/occurrences/index.js';
 import type { TrackingEventRepository } from './modules/tracking/index.js';
 import type { OrderRepository } from './modules/orders/index.js';
 import type { AppConfig } from './shared/config/env.js';
+import type { TransactionRunner } from './shared/application/transaction.js';
 import type { DatabaseConnection } from './shared/database/database.js';
 
 /**
@@ -22,5 +23,7 @@ export interface AppDependencies {
     shipments?: ShipmentRepository;
     tracking?: TrackingEventRepository;
     occurrences?: OccurrenceRepository;
+    /** Needed with in-memory repositories by anything that writes in a transaction. */
+    runInTransaction?: TransactionRunner;
   };
 }

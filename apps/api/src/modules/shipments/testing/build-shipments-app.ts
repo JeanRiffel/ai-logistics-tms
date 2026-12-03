@@ -45,6 +45,7 @@ export async function buildShipmentsApp(fakes: ShipmentsFakes): Promise<AppInsta
         await during?.();
         return fakes.orders.get(id) ?? null;
       },
+      holdForShipment: () => Promise.resolve(),
       markShipped: (id) => {
         fakes.shippedOrders.push(id);
         return Promise.resolve();
