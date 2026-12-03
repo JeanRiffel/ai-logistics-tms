@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundError } from '../../../shared/errors/application-error.js';
 import { InMemoryTrackingEventRepository } from '../testing/in-memory-tracking-event-repository.js';
 import {
@@ -52,6 +52,50 @@ describe('tracking use cases', () => {
       const { events } = await useCases.getShipmentTimeline(SHIPMENT_ID);
       expect(events).toHaveLength(1);
       expect(shipments.advanced).toHaveLength(1);
+    });
+
+    it('applies the status on a resend when the first attempt to apply it failed', async () => {
+      vi.spyOn(shipments, 'advanceShipment').mockRejectedValueOnce(new Error('database down'));
+      await expect(useCases.ingestTrackingEvent(eventInput())).rejects.toThrow('database down');
+
+      const again = await useCases.ingestTrackingEvent(eventInput());
+
+      expect(again).toMatchObject({ duplicate: true, statusApplied: true });
+      expect(shipments.advanced).toEqual([{ id: SHIPMENT_ID, to: 'in_transit' }]);
+      expect((await useCases.getShipmentTimeline(SHIPMENT_ID)).events).toHaveLength(1);
+    });
+
+    it('does not move the status back when an older, already applied event is resent', async () => {
+      await useCases.ingestTrackingEvent(eventInput({ occurredAt: at(1) }));
+      await useCases.ingestTrackingEvent(
+        eventInput({ carrierStatus: 'Out for delivery', occurredAt: at(2) }),
+      );
+
+      const again = await useCases.ingestTrackingEvent(eventInput({ occurredAt: at(1) }));
+
+      expect(again).toMatchObject({ duplicate: true, statusApplied: false });
+      expect(shipments.advanced.map((a) => a.to)).toEqual(['in_transit', 'out_for_delivery']);
+    });
+
+    it('does not apply a resent event that was stored as unmatched', async () => {
+      const events = new InMemoryTrackingEventRepository();
+      const ingestWith = (known: FakeShipments) =>
+        makeTrackingUseCases({
+          events,
+          shipments: known,
+          carriers: { findCarrier: () => Promise.resolve(carrierSummary()) },
+          newId: () => crypto.randomUUID(),
+          now: () => T0,
+        }).ingestTrackingEvent(eventInput());
+      await ingestWith(new FakeShipments([]));
+      // The shipment with this tracking code only shows up afterwards.
+      const later = new FakeShipments();
+
+      const again = await ingestWith(later);
+
+      expect(again).toMatchObject({ duplicate: true, statusApplied: false });
+      expect(again.event.shipmentId).toBeNull();
+      expect(later.advanced).toEqual([]);
     });
 
     it('records an event that maps to no progress without touching the shipment', async () => {

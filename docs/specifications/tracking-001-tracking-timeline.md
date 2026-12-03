@@ -35,14 +35,20 @@ accents, punctuation) and looked up; anything unmapped becomes `unknown` and is 
    is not stored again; the first event is returned with `duplicate: true`.
 2. **Ordering:** the timeline is sorted by `occurredAt`, then `recordedAt`, then `id` — always the
    same order, regardless of arrival order.
-3. **Status follows the latest event only:** after storing, the shipment is advanced when the event
-   maps to a progress status (`in_transit`, `out_for_delivery`, `delivered`, `returning`,
-   `returned`, `lost`), differs from the current status, is the last of the timeline, and
-   Shipments accepts the transition. Otherwise the event is only recorded (`statusApplied: false`).
-   `dispatched`, `delivery_attempt_failed` and `unknown` never change the shipment.
+3. **Status follows the latest event only:** after storing (or finding the event already stored),
+   the shipment is advanced when the event maps to a progress status (`in_transit`,
+   `out_for_delivery`, `delivered`, `returning`, `returned`, `lost`), differs from the current
+   status, is the last of the timeline, and Shipments accepts the transition. Otherwise the event is
+   only recorded (`statusApplied: false`). `dispatched`, `delivery_attempt_failed` and `unknown`
+   never change the shipment.
 4. Events are never edited or deleted. Provider payloads do not enter the domain.
 5. The event is stored before the shipment is advanced; there is no transaction across modules. If
-   Shipments fails unexpectedly the error is returned and a retry is a harmless duplicate.
+   Shipments fails unexpectedly the error is returned, and resending the event recovers: a duplicate
+   runs rule 3 again with the stored event (`duplicate: true`, `statusApplied: true` when it moves
+   the shipment). So a resend can also apply an event that Shipments refused earlier and accepts
+   now. It never moves an event stored as unmatched.
+6. There is no automatic retry. A status that failed to apply stays unapplied if the event is not
+   resent, or if a later event is already in the timeline (rule 3).
 
 ## HTTP API (`/api/v1`, OpenAPI tag `Tracking`)
 

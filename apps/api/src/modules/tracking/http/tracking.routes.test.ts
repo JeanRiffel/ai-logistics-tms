@@ -3,7 +3,7 @@ import {
   IngestTrackingEventResponseSchema,
   TrackingTimelineSchema,
 } from '@tms/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppInstance } from '../../../shared/http/types.js';
 import { buildTrackingApp } from '../testing/build-tracking-app.js';
 import { CARRIER_ID, FakeShipments, SHIPMENT_ID, T0 } from '../testing/tracking-fixtures.js';
@@ -54,6 +54,17 @@ describe('tracking HTTP API', () => {
 
       expect(response.statusCode).toBe(200);
       expect(response.json()).toMatchObject({ duplicate: true, statusApplied: false });
+    });
+
+    it('applies the status on a resend after the first attempt answered 500', async () => {
+      vi.spyOn(shipments, 'advanceShipment').mockRejectedValueOnce(new Error('database down'));
+      expect((await ingest()).statusCode).toBe(500);
+
+      const response = await ingest();
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ duplicate: true, statusApplied: true });
+      expect(shipments.advanced).toEqual([{ id: SHIPMENT_ID, to: 'in_transit' }]);
     });
 
     it('keeps an unmatched event with a null shipment', async () => {
