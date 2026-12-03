@@ -42,7 +42,7 @@ export function selectedQuoteExpired(): BusinessRuleViolationError {
 
 export function orderNotShippable(status: string): BusinessRuleViolationError {
   return new BusinessRuleViolationError(
-    `Only a ready_to_ship order can get a shipment; it is ${status}`,
+    `Only a ready_to_ship order can be shipped; this one is ${status}`,
     {
       code: 'ORDER_NOT_SHIPPABLE',
     },

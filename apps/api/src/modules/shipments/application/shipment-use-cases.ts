@@ -100,7 +100,8 @@ export function makeListShipments({ shipments }: ShipmentUseCaseDeps) {
 }
 
 /**
- * Records that the carrier took the parcel. The shipment is saved first (it is the source of
+ * Records that the carrier took the parcel. The order must still be `ready_to_ship` (it may have
+ * been cancelled since the shipment was created). The shipment is saved first (it is the source of
  * truth), then Orders is told the order shipped. There is no transaction across modules: if the
  * second step fails the shipment stays dispatched and the failure is reported to the caller.
  */
@@ -109,7 +110,14 @@ export function makeDispatchShipment({ shipments, orders, now }: ShipmentUseCase
     const shipment = await shipments.findById(command.id);
     if (!shipment) throw new NotFoundError('Shipment', command.id);
 
+    // Changes the entity only in memory, so an invalid transition is reported before the order is
+    // looked at and nothing is stored unless both checks pass.
     shipment.dispatch(command.trackingCode, now());
+
+    const order = await orders.findOrder(shipment.orderId);
+    if (!order) throw new NotFoundError('Order', shipment.orderId);
+    if (order.status !== 'ready_to_ship') throw orderNotShippable(order.status);
+
     await shipments.save(shipment);
     await orders.markShipped(shipment.orderId);
     return shipment;

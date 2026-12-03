@@ -211,6 +211,23 @@ describe('shipments HTTP API', () => {
       expect((await dispatch(UNKNOWN, 'X')).statusCode).toBe(404);
     });
 
+    it('returns 422 ORDER_NOT_SHIPPABLE when the order was cancelled meanwhile', async () => {
+      const { id } = await createOk();
+      fakes.orders.set(ORDER_ID, orderSummary({ status: 'cancelled' }));
+
+      const response = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${id}/dispatch`,
+        payload: { trackingCode: 'BR123' },
+      });
+
+      expect(response.statusCode).toBe(422);
+      expect(ApiErrorResponseSchema.parse(response.json()).error.code).toBe('ORDER_NOT_SHIPPABLE');
+      const after = await app.inject({ method: 'GET', url: `${BASE}/${id}` });
+      expect(after.json<Shipment>()).toMatchObject({ status: 'created', trackingCode: null });
+      expect(fakes.shippedOrders).toEqual([]);
+    });
+
     it('returns 409 TRACKING_CODE_ALREADY_USED when the carrier already has that code', async () => {
       const dispatch = (target: string) =>
         app.inject({

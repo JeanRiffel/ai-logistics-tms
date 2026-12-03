@@ -108,7 +108,8 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
         summary: 'Record the dispatch of a shipment',
         description:
           'Moves a `created` shipment to `dispatched` with the carrier-issued tracking code ' +
-          '(unique per carrier) and tells Orders the order shipped. It does not contact the carrier.',
+          '(unique per carrier) and tells Orders the order shipped. It does not contact the carrier. ' +
+          'The order must still be `ready_to_ship` (`422 ORDER_NOT_SHIPPABLE`).',
         params: ShipmentParamsSchema,
         body: DispatchShipmentRequestSchema,
         response: {
