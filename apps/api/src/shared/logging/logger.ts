@@ -1,6 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import type { FastifyLoggerOptions, PinoLoggerOptions } from 'fastify/types/logger.js';
 import type { AppConfig } from '../config/env.js';
+import { withoutQueryValues } from './database-errors.js';
 
 const CENSOR = '[REDACTED]';
 
@@ -77,12 +78,35 @@ function serializeRequest(request: FastifyRequest) {
   };
 }
 
+/**
+ * Replaces database errors in a log call, both the error and a message copied from it, before pino
+ * serializes them. Covers `log.x(error)` and `log.x({ err }, message?)`.
+ */
+function sanitizeLogArguments(args: unknown[]): unknown[] {
+  const [first, message, ...rest] = args;
+  const wrapped = !(first instanceof Error);
+  const error = wrapped ? (first as { err?: unknown } | null | undefined)?.err : first;
+  const safe = withoutQueryValues(error);
+  if (safe === error) return args;
+
+  const original = (error as Error).message;
+  // Without a message pino would use the error's; Fastify passes `error.message` itself.
+  const safeMessage =
+    message === undefined || message === original ? (safe as Error).message : message;
+  return [wrapped ? { ...(first as object), err: safe } : { err: safe }, safeMessage, ...rest];
+}
+
 export function buildLoggerOptions(
   config: AppConfig['log'],
 ): FastifyLoggerOptions & PinoLoggerOptions {
   return {
     level: config.level,
     serializers: { req: serializeRequest },
+    hooks: {
+      logMethod(args, method) {
+        method.apply(this, sanitizeLogArguments(args) as Parameters<typeof method>);
+      },
+    },
     redact: {
       paths: [
         // Headers are not logged by default; these cover code that logs them explicitly.
