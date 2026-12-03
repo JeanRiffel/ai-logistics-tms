@@ -198,6 +198,12 @@ version is not part of the API). New updatable tables must follow the same rule.
   client outside the `try/catch` that handles API failures, so a misconfiguration fails the request
   instead of rendering as "API unreachable".
 - UI built from shadcn/ui components (copied into `src/components/ui`) on Tailwind CSS v4.
+- Every response carries the security headers built in `src/config/security-headers.ts`: a static
+  Content Security Policy (`frame-ancestors 'none'`, everything from `'self'`), `nosniff`,
+  `Referrer-Policy`, `Permissions-Policy` and, in production only, HSTS and
+  `upgrade-insecure-requests`. The policy has no nonces so pages stay prerenderable, which requires
+  `'unsafe-inline'` for the scripts and styles Next.js inlines; `'unsafe-eval'` is development only.
+  A new external origin (CDN, analytics, browser-side API calls) must be added to the policy.
 - The `(app)` route group holds the application shell; feature routes (`/orders`, `/shipments`, ...)
   are added as modules ship.
 
