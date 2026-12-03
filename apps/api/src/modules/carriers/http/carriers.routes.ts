@@ -91,7 +91,12 @@ export const carriersRoutes: FastifyPluginAsyncZod<CarriersRoutesOptions> = asyn
           'The CNPJ cannot change. Carriers are deactivated, never deleted.',
         params: CarrierParamsSchema,
         body: UpdateCarrierRequestSchema,
-        response: { 200: CarrierSchema, 400: ApiErrorResponseSchema, 404: ApiErrorResponseSchema },
+        response: {
+          200: CarrierSchema,
+          400: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+          409: ApiErrorResponseSchema,
+        },
       },
     },
     async (request) =>

@@ -3,11 +3,12 @@
 Significant, hard-to-reverse decisions are recorded here. ADRs are immutable once accepted: to
 change a decision, write a new ADR that supersedes the old one and update the old one's status.
 
-| ADR                                                 | Title                            | Status   |
-| --------------------------------------------------- | -------------------------------- | -------- |
-| [ADR-001](ADR-001-modular-monolith-and-monorepo.md) | Modular Monolith and Monorepo    | Accepted |
-| [ADR-002](ADR-002-database-schema-per-module.md)    | One PostgreSQL schema per module | Accepted |
-| [ADR-003](ADR-003-shared-local-postgresql.md)       | Shared local PostgreSQL (lab)    | Accepted |
+| ADR                                                            | Title                                    | Status   |
+| -------------------------------------------------------------- | ---------------------------------------- | -------- |
+| [ADR-001](ADR-001-modular-monolith-and-monorepo.md)            | Modular Monolith and Monorepo            | Accepted |
+| [ADR-002](ADR-002-database-schema-per-module.md)               | One PostgreSQL schema per module         | Accepted |
+| [ADR-003](ADR-003-shared-local-postgresql.md)                  | Shared local PostgreSQL (lab)            | Accepted |
+| [ADR-004](ADR-004-ai-assistant-as-application-orchestrator.md) | AI assistant as application orchestrator | Accepted |
 
 ## Template
 

@@ -166,7 +166,7 @@ States: `created`, `dispatched`, `in_transit`, `out_for_delivery`, `delivered`, 
 7. `deliveredAt` is set when, and only when, the status becomes `delivered`.
 8. Timestamps are monotonic: `dispatchedAt <= deliveredAt`.
 
-## 7. Tracking, Occurrences and AI Assistant (sketch)
+## 7. Tracking, Occurrences and AI Assistant (Tracking and Occurrences implemented: see [Tracking 001](../specifications/tracking-001-tracking-timeline.md) and [Occurrences 001](../specifications/occurrences-001-occurrence-handling.md); the AI assistant is a sketch)
 
 **Tracking — `TrackingEvent`** (an immutable fact; the timeline is a query, not an aggregate)
 

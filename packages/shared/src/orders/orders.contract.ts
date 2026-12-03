@@ -1,0 +1,130 @@
+import { z } from 'zod';
+
+export const BRAZILIAN_STATES = [
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
+] as const;
+
+export const ORDER_STATUSES = [
+  'received',
+  'pending_data',
+  'ready_to_ship',
+  'shipped',
+  'cancelled',
+] as const;
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const positiveInt = z.number().int().positive();
+
+const RecipientSchema = z.object({
+  name: text(200),
+  /** CPF (11 digits) or CNPJ (14 digits), without punctuation. */
+  document: z.string().regex(/^(\d{11}|\d{14})$/, 'Must be 11 (CPF) or 14 (CNPJ) digits'),
+  email: z.email().max(200).nullable(),
+  phone: text(30).nullable(),
+});
+
+const DeliveryAddressSchema = z.object({
+  street: text(200),
+  number: text(20),
+  complement: text(100).nullable(),
+  district: text(100),
+  city: text(100),
+  state: z.enum(BRAZILIAN_STATES),
+  /** 8 digits, without punctuation. */
+  cep: z.string().regex(/^\d{8}$/, 'Must be 8 digits, without punctuation'),
+});
+
+const OrderItemSchema = z.object({
+  sku: text(60),
+  description: text(200),
+  quantity: positiveInt,
+  /** Unit value in BRL centavos. */
+  unitValueCents: z.number().int().nonnegative(),
+  weightGrams: positiveInt.nullable(),
+  lengthMm: positiveInt.nullable(),
+  widthMm: positiveInt.nullable(),
+  heightMm: positiveInt.nullable(),
+});
+
+export const OrderSchema = z.object({
+  id: z.uuid(),
+  source: z.string(),
+  externalReference: z.string(),
+  status: z.enum(ORDER_STATUSES),
+  recipient: RecipientSchema,
+  // The domain stores the UF as text; the request contract is what restricts it to known UFs.
+  deliveryAddress: DeliveryAddressSchema.extend({ state: z.string() }),
+  items: z.array(OrderItemSchema),
+  declaredValueCents: z.number().int().nonnegative(),
+  receivedAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+export const OrderParamsSchema = z.object({ id: z.uuid() });
+
+const CreateItemSchema = OrderItemSchema.extend({
+  weightGrams: positiveInt.optional(),
+  lengthMm: positiveInt.optional(),
+  widthMm: positiveInt.optional(),
+  heightMm: positiveInt.optional(),
+}).refine(
+  (item) =>
+    [item.weightGrams, item.lengthMm, item.widthMm, item.heightMm].every((v) => v === undefined) ||
+    [item.weightGrams, item.lengthMm, item.widthMm, item.heightMm].every((v) => v !== undefined),
+  { message: 'Send weight and all dimensions together, or none of them' },
+);
+
+export const CreateOrderRequestSchema = z.object({
+  source: text(50),
+  externalReference: text(100),
+  recipient: RecipientSchema.extend({
+    email: z.email().max(200).optional(),
+    phone: text(30).optional(),
+  }),
+  deliveryAddress: DeliveryAddressSchema.extend({ complement: text(100).optional() }),
+  items: z.array(CreateItemSchema).min(1).max(100),
+  declaredValueCents: z.number().int().nonnegative(),
+});
+
+export const ListOrdersQuerySchema = z.object({
+  status: z.enum(ORDER_STATUSES).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const ListOrdersResponseSchema = z.object({
+  items: z.array(OrderSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int(),
+  offset: z.number().int(),
+});
+
+export type Order = z.infer<typeof OrderSchema>;
+export type CreateOrderRequest = z.infer<typeof CreateOrderRequestSchema>;
+export type ListOrdersResponse = z.infer<typeof ListOrdersResponseSchema>;
