@@ -43,6 +43,23 @@ describe('Order.receive', () => {
     ],
     ['negative declared value', { declaredValueCents: -1 }, 'body.declaredValueCents'],
     [
+      'too large a declared value',
+      { declaredValueCents: 2_147_483_648 },
+      'body.declaredValueCents',
+    ],
+    [
+      'too large a unit value',
+      { items: [{ ...measuredItem, unitValueCents: 2_147_483_648 }] },
+      'body.items.0.unitValueCents',
+    ],
+    ['too many units', { items: [{ ...measuredItem, quantity: 10_001 }] }, 'body.items.0.quantity'],
+    [
+      'too heavy a unit',
+      { items: [{ ...measuredItem, weightGrams: 1_000_001 }] },
+      'body.items.0.weightGrams',
+    ],
+    ['too long a side', { items: [{ ...measuredItem, widthMm: 20_001 }] }, 'body.items.0.widthMm'],
+    [
       'malformed CEP',
       { deliveryAddress: { ...receiveInput().deliveryAddress, cep: '123' } },
       'body.deliveryAddress.cep',

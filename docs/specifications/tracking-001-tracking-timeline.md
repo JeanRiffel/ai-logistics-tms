@@ -21,7 +21,7 @@ mappings, delay detection and occurrences (W5).
 | `carrierId`, `trackingCode` | Carrier must exist (`404`). The code is the carrier's; it identifies the shipment.                                                  |
 | `carrierStatus`             | The carrier's own wording, 1–100 characters, stored as reported.                                                                    |
 | `normalizedStatus`          | `dispatched`, `in_transit`, `out_for_delivery`, `delivery_attempt_failed`, `delivered`, `returning`, `returned`, `lost`, `unknown`. |
-| `occurredAt` / `recordedAt` | Carrier time (drives ordering) / time the platform stored it. UTC (`timestamptz`).                                                  |
+| `occurredAt` / `recordedAt` | Carrier time (drives ordering; years 2000–2099) / time the platform stored it. UTC (`timestamptz`).                                 |
 | `location`, `source`        | Optional free text (≤200); channel such as `mock`, `webhook`, `manual` (1–50).                                                      |
 | `rawReference`              | Optional opaque pointer to the provider payload (≤500). The domain never parses it.                                                 |
 | `shipmentId`                | `null` when no shipment has that code for that carrier (**unmatched**, kept, never dropped).                                        |

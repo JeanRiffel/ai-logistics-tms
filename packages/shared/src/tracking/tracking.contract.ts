@@ -20,8 +20,13 @@ export const IngestTrackingEventRequestSchema = z.object({
   trackingCode: z.string().trim().min(1).max(100),
   /** The carrier's own wording, stored as reported. */
   carrierStatus: z.string().trim().min(1).max(100),
-  /** When the carrier says it happened. */
-  occurredAt: z.iso.datetime(),
+  /** When the carrier says it happened, from 2000 to 2099. */
+  occurredAt: z.iso
+    .datetime()
+    .refine(
+      (value) => value >= '2000' && value < '2100',
+      'Must be between the years 2000 and 2099',
+    ),
   location: z.string().trim().max(200).nullish(),
   /** Channel that delivered the event, for example `mock`, `webhook` or `manual`. */
   source: z.string().trim().min(1).max(50),

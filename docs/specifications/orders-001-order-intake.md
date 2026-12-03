@@ -25,6 +25,10 @@ editing an order after creation, fiscal document (NF-e) data, and the assistant 
 | `status`                      | See lifecycle.                                                                        |
 | `receivedAt` / `updatedAt`    | UTC instants (`timestamptz`).                                                         |
 
+Input limits (`400 VALIDATION_FAILED` above them): money up to 2147483647 centavos (about R$ 21.4
+million), `quantity` up to 10 000, `weightGrams` up to 1 000 000 per unit and each side up to
+20 000 mm.
+
 `cep` is 8 digits without punctuation (format only); `state` is one of the 27 UFs. Recipient data
 is personal data (LGPD): it is returned by the API but never logged.
 

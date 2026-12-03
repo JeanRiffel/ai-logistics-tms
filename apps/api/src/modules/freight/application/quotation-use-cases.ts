@@ -5,7 +5,12 @@ import {
 import type { CarriersApi } from '../../carriers/index.js';
 import type { OrdersApi, OrderSummary } from '../../orders/index.js';
 import { orderNotQuotable } from '../domain/quotation-errors.js';
-import { Quotation, type Quote, type QuotationRequest } from '../domain/quotation.js';
+import {
+  assertParcelWithinLimits,
+  Quotation,
+  type Quote,
+  type QuotationRequest,
+} from '../domain/quotation.js';
 import type {
   ListQuotationsCriteria,
   QuotationPage,
@@ -117,6 +122,8 @@ export function makeRequestQuotation(deps: QuotationUseCaseDeps) {
     if (order.status !== 'ready_to_ship') throw orderNotQuotable(order.status);
 
     const request = toRequest(order);
+    // Before asking the carriers, which price whatever they are given.
+    assertParcelWithinLimits(request);
     const at = now();
     const activeCarriers = await carriers.listActiveCarriers();
     const answers = await Promise.all(activeCarriers.map((c) => askCarrier(c.id, request, at)));

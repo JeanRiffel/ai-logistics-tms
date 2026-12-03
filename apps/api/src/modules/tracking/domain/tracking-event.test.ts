@@ -38,6 +38,8 @@ describe('TrackingEvent', () => {
     ['trackingCode', { trackingCode: '' }],
     ['source', { source: 'x'.repeat(51) }],
     ['occurredAt', { occurredAt: new Date('nope') }],
+    ['occurredAt', { occurredAt: new Date('1999-12-31T23:59:59.999Z') }],
+    ['occurredAt', { occurredAt: new Date('2100-01-01T00:00:00.000Z') }],
     ['location', { location: 'x'.repeat(201) }],
   ])('rejects an invalid %s', (path, overrides) => {
     try {

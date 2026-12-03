@@ -62,6 +62,12 @@ const STATES = new Set(
   'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' '),
 );
 
+/** The same limits as the HTTP contract (`ORDER_LIMITS` in `@tms/shared`). */
+const MAX_CENTS = 2_147_483_647;
+const MAX_QUANTITY = 10_000;
+const MAX_WEIGHT_GRAMS = 1_000_000;
+const MAX_SIDE_MM = 20_000;
+
 function invalid(path: string, message: string): never {
   throw new ApplicationError('validation', message, {
     details: [{ path: `body.${path}`, message }],
@@ -74,9 +80,11 @@ function isPositiveInt(value: number | null): value is number {
 
 function validateItem(item: OrderItem, index: number): void {
   const at = (field: string) => `items.${index}.${field}`;
-  if (!isPositiveInt(item.quantity)) invalid(at('quantity'), 'Must be a positive integer');
-  if (!Number.isInteger(item.unitValueCents) || item.unitValueCents < 0) {
-    invalid(at('unitValueCents'), 'Must be an integer of centavos, zero or more');
+  if (!isPositiveInt(item.quantity) || item.quantity > MAX_QUANTITY) {
+    invalid(at('quantity'), `Must be an integer from 1 to ${MAX_QUANTITY}`);
+  }
+  if (!isCents(item.unitValueCents)) {
+    invalid(at('unitValueCents'), `Must be an integer of centavos from 0 to ${MAX_CENTS}`);
   }
   const measures = [item.weightGrams, item.lengthMm, item.widthMm, item.heightMm];
   const informed = measures.filter((value) => value !== null);
@@ -86,6 +94,16 @@ function validateItem(item: OrderItem, index: number): void {
   if (informed.some((value) => !isPositiveInt(value))) {
     invalid(at('weightGrams'), 'Weight and dimensions must be positive integers');
   }
+  if (item.weightGrams !== null && item.weightGrams > MAX_WEIGHT_GRAMS) {
+    invalid(at('weightGrams'), `Must be at most ${MAX_WEIGHT_GRAMS}`);
+  }
+  for (const field of ['lengthMm', 'widthMm', 'heightMm'] as const) {
+    if ((item[field] ?? 0) > MAX_SIDE_MM) invalid(at(field), `Must be at most ${MAX_SIDE_MM}`);
+  }
+}
+
+function isCents(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value <= MAX_CENTS;
 }
 
 function isMeasurable(item: OrderItem): boolean {
@@ -104,8 +122,8 @@ export class Order {
   static receive(input: ReceiveOrderInput): Order {
     if (input.items.length === 0) invalid('items', 'An order needs at least one item');
     input.items.forEach(validateItem);
-    if (!Number.isInteger(input.declaredValueCents) || input.declaredValueCents < 0) {
-      invalid('declaredValueCents', 'Must be an integer of centavos, zero or more');
+    if (!isCents(input.declaredValueCents)) {
+      invalid('declaredValueCents', `Must be an integer of centavos from 0 to ${MAX_CENTS}`);
     }
     const { cep, state } = input.deliveryAddress;
     if (!/^\d{8}$/.test(cep)) invalid('deliveryAddress.cep', 'Must be 8 digits');
