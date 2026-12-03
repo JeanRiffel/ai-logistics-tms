@@ -92,6 +92,7 @@ pnpm format                                    # Prettier
 pnpm db:provision                              # create tms role/database in the shared lab PostgreSQL
 pnpm db:generate                               # migration from module schema changes (commit it)
 pnpm db:migrate                                # apply migrations
+pnpm db:seed                                   # demo data into an empty database (apps/api/src/seed)
 pnpm --filter @tms/api test:watch              # single workspace
 ```
 
