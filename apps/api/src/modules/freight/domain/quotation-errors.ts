@@ -35,3 +35,10 @@ export function orderNotQuotable(status: string): BusinessRuleViolationError {
     },
   );
 }
+
+export function parcelTooLarge(): BusinessRuleViolationError {
+  return new BusinessRuleViolationError(
+    'The order is too large for one parcel: at most 30 t and 20 m on each side',
+    { code: 'PARCEL_TOO_LARGE' },
+  );
+}

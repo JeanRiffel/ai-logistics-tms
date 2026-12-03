@@ -1,5 +1,6 @@
 import { ApplicationError, NotFoundError } from '../../../shared/errors/application-error.js';
 import {
+  parcelTooLarge,
   quotationAlreadySelected,
   quotationHasNoQuotes,
   quoteExpired,
@@ -22,6 +23,22 @@ export interface QuotationRequest {
 export interface QuoteFailure {
   code: string;
   message: string;
+}
+
+/** Beyond this there is no freight to quote, and prices would stop fitting what stores them. */
+const MAX_PARCEL_WEIGHT_GRAMS = 30_000_000;
+const MAX_PARCEL_SIDE_MM = 20_000;
+/** What a PostgreSQL `integer` holds: the agreed price of a shipment is stored in one. */
+const MAX_PRICE_CENTS = 2_147_483_647;
+
+export function assertParcelWithinLimits(request: QuotationRequest): void {
+  const { weightGrams, lengthMm, widthMm, heightMm } = request;
+  if (
+    weightGrams > MAX_PARCEL_WEIGHT_GRAMS ||
+    Math.max(lengthMm, widthMm, heightMm) > MAX_PARCEL_SIDE_MM
+  ) {
+    throw parcelTooLarge();
+  }
 }
 
 /** One carrier service's answer: a price and lead time, or a failure — never both. */
@@ -92,8 +109,13 @@ function validateQuote(quote: Quote, index: number): void {
     }
     return;
   }
-  if (quote.priceCents === null || !Number.isInteger(quote.priceCents) || quote.priceCents < 0) {
-    invalid(`${at}.priceCents`, 'Must be an integer of centavos, zero or more');
+  if (
+    quote.priceCents === null ||
+    !Number.isInteger(quote.priceCents) ||
+    quote.priceCents < 0 ||
+    quote.priceCents > MAX_PRICE_CENTS
+  ) {
+    invalid(`${at}.priceCents`, `Must be an integer of centavos from 0 to ${MAX_PRICE_CENTS}`);
   }
   if (quote.leadTimeBusinessDays === null || !isPositiveInt(quote.leadTimeBusinessDays)) {
     invalid(`${at}.leadTimeBusinessDays`, 'Must be a positive integer');
@@ -140,6 +162,7 @@ export class Quotation {
   /** Records the answers to a request. `quoted` if any quote is valid, otherwise `no_quote`. */
   static request(input: RequestQuotationInput): Quotation {
     validateRequest(input.request);
+    assertParcelWithinLimits(input.request);
     input.quotes.forEach(validateQuote);
     const hasOffer = input.quotes.some(isOffer);
     return new Quotation({

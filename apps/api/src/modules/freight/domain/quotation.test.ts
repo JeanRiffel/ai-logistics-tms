@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { failure, HOUR, offer, ORDER_ID, request, T0 } from '../testing/quotation-fixtures.js';
-import { Quotation, rankQuotes } from './quotation.js';
+import { assertParcelWithinLimits, Quotation, rankQuotes } from './quotation.js';
 
 const ID = '6f1c1d4e-0000-4000-8000-0000000000f1';
 
@@ -25,6 +25,7 @@ describe('Quotation.request', () => {
     ['failure carrying a price', failure({ priceCents: 100 })],
     ['offer without price', offer({ priceCents: null })],
     ['negative price', offer({ priceCents: -1 })],
+    ['price too large to store', offer({ priceCents: 2_147_483_648 })],
     ['zero lead time', offer({ leadTimeBusinessDays: 0 })],
     ['offer without validity', offer({ validUntil: null })],
   ])('rejects %s', (_label, quote) => {
@@ -42,6 +43,29 @@ describe('Quotation.request', () => {
       }),
     ).toThrow(expect.objectContaining({ kind: 'validation' }));
   });
+});
+
+describe('assertParcelWithinLimits', () => {
+  const largest = {
+    ...request,
+    weightGrams: 30_000_000,
+    lengthMm: 20_000,
+    widthMm: 20_000,
+    heightMm: 20_000,
+  };
+
+  it('accepts the largest parcel', () => {
+    expect(() => assertParcelWithinLimits(largest)).not.toThrow();
+  });
+
+  it.each(['weightGrams', 'lengthMm', 'widthMm', 'heightMm'] as const)(
+    'refuses a parcel over the limit of %s',
+    (field) => {
+      expect(() => assertParcelWithinLimits({ ...largest, [field]: largest[field] + 1 })).toThrow(
+        expect.objectContaining({ code: 'PARCEL_TOO_LARGE' }),
+      );
+    },
+  );
 });
 
 describe('Quotation.select', () => {

@@ -32,6 +32,10 @@ export interface TrackingEventInput {
   rawReference?: string | null | undefined;
 }
 
+/** Years a carrier event may report; PostgreSQL refuses some far outside, such as year 0. */
+const EARLIEST = Date.UTC(2000, 0, 1);
+const LATEST_EXCLUSIVE = Date.UTC(2100, 0, 1);
+
 function invalid(path: string, message: string): never {
   throw new ApplicationError('validation', message, { details: [{ path, message }] });
 }
@@ -56,7 +60,11 @@ export class TrackingEvent {
   static record(
     input: TrackingEventInput & { id: string; shipmentId: string | null; now: Date },
   ): TrackingEvent {
-    if (Number.isNaN(input.occurredAt.getTime())) invalid('occurredAt', 'Must be a valid instant');
+    const occurred = input.occurredAt.getTime();
+    if (Number.isNaN(occurred)) invalid('occurredAt', 'Must be a valid instant');
+    if (occurred < EARLIEST || occurred >= LATEST_EXCLUSIVE) {
+      invalid('occurredAt', 'Must be between the years 2000 and 2099');
+    }
     const carrierStatus = requireText('carrierStatus', input.carrierStatus, 100);
     return new TrackingEvent({
       id: input.id,

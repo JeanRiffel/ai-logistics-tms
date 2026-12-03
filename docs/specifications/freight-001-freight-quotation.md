@@ -35,6 +35,9 @@ A **quotation** is one request for one order; a **quote** is one carrier service
 length and width are those of the largest item, height stacks `quantity × height`. The order is
 read once; the quotation never reads it again.
 
+A parcel over 30 t, or over 20 000 mm on any side, is not quoted (`422 PARCEL_TOO_LARGE`): no
+carrier is asked and nothing is stored. A quoted price over 2147483647 centavos is refused too.
+
 ## Lifecycle
 
 ```
@@ -76,7 +79,7 @@ value above R$ 10.000,00 → express refused. Real adapters implement the same p
 
 | Method and path                | Purpose                        | Success | Errors                                                                         |
 | ------------------------------ | ------------------------------ | ------- | ------------------------------------------------------------------------------ |
-| `POST /quotations`             | Quote an order (`{ orderId }`) | `201`   | `400`, `404 NOT_FOUND`, `422 ORDER_NOT_QUOTABLE`                               |
+| `POST /quotations`             | Quote an order (`{ orderId }`) | `201`   | `400`, `404 NOT_FOUND`, `422 ORDER_NOT_QUOTABLE` / `PARCEL_TOO_LARGE`          |
 | `GET /quotations`              | List, newest first             | `200`   | `400`                                                                          |
 | `GET /quotations/{id}?rankBy=` | Get one with ranked quotes     | `200`   | `400`, `404 NOT_FOUND`                                                         |
 | `POST /quotations/{id}/select` | Select a quote (`{ quoteId }`) | `200`   | `400`, `404`, `409 QUOTATION_ALREADY_SELECTED`, `422 QUOTE_EXPIRED` and others |

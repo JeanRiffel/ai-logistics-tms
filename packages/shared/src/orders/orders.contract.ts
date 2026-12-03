@@ -41,6 +41,23 @@ export const ORDER_STATUSES = [
 const text = (max: number) => z.string().trim().min(1).max(max);
 const positiveInt = z.number().int().positive();
 
+/**
+ * Largest values accepted on input; the API's domain enforces the same ones. Responses are not
+ * limited, so records stored earlier stay readable.
+ */
+export const ORDER_LIMITS = {
+  /** Money in centavos: what a PostgreSQL `integer` holds, about R$ 21.4 million. */
+  cents: 2_147_483_647,
+  quantity: 10_000,
+  /** Per unit. */
+  weightGrams: 1_000_000,
+  /** Per unit, for each of length, width and height. */
+  sideMm: 20_000,
+} as const;
+
+const cents = z.number().int().nonnegative().max(ORDER_LIMITS.cents);
+const side = positiveInt.max(ORDER_LIMITS.sideMm);
+
 const RecipientSchema = z.object({
   name: text(200),
   /** CPF (11 digits) or CNPJ (14 digits), without punctuation. */
@@ -89,10 +106,12 @@ export const OrderSchema = z.object({
 export const OrderParamsSchema = z.object({ id: z.uuid() });
 
 const CreateItemSchema = OrderItemSchema.extend({
-  weightGrams: positiveInt.optional(),
-  lengthMm: positiveInt.optional(),
-  widthMm: positiveInt.optional(),
-  heightMm: positiveInt.optional(),
+  quantity: positiveInt.max(ORDER_LIMITS.quantity),
+  unitValueCents: cents,
+  weightGrams: positiveInt.max(ORDER_LIMITS.weightGrams).optional(),
+  lengthMm: side.optional(),
+  widthMm: side.optional(),
+  heightMm: side.optional(),
 }).refine(
   (item) =>
     [item.weightGrams, item.lengthMm, item.widthMm, item.heightMm].every((v) => v === undefined) ||
@@ -109,7 +128,7 @@ export const CreateOrderRequestSchema = z.object({
   }),
   deliveryAddress: DeliveryAddressSchema.extend({ complement: text(100).optional() }),
   items: z.array(CreateItemSchema).min(1).max(100),
-  declaredValueCents: z.number().int().nonnegative(),
+  declaredValueCents: cents,
 });
 
 export const ListOrdersQuerySchema = z.object({
