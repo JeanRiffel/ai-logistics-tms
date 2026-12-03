@@ -26,6 +26,11 @@ export class InMemoryTrackingEventRepository implements TrackingEventRepository 
     return Promise.resolve({ event, duplicate: false });
   }
 
+  findById(id: string): Promise<TrackingEvent | null> {
+    const row = this.rows.find((r) => r.id === id);
+    return Promise.resolve(row ? copy(row) : null);
+  }
+
   listByShipment(shipmentId: string): Promise<TrackingEvent[]> {
     return Promise.resolve(
       this.rows

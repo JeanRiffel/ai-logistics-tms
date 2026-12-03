@@ -5,3 +5,4 @@ export * from './orders/orders.contract.js';
 export * from './freight/freight.contract.js';
 export * from './shipments/shipments.contract.js';
 export * from './tracking/tracking.contract.js';
+export * from './occurrences/occurrences.contract.js';

@@ -13,6 +13,7 @@ export interface TrackingEventRepository {
    * `occurredAt`) exists; then the existing one is returned and nothing is written.
    */
   add(event: TrackingEvent): Promise<AddEventResult>;
+  findById(id: string): Promise<TrackingEvent | null>;
   /** The shipment's events in timeline order (carrier time, arrival time, id). */
   listByShipment(shipmentId: string): Promise<TrackingEvent[]>;
 }

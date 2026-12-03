@@ -36,6 +36,13 @@
       "when": 1796215070412,
       "tag": "0004_create_tracking_events",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796231442350,
+      "tag": "0005_create_occurrences",
+      "breakpoints": true
     }
   ]
 }

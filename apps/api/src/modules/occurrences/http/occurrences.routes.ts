@@ -1,0 +1,194 @@
+import {
+  AddOccurrenceNoteRequestSchema,
+  ApiErrorResponseSchema,
+  AssignOccurrenceRequestSchema,
+  CloseOccurrenceRequestSchema,
+  ListOccurrencesQuerySchema,
+  ListOccurrencesResponseSchema,
+  OccurrenceParamsSchema,
+  OccurrenceSchema,
+  OpenOccurrenceRequestSchema,
+  ReopenOccurrenceRequestSchema,
+  ResolveOccurrenceRequestSchema,
+  type Occurrence as OccurrenceDto,
+  type OccurrenceSummary,
+} from '@tms/shared';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { OccurrenceUseCases } from '../application/occurrence-use-cases.js';
+import type { Occurrence } from '../domain/occurrence.js';
+
+export interface OccurrencesRoutesOptions {
+  useCases: OccurrenceUseCases;
+}
+
+function toSummary(occurrence: Occurrence): OccurrenceSummary {
+  const {
+    actions: _actions,
+    resolvedAt,
+    closedAt,
+    createdAt,
+    updatedAt,
+    ...rest
+  } = occurrence.snapshot();
+  return {
+    ...rest,
+    resolvedAt: resolvedAt?.toISOString() ?? null,
+    closedAt: closedAt?.toISOString() ?? null,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+  };
+}
+
+function toDto(occurrence: Occurrence): OccurrenceDto {
+  return {
+    ...toSummary(occurrence),
+    actions: occurrence.snapshot().actions.map((a) => ({
+      ...a,
+      createdAt: a.createdAt.toISOString(),
+    })),
+  };
+}
+
+const errors = {
+  400: ApiErrorResponseSchema,
+  404: ApiErrorResponseSchema,
+  422: ApiErrorResponseSchema,
+};
+
+/** Thin HTTP adapter: translate HTTP <-> use cases, no logic of its own. */
+export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> = async (
+  app,
+  { useCases },
+) => {
+  app.post(
+    '/occurrences',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'Open an occurrence',
+        description:
+          'Manual, or from a tracking event (`trackingEventId`, which also identifies the ' +
+          'shipment). A shipment has at most one active occurrence per type and cause ' +
+          '(`409 OCCURRENCE_ALREADY_OPEN`).',
+        body: OpenOccurrenceRequestSchema,
+        response: { 201: OccurrenceSchema, ...errors, 409: ApiErrorResponseSchema },
+      },
+    },
+    async (request, reply) =>
+      reply.status(201).send(toDto(await useCases.openOccurrence(request.body))),
+  );
+
+  app.get(
+    '/occurrences',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'List occurrences',
+        description: 'Newest first. Filter by shipment, status, type, severity and assignee.',
+        querystring: ListOccurrencesQuerySchema,
+        response: { 200: ListOccurrencesResponseSchema, 400: ApiErrorResponseSchema },
+      },
+    },
+    async (request) => {
+      const { limit, offset } = request.query;
+      const page = await useCases.listOccurrences(request.query);
+      return { items: page.items.map(toSummary), total: page.total, limit, offset };
+    },
+  );
+
+  app.get(
+    '/occurrences/:id',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'Get an occurrence with its handling history',
+        params: OccurrenceParamsSchema,
+        response: {
+          200: OccurrenceSchema,
+          400: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request) => toDto(await useCases.getOccurrence(request.params.id)),
+  );
+
+  app.post(
+    '/occurrences/:id/assign',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'Assign an owner',
+        description: 'Moves an `open` occurrence to `in_progress`; an owner can be replaced.',
+        params: OccurrenceParamsSchema,
+        body: AssignOccurrenceRequestSchema,
+        response: { 200: OccurrenceSchema, ...errors },
+      },
+    },
+    async (request) =>
+      toDto(await useCases.assignOccurrence({ id: request.params.id, ...request.body })),
+  );
+
+  app.post(
+    '/occurrences/:id/notes',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'Add an investigation note',
+        params: OccurrenceParamsSchema,
+        body: AddOccurrenceNoteRequestSchema,
+        response: { 200: OccurrenceSchema, ...errors },
+      },
+    },
+    async (request) => toDto(await useCases.addNote({ id: request.params.id, ...request.body })),
+  );
+
+  app.post(
+    '/occurrences/:id/resolve',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'Resolve an occurrence with an outcome',
+        params: OccurrenceParamsSchema,
+        body: ResolveOccurrenceRequestSchema,
+        response: { 200: OccurrenceSchema, ...errors },
+      },
+    },
+    async (request) =>
+      toDto(await useCases.resolveOccurrence({ id: request.params.id, ...request.body })),
+  );
+
+  app.post(
+    '/occurrences/:id/close',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'Close an occurrence',
+        description:
+          '`resolved` confirms a resolved occurrence. `false_positive` closes an unresolved one ' +
+          'and needs a `note` with the reason.',
+        params: OccurrenceParamsSchema,
+        body: CloseOccurrenceRequestSchema,
+        response: { 200: OccurrenceSchema, ...errors },
+      },
+    },
+    async (request) =>
+      toDto(await useCases.closeOccurrence({ id: request.params.id, ...request.body })),
+  );
+
+  app.post(
+    '/occurrences/:id/reopen',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'Reopen a closed occurrence',
+        description: 'Fails with `409 OCCURRENCE_ALREADY_OPEN` if an active one now exists.',
+        params: OccurrenceParamsSchema,
+        body: ReopenOccurrenceRequestSchema,
+        response: { 200: OccurrenceSchema, ...errors, 409: ApiErrorResponseSchema },
+      },
+    },
+    async (request) =>
+      toDto(await useCases.reopenOccurrence({ id: request.params.id, ...request.body })),
+  );
+};
