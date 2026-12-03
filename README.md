@@ -4,7 +4,9 @@
 
 An **AI-native Transportation Management System** for e-commerce logistics operations in Brazil.
 
-> **Status:** technical foundation plus the first business module (**Carriers**). The other modules are not implemented yet.
+> **Status:** the API implements the six business modules below. The web app has only the dashboard shell
+> (no module screens or live metrics yet), and the AI assistant is limited to a read-only tool registry that is
+> not exposed.
 
 ## Product overview
 
@@ -62,7 +64,7 @@ ai-logistics-tms/
 │   │   ├── drizzle/            # Generated SQL migrations (all modules, one history)
 │   │   ├── eslint/             # Local architecture lint rule (module boundaries) + tests
 │   │   └── src/
-│   │       ├── modules/        # Business modules (bounded contexts); `health` and `carriers`
+│   │       ├── modules/        # Business modules (bounded contexts), plus `health`
 │   │       ├── shared/         # Cross-cutting technical code: config, database, http, errors, logging
 │   │       ├── testing/        # Test composition root (buildTestApp)
 │   │       ├── app.ts          # Builds the Fastify app from injected dependencies
