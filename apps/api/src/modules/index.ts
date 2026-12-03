@@ -11,7 +11,11 @@ export const API_PREFIX = '/api/v1';
  * Each module receives exactly the dependencies it needs, nothing more.
  */
 export async function registerModules(app: AppInstance, deps: AppDependencies): Promise<void> {
-  await app.register(healthModule, { database: deps.database, version: deps.config.version });
+  await app.register(healthModule, {
+    database: deps.database,
+    version: deps.config.version,
+    exposeDetails: deps.config.env !== 'production',
+  });
 
   await app.register(
     async (api) => {

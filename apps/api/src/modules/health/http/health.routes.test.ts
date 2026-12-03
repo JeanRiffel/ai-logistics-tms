@@ -37,4 +37,29 @@ describe('GET /health', () => {
       checks: { database: { status: 'down' } },
     });
   });
+
+  it.each(['development', 'test'])('includes version and uptime in %s', async (NODE_ENV) => {
+    app = await buildTestApp(createFakeDatabase(), { NODE_ENV });
+
+    const body = (await app.inject({ method: 'GET', url: '/health' })).json();
+
+    expect(body).toMatchObject({ version: '1.2.3-test' });
+    expect(body).toHaveProperty('uptimeSeconds');
+  });
+
+  it.each([
+    [200, 'ok'],
+    [503, 'degraded'],
+  ])('omits version and uptime in production (%i)', async (statusCode, status) => {
+    const database = createFakeDatabase();
+    if (statusCode === 503) database.ping.mockRejectedValue(new Error('connection refused'));
+    app = await buildTestApp(database, { NODE_ENV: 'production' });
+
+    const response = await app.inject({ method: 'GET', url: '/health' });
+
+    expect(response.statusCode).toBe(statusCode);
+    const body = HealthCheckResponseSchema.parse(response.json());
+    expect(body.status).toBe(status);
+    expect(Object.keys(body).sort()).toEqual(['checks', 'status', 'timestamp']);
+  });
 });

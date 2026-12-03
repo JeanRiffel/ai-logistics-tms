@@ -4,6 +4,8 @@ import type { CheckHealth, HealthReport } from '../application/check-health.js';
 
 export interface HealthRoutesOptions {
   checkHealth: CheckHealth;
+  /** Whether the response includes the version and uptime. Off in production. */
+  exposeDetails: boolean;
 }
 
 /** Thin HTTP adapter: translate HTTP <-> use case, no logic of its own. */
@@ -18,7 +20,9 @@ export const healthRoutes: FastifyPluginAsyncZod<HealthRoutesOptions> = async (a
       schema: {
         tags: ['Health'],
         summary: 'Service health',
-        description: 'Returns `200` when all dependencies are up, `503` when degraded.',
+        description:
+          'Returns `200` when all dependencies are up, `503` when degraded. ' +
+          '`version` and `uptimeSeconds` are omitted in production.',
         response: {
           200: HealthCheckResponseSchema,
           503: HealthCheckResponseSchema,
@@ -27,16 +31,17 @@ export const healthRoutes: FastifyPluginAsyncZod<HealthRoutesOptions> = async (a
     },
     async (_request, reply) => {
       const report = await options.checkHealth();
-      return reply.status(report.status === 'ok' ? 200 : 503).send(toResponse(report));
+      return reply
+        .status(report.status === 'ok' ? 200 : 503)
+        .send(toResponse(report, options.exposeDetails));
     },
   );
 };
 
-function toResponse(report: HealthReport): HealthCheckResponse {
+function toResponse(report: HealthReport, exposeDetails: boolean): HealthCheckResponse {
   return {
     status: report.status,
-    version: report.version,
-    uptimeSeconds: report.uptimeSeconds,
+    ...(exposeDetails && { version: report.version, uptimeSeconds: report.uptimeSeconds }),
     timestamp: report.checkedAt.toISOString(),
     checks: { database: report.dependencies.database },
   };
