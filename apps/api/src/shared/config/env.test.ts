@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './env.js';
 
 const DATABASE_URL = 'postgres://tms:tms@localhost:5432/tms';
+/** The smallest valid environment. */
+const BASE = { NODE_ENV: 'development', DATABASE_URL };
 
 describe('loadConfig', () => {
   it('applies defaults', () => {
-    const config = loadConfig({ DATABASE_URL });
+    const config = loadConfig(BASE);
 
     expect(config).toMatchObject({
       env: 'development',
@@ -46,12 +48,12 @@ describe('loadConfig', () => {
     const production = { DATABASE_URL, NODE_ENV: 'production' } as const;
 
     expect(loadConfig({ ...production, OPENAPI_ENABLED: 'true' }).openapi.enabled).toBe(true);
-    expect(loadConfig({ DATABASE_URL, OPENAPI_ENABLED: 'false' }).openapi.enabled).toBe(false);
+    expect(loadConfig({ ...BASE, OPENAPI_ENABLED: 'false' }).openapi.enabled).toBe(false);
   });
 
   it('parses rate limit settings', () => {
     const config = loadConfig({
-      DATABASE_URL,
+      ...BASE,
       RATE_LIMIT_ENABLED: 'false',
       RATE_LIMIT_MAX: '20',
       RATE_LIMIT_WINDOW_SECONDS: '10',
@@ -61,7 +63,7 @@ describe('loadConfig', () => {
   });
 
   it.each(['0', '-1', 'abc'])('rejects RATE_LIMIT_MAX=%s', (RATE_LIMIT_MAX) => {
-    expect(() => loadConfig({ DATABASE_URL, RATE_LIMIT_MAX })).toThrow(/RATE_LIMIT_MAX/);
+    expect(() => loadConfig({ ...BASE, RATE_LIMIT_MAX })).toThrow(/RATE_LIMIT_MAX/);
   });
 
   it.each([
@@ -69,15 +71,26 @@ describe('loadConfig', () => {
     ['10.0.0.0/8, 127.0.0.1', ['10.0.0.0/8', '127.0.0.1']],
     ['false', false],
   ])('parses TRUST_PROXY=%s', (TRUST_PROXY, expected) => {
-    expect(loadConfig({ DATABASE_URL, TRUST_PROXY }).trustProxy).toEqual(expected);
+    expect(loadConfig({ ...BASE, TRUST_PROXY }).trustProxy).toEqual(expected);
   });
 
   it.each(['true', 'nonsense'])('rejects TRUST_PROXY=%s', (TRUST_PROXY) => {
-    expect(() => loadConfig({ DATABASE_URL, TRUST_PROXY })).toThrow(/TRUST_PROXY/);
+    expect(() => loadConfig({ ...BASE, TRUST_PROXY })).toThrow(/TRUST_PROXY/);
   });
 
   it('fails fast with a readable message on invalid configuration', () => {
-    expect(() => loadConfig({ DATABASE_URL: 'mysql://nope', PORT: 'abc' })).toThrow(ConfigError);
-    expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ ...BASE, DATABASE_URL: 'mysql://nope', PORT: 'abc' })).toThrow(
+      ConfigError,
+    );
+    expect(() => loadConfig({ NODE_ENV: 'development' })).toThrow(/DATABASE_URL/);
+  });
+
+  it.each([undefined, ''])('refuses to start when NODE_ENV is %j', (NODE_ENV) => {
+    expect(() => loadConfig({ DATABASE_URL, NODE_ENV })).toThrow(ConfigError);
+    expect(() => loadConfig({ DATABASE_URL, NODE_ENV })).toThrow(/NODE_ENV/);
+  });
+
+  it.each(['development', 'test', 'production'])('keeps an explicit NODE_ENV=%s', (NODE_ENV) => {
+    expect(loadConfig({ DATABASE_URL, NODE_ENV }).env).toBe(NODE_ENV);
   });
 });
