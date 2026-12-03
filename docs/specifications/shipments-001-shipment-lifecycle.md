@@ -58,7 +58,9 @@ an occurrence), so it is refused too until that workflow exists.
    shipment can be created from a (new or the same) valid selected quote.
 3. Carrier, service, price and promised date equal the quote's and never change.
 4. Dispatch requires a tracking code, unique per carrier (`409 TRACKING_CODE_ALREADY_USED`).
-5. Dispatching records the fact and tells Orders the order shipped (`OrdersApi.markShipped`). The
+5. Only a shipment whose order is still `ready_to_ship` can be dispatched (`422
+ORDER_NOT_SHIPPABLE`), e.g. not after the order was cancelled; the shipment stays `created`.
+   Dispatching records the fact and tells Orders the order shipped (`OrdersApi.markShipped`). The
    shipment is saved first; there is no transaction across modules, so if Orders then fails the
    shipment stays `dispatched` and the error is returned. Reconciliation is a follow-up.
 6. Timestamps are monotonic: a shipment cannot progress to a time before its dispatch.
@@ -66,13 +68,13 @@ an occurrence), so it is refused too until that workflow exists.
 
 ## HTTP API (`/api/v1`, OpenAPI tag `Shipments`)
 
-| Method and path                 | Purpose                              | Success | Errors                                                                            |
-| ------------------------------- | ------------------------------------ | ------- | --------------------------------------------------------------------------------- |
-| `POST /shipments`               | Create from `{ quotationId }`        | `201`   | `400`, `404`, `409 SHIPMENT_ALREADY_ACTIVE`, `422` (rule 1)                       |
-| `GET /shipments`                | List, newest first                   | `200`   | `400`                                                                             |
-| `GET /shipments/{id}`           | Get one                              | `200`   | `400`, `404 NOT_FOUND`                                                            |
-| `POST /shipments/{id}/dispatch` | Record dispatch (`{ trackingCode }`) | `200`   | `400`, `404`, `409 TRACKING_CODE_ALREADY_USED`, `422 SHIPMENT_INVALID_TRANSITION` |
-| `POST /shipments/{id}/cancel`   | Cancel before dispatch               | `200`   | `400`, `404`, `422 SHIPMENT_INVALID_TRANSITION`                                   |
+| Method and path                 | Purpose                              | Success | Errors                                                                                                    |
+| ------------------------------- | ------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------- |
+| `POST /shipments`               | Create from `{ quotationId }`        | `201`   | `400`, `404`, `409 SHIPMENT_ALREADY_ACTIVE`, `422` (rule 1)                                               |
+| `GET /shipments`                | List, newest first                   | `200`   | `400`                                                                                                     |
+| `GET /shipments/{id}`           | Get one                              | `200`   | `400`, `404 NOT_FOUND`                                                                                    |
+| `POST /shipments/{id}/dispatch` | Record dispatch (`{ trackingCode }`) | `200`   | `400`, `404`, `409 TRACKING_CODE_ALREADY_USED`, `422 SHIPMENT_INVALID_TRANSITION` / `ORDER_NOT_SHIPPABLE` |
+| `POST /shipments/{id}/cancel`   | Cancel before dispatch               | `200`   | `400`, `404`, `422 SHIPMENT_INVALID_TRANSITION`                                                           |
 
 `GET /shipments` takes `orderId`, `status`, `limit` (1–100, default 50) and `offset`.
 

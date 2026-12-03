@@ -152,6 +152,25 @@ describe('shipment use cases', () => {
       expect(markShipped).not.toHaveBeenCalled();
     });
 
+    it.each(['pending_data', 'shipped', 'cancelled'] as const)(
+      'refuses a shipment whose order became %s, and leaves it untouched',
+      async (status) => {
+        const useCases = build();
+        const { id } = await useCases.createShipment({ quotationId: 'x' });
+        order = orderSummary({ status });
+
+        await expect(
+          useCases.dispatchShipment({ id, trackingCode: 'TRK-1' }),
+        ).rejects.toMatchObject({ code: 'ORDER_NOT_SHIPPABLE' });
+        expect((await useCases.getShipment(id)).snapshot()).toMatchObject({
+          status: 'created',
+          trackingCode: null,
+          dispatchedAt: null,
+        });
+        expect(markShipped).not.toHaveBeenCalled();
+      },
+    );
+
     it('rejects a tracking code already used by the same carrier, but not by another', async () => {
       const useCases = build();
       const first = await useCases.createShipment({ quotationId: 'x' });
