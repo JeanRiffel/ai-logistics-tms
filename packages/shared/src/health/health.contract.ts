@@ -8,8 +8,9 @@ export const DependencyCheckSchema = z.object({
 export const HealthCheckResponseSchema = z.object({
   /** `ok` when every dependency is up, `degraded` otherwise. */
   status: z.enum(['ok', 'degraded']),
-  version: z.string(),
-  uptimeSeconds: z.number().nonnegative(),
+  /** Deployment details: omitted by the API in production, to not ease fingerprinting. */
+  version: z.string().optional(),
+  uptimeSeconds: z.number().nonnegative().optional(),
   timestamp: z.iso.datetime(),
   checks: z.object({
     database: DependencyCheckSchema,
