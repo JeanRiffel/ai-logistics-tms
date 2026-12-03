@@ -7,7 +7,8 @@ the linked docs — read them before structural changes.
 - Decisions: [ADR-001 Modular monolith + monorepo](docs/architecture/decisions/ADR-001-modular-monolith-and-monorepo.md),
   [ADR-002 Schema per module](docs/architecture/decisions/ADR-002-database-schema-per-module.md),
   [ADR-003 Shared local PostgreSQL](docs/architecture/decisions/ADR-003-shared-local-postgresql.md),
-  [ADR-004 AI assistant as orchestrator](docs/architecture/decisions/ADR-004-ai-assistant-as-application-orchestrator.md)
+  [ADR-004 AI assistant as orchestrator](docs/architecture/decisions/ADR-004-ai-assistant-as-application-orchestrator.md),
+  [ADR-005 Atomic shipment dispatch](docs/architecture/decisions/ADR-005-atomic-shipment-dispatch.md)
 - AI assistant design: [docs/architecture/ai-assistant-architecture.md](docs/architecture/ai-assistant-architecture.md)
 - Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
 

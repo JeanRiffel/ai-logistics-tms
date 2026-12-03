@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { TransactionRunner } from '../../shared/application/transaction.js';
 import type { Database } from '../../shared/database/database.js';
+import { createTransactionRunner } from '../../shared/database/transaction.js';
 import type { CarriersApi } from '../carriers/index.js';
 import type { FreightApi } from '../freight/index.js';
 import type { OrdersApi } from '../orders/index.js';
@@ -47,6 +49,8 @@ export interface ShipmentsModuleOptions {
   freight: Pick<FreightApi, 'findQuotation'>;
   /** Replaces the PostgreSQL adapter. Used by tests to avoid I/O. */
   repository?: ShipmentRepository;
+  /** Replaces the PostgreSQL transaction runner, together with `repository`. */
+  runInTransaction?: TransactionRunner;
 }
 
 function buildDeps(options: ShipmentsModuleOptions): ShipmentUseCaseDeps {
@@ -55,6 +59,7 @@ function buildDeps(options: ShipmentsModuleOptions): ShipmentUseCaseDeps {
     orders: options.orders,
     carriers: options.carriers,
     freight: options.freight,
+    runInTransaction: options.runInTransaction ?? createTransactionRunner(options.db),
     newId: randomUUID,
     now: () => new Date(),
   };

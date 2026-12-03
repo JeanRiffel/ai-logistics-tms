@@ -1,6 +1,7 @@
 import { and, count, desc, eq } from 'drizzle-orm';
 import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
+import { executorFor } from '../../../../shared/database/transaction.js';
 import { duplicateOrder } from '../../domain/order-errors.js';
 import { Order } from '../../domain/order.js';
 import type {
@@ -31,9 +32,9 @@ export function createDrizzleOrderRepository(db: Database): OrderRepository {
       }
     },
 
-    async save(order) {
+    async save(order, tx) {
       const { id, status, updatedAt, version } = order.snapshot();
-      const updated = await db
+      const updated = await executorFor(db, tx)
         .update(orders)
         .set({ status, updatedAt, version: version + 1 })
         .where(and(eq(orders.id, id), eq(orders.version, version)))
@@ -42,8 +43,12 @@ export function createDrizzleOrderRepository(db: Database): OrderRepository {
       order.markSaved();
     },
 
-    async findById(id) {
-      const [row] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+    async findById(id, tx) {
+      const [row] = await executorFor(db, tx)
+        .select()
+        .from(orders)
+        .where(eq(orders.id, id))
+        .limit(1);
       return row ? Order.restore(row) : null;
     },
 

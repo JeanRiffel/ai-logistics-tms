@@ -9,6 +9,7 @@ import type { AppInstance } from '../../../shared/http/types.js';
 import type { CarrierSummary } from '../../carriers/index.js';
 import type { QuotationSummary } from '../../freight/index.js';
 import type { OrderSummary } from '../../orders/index.js';
+import { runImmediately } from '../../../testing/immediate-transaction.js';
 import { shipmentsModule } from '../index.js';
 import { InMemoryShipmentRepository } from './in-memory-shipment-repository.js';
 
@@ -36,6 +37,7 @@ export async function buildShipmentsApp(fakes: ShipmentsFakes): Promise<AppInsta
   await app.register(shipmentsModule, {
     db: {} as never,
     repository: new InMemoryShipmentRepository(),
+    runInTransaction: runImmediately,
     orders: {
       findOrder: async (id) => {
         const during = fakes.duringFindOrder;

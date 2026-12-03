@@ -1,3 +1,4 @@
+import type { TransactionContext } from '../../../shared/application/transaction.js';
 import { NotFoundError } from '../../../shared/errors/application-error.js';
 import { duplicateOrder } from '../domain/order-errors.js';
 import { Order, type DeliveryAddress, type OrderItem, type Recipient } from '../domain/order.js';
@@ -53,11 +54,11 @@ export function makeCancelOrder({ orders, now }: OrderUseCaseDeps) {
 }
 
 export function makeMarkOrderShipped({ orders, now }: OrderUseCaseDeps) {
-  return async (id: string): Promise<void> => {
-    const order = await orders.findById(id);
+  return async (id: string, tx?: TransactionContext): Promise<void> => {
+    const order = await orders.findById(id, tx);
     if (!order) throw new NotFoundError('Order', id);
     order.markShipped(now());
-    await orders.save(order);
+    await orders.save(order, tx);
   };
 }
 

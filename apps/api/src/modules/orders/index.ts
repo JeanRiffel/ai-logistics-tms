@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { TransactionContext } from '../../shared/application/transaction.js';
 import type { Database } from '../../shared/database/database.js';
 import { makeOrderUseCases } from './application/order-use-cases.js';
 import type { OrderRepository } from './domain/order.repository.js';
@@ -39,9 +40,10 @@ export interface OrdersApi {
   findOrder(id: string): Promise<OrderSummary | null>;
   /**
    * Marks a `ready_to_ship` order as shipped. Throws `NotFoundError`, or a business rule error
-   * `ORDER_NOT_READY_TO_SHIP` for any other status.
+   * `ORDER_NOT_READY_TO_SHIP` for any other status. With `tx`, the order is read and written in
+   * the caller's transaction (ADR-005).
    */
-  markShipped(id: string): Promise<void>;
+  markShipped(id: string, tx?: TransactionContext): Promise<void>;
 }
 
 export interface OrdersModuleOptions {

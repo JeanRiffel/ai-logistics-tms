@@ -1,3 +1,4 @@
+import type { TransactionContext } from '../../../shared/application/transaction.js';
 import type { Shipment, ShipmentStatus } from './shipment.js';
 
 export interface ListShipmentsCriteria {
@@ -21,7 +22,7 @@ export interface ShipmentRepository {
    * (`TRACKING_CODE_ALREADY_USED`) when the carrier already has that code.
    * Rejects with `ConcurrentModificationError` when the shipment changed since it was read.
    */
-  save(shipment: Shipment): Promise<void>;
+  save(shipment: Shipment, tx?: TransactionContext): Promise<void>;
   findById(id: string): Promise<Shipment | null>;
   /** The order's shipment that is not in a final status, if any. */
   findActiveByOrderId(orderId: string): Promise<Shipment | null>;

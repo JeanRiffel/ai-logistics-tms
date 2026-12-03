@@ -73,7 +73,9 @@ is personal data (LGPD): it is returned by the API but never logged.
 - `findOrder(id): Promise<OrderSummary | null>` — a copy of the order (id, status, recipient,
   delivery address, items with measures, declared value) for Freight and Shipments. Freight must
   snapshot what it needs; it never reads the order again to price a stored quote.
-- `markShipped(id): Promise<void>` — `NotFoundError`, or `ORDER_NOT_READY_TO_SHIP` when the rule 5 fails.
+- `markShipped(id, tx?): Promise<void>` — `NotFoundError`, or `ORDER_NOT_READY_TO_SHIP` when the
+  rule 5 fails. Shipments passes its transaction, so the order and the shipment are stored together
+  ([ADR-005](../architecture/decisions/ADR-005-atomic-shipment-dispatch.md)).
 
 Other modules must not import anything else from the module, nor read its tables.
 

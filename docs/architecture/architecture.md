@@ -135,7 +135,8 @@ going through HTTP. Its design is in [ai-assistant-architecture.md](ai-assistant
    through the owning module's public API. A module's `index.ts` never re-exports its tables. See
    [ADR-002](decisions/ADR-002-database-schema-per-module.md).
 3. Cross-module workflows use explicit application-level calls today and in-process domain events
-   once a real need appears.
+   once a real need appears. A transaction spanning modules needs its own ADR; the only one is
+   shipment dispatch ([ADR-005](decisions/ADR-005-atomic-shipment-dispatch.md)).
 4. `shared/` never imports from `modules/`.
 5. `domain/` is pure TypeScript: no Fastify, Drizzle, postgres.js, Zod or `@tms/shared`.
 
