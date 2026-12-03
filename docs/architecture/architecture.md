@@ -84,6 +84,7 @@ apps/api/src/
 │   ├── carriers/        # First business module; reference for persisted modules
 │   ├── orders/          # Order intake and lifecycle; exposes OrdersApi to Freight/Shipments
 │   ├── freight/         # Quotations; carrier pricing behind a provider port (mock adapter first)
+│   ├── shipments/       # Shipment creation and lifecycle; exposes ShipmentsApi to Tracking
 │   └── <module>/        # orders, freight, shipments, tracking, occurrences, ai-assistant
 ├── shared/              # Technical cross-cutting concerns only — no business logic
 │   ├── config/          # Zod-validated environment → typed AppConfig
@@ -208,8 +209,8 @@ uses the single shared instance from
 - **Architecture rule tests**: the boundary lint rule has its own `RuleTester` suite
   (`apps/api/eslint/module-boundaries.test.js`).
 - **Integration tests** against a real PostgreSQL for persistence adapters
-  (`*.integration.test.ts`, e.g. the Carriers, Orders and Freight repositories). They apply the committed migrations to the
-  database in `TEST_DATABASE_URL` — an empty throwaway database, never the development one — and are
+  (`*.integration.test.ts`, e.g. the Carriers, Orders, Freight and Shipments repositories). They apply the committed migrations to the
+  database in `TEST_DATABASE_URL` (once, in a Vitest `globalSetup`, so parallel files do not race) — an empty throwaway database, never the development one — and are
   skipped when it is unset locally. In CI a missing `TEST_DATABASE_URL` fails the run. Locally:
   `docker run --rm -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test -p 127.0.0.1:55432:5432 postgres:17-alpine`
   and `TEST_DATABASE_URL=postgres://test:test@127.0.0.1:55432/test pnpm --filter @tms/api test`.

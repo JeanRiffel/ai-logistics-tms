@@ -1,0 +1,28 @@
+import type { Shipment, ShipmentStatus } from './shipment.js';
+
+export interface ListShipmentsCriteria {
+  orderId?: string | undefined;
+  status?: ShipmentStatus | undefined;
+  limit: number;
+  offset: number;
+}
+
+export interface ShipmentPage {
+  items: Shipment[];
+  total: number;
+}
+
+/** Port implemented by the persistence adapter. */
+export interface ShipmentRepository {
+  /** Rejects with `ConflictError` (`SHIPMENT_ALREADY_ACTIVE`) when the order has an active shipment. */
+  add(shipment: Shipment): Promise<void>;
+  /**
+   * Persists status, tracking code, dates and `updatedAt`. Rejects with `ConflictError`
+   * (`TRACKING_CODE_ALREADY_USED`) when the carrier already has that code.
+   */
+  save(shipment: Shipment): Promise<void>;
+  findById(id: string): Promise<Shipment | null>;
+  /** The order's shipment that is not in a final status, if any. */
+  findActiveByOrderId(orderId: string): Promise<Shipment | null>;
+  list(criteria: ListShipmentsCriteria): Promise<ShipmentPage>;
+}

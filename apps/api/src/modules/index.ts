@@ -1,9 +1,10 @@
 import type { AppDependencies } from '../app-dependencies.js';
 import type { AppInstance } from '../shared/http/types.js';
 import { carriersModule, createCarriersApi } from './carriers/index.js';
-import { freightModule } from './freight/index.js';
+import { createFreightApi, freightModule } from './freight/index.js';
 import { healthModule } from './health/index.js';
 import { createOrdersApi, ordersModule } from './orders/index.js';
+import { shipmentsModule } from './shipments/index.js';
 
 /** Versioned prefix for business APIs. Operational endpoints (health, docs) stay unversioned. */
 export const API_PREFIX = '/api/v1';
@@ -15,29 +16,46 @@ export const API_PREFIX = '/api/v1';
 export async function registerModules(app: AppInstance, deps: AppDependencies): Promise<void> {
   await app.register(healthModule, { database: deps.database, version: deps.config.version });
 
+  const db = deps.database.db;
+  const overrides = deps.adapterOverrides;
+
+  // Modules consume each other only through these public APIs, never through internals.
+  const ordersApi = createOrdersApi({
+    db,
+    ...(overrides?.orders && { repository: overrides.orders }),
+  });
+  const carriersApi = createCarriersApi({
+    db,
+    ...(overrides?.carriers && { repository: overrides.carriers }),
+  });
+  const freightApi = createFreightApi({
+    db,
+    ...(overrides?.freight && { repository: overrides.freight }),
+  });
+
   await app.register(
     async (api) => {
       // Business modules are mounted here as they are implemented.
       await api.register(ordersModule, {
-        db: deps.database.db,
-        ...(deps.adapterOverrides?.orders && { repository: deps.adapterOverrides.orders }),
+        db,
+        ...(overrides?.orders && { repository: overrides.orders }),
       });
       await api.register(carriersModule, {
-        db: deps.database.db,
-        ...(deps.adapterOverrides?.carriers && { repository: deps.adapterOverrides.carriers }),
+        db,
+        ...(overrides?.carriers && { repository: overrides.carriers }),
       });
-      // Freight consumes Orders and Carriers only through their public module APIs.
       await api.register(freightModule, {
-        db: deps.database.db,
-        orders: createOrdersApi({
-          db: deps.database.db,
-          ...(deps.adapterOverrides?.orders && { repository: deps.adapterOverrides.orders }),
-        }),
-        carriers: createCarriersApi({
-          db: deps.database.db,
-          ...(deps.adapterOverrides?.carriers && { repository: deps.adapterOverrides.carriers }),
-        }),
-        ...(deps.adapterOverrides?.freight && { repository: deps.adapterOverrides.freight }),
+        db,
+        orders: ordersApi,
+        carriers: carriersApi,
+        ...(overrides?.freight && { repository: overrides.freight }),
+      });
+      await api.register(shipmentsModule, {
+        db,
+        orders: ordersApi,
+        carriers: carriersApi,
+        freight: freightApi,
+        ...(overrides?.shipments && { repository: overrides.shipments }),
       });
     },
     { prefix: API_PREFIX },

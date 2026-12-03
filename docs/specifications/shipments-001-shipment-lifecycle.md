@@ -1,0 +1,93 @@
+# Shipments 001 — Shipment creation and lifecycle
+
+**Status:** implemented (first slice). **Module:** `apps/api/src/modules/shipments`. **Context:**
+[bounded contexts](../domain/bounded-contexts.md) ·
+[entities](../domain/entities-and-invariants.md) §6 · [workflows](../domain/operational-workflows.md) W3 ·
+[Orders 001](orders-001-order-intake.md) · [Freight 001](freight-001-freight-quotation.md).
+
+## Scope
+
+Create the shipment from an order and the quote selected for it, keep it consistent with the
+rules of its lifecycle, and record dispatch. **Out of scope:** handing the parcel to a carrier,
+carrier APIs and labels, fiscal references (NF-e/CT-e), cancelling after dispatch (needs an
+approval), the tracking event history (Tracking) and overdue-dispatch detection.
+
+## Model
+
+| Field                                       | Rules                                                                                                                                              |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `orderId`, `quotationId`, `quoteId`   | UUIDs. Other modules' data is referenced by ID only (no cross-schema key).                                                                         |
+| `carrier` (`id`, `name`, service code/name) | Copied when created; the carrier name is a snapshot (trade name, else legal).                                                                      |
+| `parcel`                                    | Weight and dimensions from the quotation's request snapshot.                                                                                       |
+| `destination`                               | Recipient **name** and delivery address copied from the order. No document, e-mail or phone: the shipment needs less personal data than the order. |
+| `agreedPriceCents`, `promisedBy`            | Price from the quote; `promisedBy` is the creation instant plus the quote's lead time in business days (Mon–Fri UTC, no holidays).                 |
+| `trackingCode`                              | `null` until dispatch; 1–100 characters; unique **per carrier**.                                                                                   |
+| `status`, `dispatchedAt`, `deliveredAt`     | See lifecycle. `deliveredAt` is set only on `delivered`.                                                                                           |
+| `createdAt` / `updatedAt`                   | UTC instants (`timestamptz`).                                                                                                                      |
+
+## Lifecycle
+
+```
+created ──(dispatch)──► dispatched ──► in_transit ──► out_for_delivery ──► delivered
+   │                                       │                │
+   └──(cancel)──► cancelled                ├────────────────┴──► returning ──► returned
+                                           └──► lost
+```
+
+`delivered`, `returned`, `lost` and `cancelled` are final. Allowed moves, and nothing else:
+
+| From               | To                                      | Done by                                   |
+| ------------------ | --------------------------------------- | ----------------------------------------- |
+| `created`          | `dispatched`, `cancelled`               | `POST …/dispatch`, `POST …/cancel`        |
+| `dispatched`       | `in_transit`                            | `ShipmentsApi.advanceShipment` (Tracking) |
+| `in_transit`       | `out_for_delivery`, `returning`, `lost` | same                                      |
+| `out_for_delivery` | `delivered`, `returning`                | same                                      |
+| `returning`        | `returned`                              | same                                      |
+
+Any other move is refused with `422 SHIPMENT_INVALID_TRANSITION`. Cancelling a dispatched or later
+shipment is **not** an ordinary transition (it needs a carrier request, a manager's approval and
+an occurrence), so it is refused too until that workflow exists.
+
+## Business rules
+
+1. A shipment is created only from a quotation with a **selected** quote (`422 QUOTATION_NOT_SELECTED`)
+   that has **not expired** (`422 QUOTE_EXPIRED`), for an order that is `ready_to_ship`
+   (`422 ORDER_NOT_SHIPPABLE`).
+2. An order has at most one shipment that is not final (`409 SHIPMENT_ALREADY_ACTIVE`), enforced by a
+   partial unique index so two concurrent requests cannot both succeed. After cancelling, a new
+   shipment can be created from a (new or the same) valid selected quote.
+3. Carrier, service, price and promised date equal the quote's and never change.
+4. Dispatch requires a tracking code, unique per carrier (`409 TRACKING_CODE_ALREADY_USED`).
+5. Dispatching records the fact and tells Orders the order shipped (`OrdersApi.markShipped`). The
+   shipment is saved first; there is no transaction across modules, so if Orders then fails the
+   shipment stays `dispatched` and the error is returned. Reconciliation is a follow-up.
+6. Timestamps are monotonic: a shipment cannot progress to a time before its dispatch.
+7. Cancelling a `created` shipment leaves the order `ready_to_ship`; nothing is sent to Orders.
+
+## HTTP API (`/api/v1`, OpenAPI tag `Shipments`)
+
+| Method and path                 | Purpose                              | Success | Errors                                                                            |
+| ------------------------------- | ------------------------------------ | ------- | --------------------------------------------------------------------------------- |
+| `POST /shipments`               | Create from `{ quotationId }`        | `201`   | `400`, `404`, `409 SHIPMENT_ALREADY_ACTIVE`, `422` (rule 1)                       |
+| `GET /shipments`                | List, newest first                   | `200`   | `400`                                                                             |
+| `GET /shipments/{id}`           | Get one                              | `200`   | `400`, `404 NOT_FOUND`                                                            |
+| `POST /shipments/{id}/dispatch` | Record dispatch (`{ trackingCode }`) | `200`   | `400`, `404`, `409 TRACKING_CODE_ALREADY_USED`, `422 SHIPMENT_INVALID_TRANSITION` |
+| `POST /shipments/{id}/cancel`   | Cancel before dispatch               | `200`   | `400`, `404`, `422 SHIPMENT_INVALID_TRANSITION`                                   |
+
+`GET /shipments` takes `orderId`, `status`, `limit` (1–100, default 50) and `offset`.
+
+## Contracts with other modules
+
+- **Orders** (consumed): `OrdersApi.findOrder`, `OrdersApi.markShipped`.
+- **Freight** (consumed): the new `FreightApi.findQuotation(id)` returns a copy: order id, status,
+  parcel snapshot and the selected quote (`null` if none). Freight never learns about shipments.
+- **Carriers** (consumed): `CarriersApi.findCarrier` for the carrier name snapshot. An inactive
+  carrier does not block a shipment from a quote that was valid when selected.
+- **Tracking** (provided): `ShipmentsApi.findShipment(id)` and
+  `ShipmentsApi.advanceShipment(id, to)`; Tracking reports progress, Shipments validates it.
+
+## Open questions
+
+- Approval flow and carrier request for cancelling after dispatch (workflows Q-approvals, W5).
+- NF-e/CT-e references and the dispatch exception for carriers without tracking codes (Q4).
+- How to reconcile a `dispatched` shipment whose order was not marked shipped (retry/outbox)?
