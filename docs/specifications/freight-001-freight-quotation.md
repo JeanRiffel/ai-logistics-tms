@@ -32,8 +32,8 @@ A **quotation** is one request for one order; a **quote** is one carrier service
 | `failure` (`code`, `message`)                      | Present **instead of** price, lead time and validity — never both.      |
 
 **Parcel snapshot.** All items are shipped as one parcel: weight is the sum of `quantity × weight`,
-length and width are those of the largest item, height stacks `quantity × height`. The order is
-read once; the quotation never reads it again.
+length and width are those of the largest item, height stacks `quantity × height`. Order data is
+read once, at request time; selecting a quote later checks only the order's status (rule 4).
 
 A parcel over 30 t, or over 20 000 mm on any side, is not quoted (`422 PARCEL_TOO_LARGE`): no
 carrier is asked and nothing is stored. A quoted price over 2147483647 centavos is refused too.
@@ -46,9 +46,13 @@ carrier is asked and nothing is stored. A quoted price over 2147483647 centavos 
      └──(no valid quote)──► no_quote
 ```
 
-Expiry is evaluated when a quotation is read by ID or when selecting (and then persisted).
-`GET /quotations` applies it in memory only, so filtering by `status=expired` can miss quotations
-nobody has read since they expired.
+A quote is valid while the current instant is before its `validUntil`. A `quoted` quotation with no
+valid quote left is `expired`, and everything that reports a status says so: both `GET`s (including
+the `status` filter and `total`) and `FreightApi.findQuotation`. **Reads never write**, so such a
+quotation may still be stored as `quoted`. Expiry is persisted only when a selection is attempted on
+it, which is then refused. If another request changes the quotation at that moment, the selection is
+refused according to what is stored. `updatedAt` of an expired quotation is the instant it expired
+(the latest `validUntil`). A `selected` quotation does not expire.
 
 ## Business rules
 
@@ -60,7 +64,11 @@ nobody has read since they expired.
    code such as `CARRIER_UNAVAILABLE`). Unexpected error messages are never exposed.
 4. Select a quote once (`409 QUOTATION_ALREADY_SELECTED`), only a valid one: not a failed quote
    (`422 QUOTE_NOT_SELECTABLE`), not from a `no_quote` quotation (`422 QUOTATION_HAS_NO_QUOTES`),
-   not past its validity (`422 QUOTE_EXPIRED`). A selected quote is frozen.
+   not past its validity (`422 QUOTE_EXPIRED`). The order must still be `ready_to_ship`
+   (`422 ORDER_NOT_QUOTABLE`, nothing stored). The order is checked, not locked: one that changes at
+   the same moment is still stopped when the shipment is created
+   ([ADR-006](../architecture/decisions/ADR-006-cancel-open-shipment-with-order.md)). A selected
+   quote is frozen, and stays selected if its order is cancelled afterwards.
 5. Ranking (`rankBy`): `cheapest` (price, then lead time), `fastest` (lead time, then price),
    `balanced` (price and lead time each relative to the best offer, equally weighted). Failed
    quotes follow the ranked ones, unranked. Ties break by quote ID, so results are stable.

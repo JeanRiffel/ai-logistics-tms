@@ -108,7 +108,8 @@ export const quotationsRoutes: FastifyPluginAsyncZod<QuotationsRoutesOptions> = 
         tags: ['Freight'],
         summary: 'Select a quote',
         description:
-          'Freezes the chosen quote. A quote can be selected once per quotation, only while valid.',
+          'Freezes the chosen quote. A quote can be selected once per quotation, only while it is ' +
+          'valid and the order is `ready_to_ship`.',
         params: QuotationParamsSchema,
         body: SelectQuoteRequestSchema,
         response: {

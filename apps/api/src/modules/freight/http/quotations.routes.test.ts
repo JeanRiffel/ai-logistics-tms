@@ -4,7 +4,7 @@ import {
   QuotationSchema,
   type Quotation,
 } from '@tms/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppInstance } from '../../../shared/http/types.js';
 import type { CarrierSummary } from '../../carriers/index.js';
 import type { OrderSummary } from '../../orders/index.js';
@@ -67,6 +67,7 @@ describe('freight HTTP API', () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await app.close();
   });
 
@@ -228,6 +229,41 @@ describe('freight HTTP API', () => {
 
       const bad = await app.inject({ method: 'POST', url: `${BASE}/${ok.id}/select`, payload: {} });
       expect(bad.statusCode).toBe(400);
+    });
+
+    async function selectFirst(quotation: Quotation) {
+      return app.inject({
+        method: 'POST',
+        url: `${BASE}/${quotation.id}/select`,
+        payload: { quoteId: quotation.quotes[0]!.id },
+      });
+    }
+
+    it('returns 422 when the order was cancelled after being quoted', async () => {
+      const orderId = createOrder();
+      const quotation = (await quote(orderId)).json<Quotation>();
+      orders.set(orderId, { ...orders.get(orderId)!, status: 'cancelled' });
+
+      const response = await selectFirst(quotation);
+
+      expect(response.statusCode).toBe(422);
+      expect(ApiErrorResponseSchema.parse(response.json()).error.code).toBe('ORDER_NOT_QUOTABLE');
+    });
+
+    it('returns 422 for an expired quote and lists the quotation as expired', async () => {
+      const quotation = (await quote(createOrder())).json<Quotation>();
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 25 * 60 * 60 * 1000 });
+
+      const response = await selectFirst(quotation);
+
+      expect(response.statusCode).toBe(422);
+      expect(ApiErrorResponseSchema.parse(response.json()).error.code).toBe('QUOTE_EXPIRED');
+      const list = async (status: string) =>
+        ListQuotationsResponseSchema.parse(
+          (await app.inject({ method: 'GET', url: `${BASE}?status=${status}` })).json(),
+        );
+      expect((await list('quoted')).total).toBe(0);
+      expect((await list('expired')).items.map((q) => q.id)).toEqual([quotation.id]);
     });
   });
 });

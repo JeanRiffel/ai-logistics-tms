@@ -175,8 +175,8 @@ direction inside a module (e.g. `domain` importing `infrastructure`) — covered
 concurrency). A repository's `save` updates only the version it read and otherwise throws
 `ConcurrentModificationError`, answered as `409 CONCURRENT_MODIFICATION`: the caller reads again and
 decides again. Nothing is locked. Two internal paths handle the conflict themselves: carrier-reported
-progress is retried by Shipments (its event is already stored), and reading an expired quotation
-answers with what is stored. This protects a single record; it does not make a workflow across
+progress is retried by Shipments (its event is already stored), and refusing a selection on an
+expired quotation reads it again and refuses according to what is stored. This protects a single record; it does not make a workflow across
 modules atomic, and it does not detect that a person acted on a screen that was already stale (the
 version is not part of the API). New updatable tables must follow the same rule.
 

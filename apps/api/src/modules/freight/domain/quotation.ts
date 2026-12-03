@@ -152,8 +152,8 @@ export function rankQuotes(quotes: readonly Quote[], ranking: QuoteRanking): Ran
 }
 
 /**
- * One request for freight prices and the quotes returned for it. It never reads the order again:
- * everything it needs is in the request snapshot. Quotes are immutable; the only change after
+ * One request for freight prices and the quotes returned for it. It never reads order data again:
+ * everything it needs is in the request snapshot (selection only checks the order's status). Quotes are immutable; the only change after
  * creation is selecting one (once) or expiring.
  */
 export class Quotation {
@@ -187,14 +187,18 @@ export class Quotation {
     });
   }
 
-  /** Marks a `quoted` quotation `expired` once none of its valid quotes can still be selected. */
+  /**
+   * Marks a `quoted` quotation `expired` once none of its valid quotes can still be selected.
+   * `updatedAt` becomes the instant it expired, so it is the same whenever this is evaluated.
+   */
   expireIfDue(now: Date): boolean {
     if (this.props.status !== 'quoted') return false;
-    const stillValid = this.props.quotes.some(
-      (quote) => isOffer(quote) && (quote.validUntil as Date) > now,
-    );
-    if (stillValid) return false;
-    this.props = { ...this.props, status: 'expired', updatedAt: now };
+    const validUntil = this.props.quotes
+      .filter(isOffer)
+      .map((quote) => (quote.validUntil as Date).getTime());
+    const expiredAt = new Date(Math.max(...validUntil));
+    if (expiredAt > now) return false;
+    this.props = { ...this.props, status: 'expired', updatedAt: expiredAt };
     return true;
   }
 

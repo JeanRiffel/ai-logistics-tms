@@ -1,7 +1,7 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, exists, not, or, sql, type SQL } from 'drizzle-orm';
 import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
-import { Quotation, type Quote } from '../../domain/quotation.js';
+import { Quotation, type Quote, type QuotationStatus } from '../../domain/quotation.js';
 import type {
   ListQuotationsCriteria,
   QuotationPage,
@@ -21,6 +21,20 @@ function toQuote(stored: StoredQuote): Quote {
 
 function toDomain(row: QuotationRow): Quotation {
   return Quotation.restore({ ...row, quotes: row.quotes.map(toQuote) });
+}
+
+/** Same rule as `Quotation.expireIfDue`: a stored `quoted` may already be `expired` at `at`. */
+function hasStatus(status: QuotationStatus, at: Date): SQL | undefined {
+  if (status !== 'quoted' && status !== 'expired') return eq(quotations.status, status);
+  // Failed quotes have a null `validUntil`, which never compares as later than `at`.
+  const stillValid = exists(
+    sql`(select 1 from jsonb_array_elements(${quotations.quotes}) as quote
+      where (quote ->> 'validUntil')::timestamptz > ${at.toISOString()}::timestamptz)`,
+  );
+  const storedQuoted = eq(quotations.status, 'quoted');
+  return status === 'quoted'
+    ? and(storedQuoted, stillValid)
+    : or(eq(quotations.status, 'expired'), and(storedQuoted, not(stillValid)));
 }
 
 export function createDrizzleQuotationRepository(db: Database): QuotationRepository {
@@ -46,10 +60,13 @@ export function createDrizzleQuotationRepository(db: Database): QuotationReposit
       return row ? toDomain(row) : null;
     },
 
-    async list({ orderId, status, limit, offset }: ListQuotationsCriteria): Promise<QuotationPage> {
+    async list(
+      { orderId, status, limit, offset }: ListQuotationsCriteria,
+      at: Date,
+    ): Promise<QuotationPage> {
       const where = and(
         orderId === undefined ? undefined : eq(quotations.orderId, orderId),
-        status === undefined ? undefined : eq(quotations.status, status),
+        status === undefined ? undefined : hasStatus(status, at),
       );
       const [rows, [totals]] = await Promise.all([
         db
