@@ -19,6 +19,8 @@ export interface DatabaseConnection {
 export interface DatabaseOptions {
   url: string;
   poolMax: number;
+  /** Overrides the URL's `sslmode`. `require` encrypts without verifying the server certificate. */
+  ssl?: 'disable' | 'require' | 'verify-full';
 }
 
 export function createDatabaseConnection(options: DatabaseOptions): DatabaseConnection {
@@ -27,6 +29,8 @@ export function createDatabaseConnection(options: DatabaseOptions): DatabaseConn
     max: options.poolMax,
     connect_timeout: 5,
     onnotice: () => {},
+    // Only when set: an `ssl` key, even `undefined`, would hide the URL's `sslmode`.
+    ...(options.ssl && { ssl: options.ssl === 'disable' ? false : options.ssl }),
   });
 
   const db = drizzle(client, { casing: 'snake_case' });

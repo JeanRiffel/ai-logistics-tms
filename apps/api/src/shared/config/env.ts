@@ -32,6 +32,19 @@ const TrustProxySchema = z
     return entries;
   });
 
+const DATABASE_SSL_MODES = ['disable', 'require', 'verify-full'] as const;
+/** `sslmode` values (or `ssl=true`) that guarantee an encrypted connection. */
+const ENCRYPTED_URL_SSL_MODES = ['require', 'verify-ca', 'verify-full', 'true'];
+
+export type DatabaseSslMode = (typeof DATABASE_SSL_MODES)[number];
+
+/** Whether the connection will be encrypted. `DATABASE_SSL` wins over the URL, as in postgres.js. */
+function usesDatabaseTls(url: string, override: DatabaseSslMode | undefined): boolean {
+  if (override !== undefined) return override !== 'disable';
+  const query = new URL(url).searchParams;
+  return ENCRYPTED_URL_SSL_MODES.includes(query.get('sslmode') ?? query.get('ssl') ?? '');
+}
+
 const EnvSchema = z.object({
   // No default: production-safe behavior depends on it, so a deployment that forgets it must not
   // silently run as development.
@@ -45,6 +58,8 @@ const EnvSchema = z.object({
   LOG_PRETTY: z.stringbool().optional(),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'Must be a postgres:// URL' }),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+  // Overrides the URL's `sslmode`. Production requires an encrypted connection.
+  DATABASE_SSL: z.enum(DATABASE_SSL_MODES).optional(),
   CORS_ORIGINS: z
     .string()
     .default('http://localhost:3000')
@@ -72,7 +87,8 @@ export interface AppConfig {
   version: string;
   server: { host: string; port: number };
   log: { level: LogLevel; pretty: boolean };
-  database: { url: string; poolMax: number };
+  /** `ssl` is set only when `DATABASE_SSL` is; otherwise the URL decides. */
+  database: { url: string; poolMax: number; ssl?: DatabaseSslMode };
   cors: { origins: string[] };
   openapi: { enabled: boolean };
   rateLimit: { enabled: boolean; max: number; windowSeconds: number };
@@ -90,13 +106,24 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new ConfigError(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
   }
   const env = result.data;
+  if (env.NODE_ENV === 'production' && !usesDatabaseTls(env.DATABASE_URL, env.DATABASE_SSL)) {
+    throw new ConfigError(
+      'Invalid environment configuration:\n' +
+        'Production requires TLS for the database: set DATABASE_SSL to "require" or ' +
+        '"verify-full", or add sslmode=require to DATABASE_URL.',
+    );
+  }
 
   return {
     env: env.NODE_ENV,
     version: env.APP_VERSION ?? env.npm_package_version ?? '0.0.0',
     server: { host: env.HOST, port: env.PORT },
     log: { level: env.LOG_LEVEL, pretty: env.LOG_PRETTY ?? env.NODE_ENV === 'development' },
-    database: { url: env.DATABASE_URL, poolMax: env.DATABASE_POOL_MAX },
+    database: {
+      url: env.DATABASE_URL,
+      poolMax: env.DATABASE_POOL_MAX,
+      ...(env.DATABASE_SSL && { ssl: env.DATABASE_SSL }),
+    },
     cors: { origins: env.CORS_ORIGINS },
     openapi: { enabled: env.OPENAPI_ENABLED ?? env.NODE_ENV !== 'production' },
     rateLimit: {

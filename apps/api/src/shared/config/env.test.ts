@@ -25,6 +25,7 @@ describe('loadConfig', () => {
     const config = loadConfig({
       DATABASE_URL,
       NODE_ENV: 'production',
+      DATABASE_SSL: 'require',
       PORT: '8080',
       OPENAPI_ENABLED: 'false',
       CORS_ORIGINS: 'https://a.example, https://b.example',
@@ -41,11 +42,12 @@ describe('loadConfig', () => {
   });
 
   it('disables OpenAPI by default in production', () => {
-    expect(loadConfig({ DATABASE_URL, NODE_ENV: 'production' }).openapi.enabled).toBe(false);
+    const config = loadConfig({ DATABASE_URL, NODE_ENV: 'production', DATABASE_SSL: 'require' });
+    expect(config.openapi.enabled).toBe(false);
   });
 
   it('lets an explicit OPENAPI_ENABLED override the environment default', () => {
-    const production = { DATABASE_URL, NODE_ENV: 'production' } as const;
+    const production = { DATABASE_URL, NODE_ENV: 'production', DATABASE_SSL: 'require' } as const;
 
     expect(loadConfig({ ...production, OPENAPI_ENABLED: 'true' }).openapi.enabled).toBe(true);
     expect(loadConfig({ ...BASE, OPENAPI_ENABLED: 'false' }).openapi.enabled).toBe(false);
@@ -91,6 +93,40 @@ describe('loadConfig', () => {
   });
 
   it.each(['development', 'test', 'production'])('keeps an explicit NODE_ENV=%s', (NODE_ENV) => {
-    expect(loadConfig({ DATABASE_URL, NODE_ENV }).env).toBe(NODE_ENV);
+    expect(loadConfig({ DATABASE_URL, NODE_ENV, DATABASE_SSL: 'require' }).env).toBe(NODE_ENV);
+  });
+
+  describe('database TLS', () => {
+    const production = { NODE_ENV: 'production', DATABASE_URL };
+
+    it('is optional outside production and leaves the URL in charge', () => {
+      expect(loadConfig(BASE).database).not.toHaveProperty('ssl');
+      expect(loadConfig({ ...BASE, DATABASE_SSL: 'disable' }).database.ssl).toBe('disable');
+    });
+
+    it.each([
+      [{}],
+      [{ DATABASE_SSL: 'disable' }],
+      [{ DATABASE_URL: `${DATABASE_URL}?sslmode=disable` }],
+      [{ DATABASE_URL: `${DATABASE_URL}?sslmode=prefer` }],
+      [{ DATABASE_URL: `${DATABASE_URL}?sslmode=require`, DATABASE_SSL: 'disable' }],
+    ])('refuses to start in production without TLS (%j)', (overrides) => {
+      expect(() => loadConfig({ ...production, ...overrides })).toThrow(ConfigError);
+      expect(() => loadConfig({ ...production, ...overrides })).toThrow(/DATABASE_SSL/);
+    });
+
+    it.each([
+      [{ DATABASE_SSL: 'require' }],
+      [{ DATABASE_SSL: 'verify-full' }],
+      [{ DATABASE_URL: `${DATABASE_URL}?sslmode=require` }],
+      [{ DATABASE_URL: `${DATABASE_URL}?sslmode=verify-full` }],
+      [{ DATABASE_URL: `${DATABASE_URL}?ssl=true` }],
+    ])('starts in production with TLS (%j)', (overrides) => {
+      expect(() => loadConfig({ ...production, ...overrides })).not.toThrow();
+    });
+
+    it('rejects an unknown DATABASE_SSL value', () => {
+      expect(() => loadConfig({ ...BASE, DATABASE_SSL: 'yes' })).toThrow(/DATABASE_SSL/);
+    });
   });
 });
