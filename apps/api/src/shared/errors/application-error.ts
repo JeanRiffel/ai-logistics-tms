@@ -45,3 +45,15 @@ export class BusinessRuleViolationError extends ApplicationError {
     super('business_rule', message, options);
   }
 }
+
+/**
+ * The record changed between being read and being saved. Repositories throw it so a decision made
+ * on stale data never overwrites another change; the caller may read again and retry.
+ */
+export class ConcurrentModificationError extends ConflictError {
+  constructor(resource: string) {
+    super(`The ${resource} was changed by another request; read it again and retry`, {
+      code: 'CONCURRENT_MODIFICATION',
+    });
+  }
+}

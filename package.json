@@ -18,6 +18,7 @@
     "db:provision": "bash infrastructure/postgres/provision.sh",
     "db:generate": "pnpm --filter @tms/api db:generate",
     "db:migrate": "pnpm --filter @tms/api db:migrate",
+    "db:seed": "pnpm --filter @tms/api db:seed",
     "db:studio": "pnpm --filter @tms/api db:studio"
   },
   "devDependencies": {

@@ -25,7 +25,7 @@ No business tables exist yet, so changing the approach now costs nothing.
 1. **Each business module owns a PostgreSQL schema named after the module**, declared with Drizzle's
    `pgSchema()` in `modules/<module>/infrastructure/persistence/<module>.schema.ts`. All of the
    module's tables, enums and sequences live in it (e.g. `shipments.shipments`,
-   `shipments.tracking_events`). Nothing business-related goes into `public`.
+   `tracking.tracking_events`). Nothing business-related goes into `public`.
 2. **No central schema aggregate.** drizzle-kit discovers module schemas by convention:
    `schema: './src/modules/*/infrastructure/persistence/*.schema.ts'`.
 3. **The shared connection is schema-agnostic.** `shared/database` exposes a `Database` typed as

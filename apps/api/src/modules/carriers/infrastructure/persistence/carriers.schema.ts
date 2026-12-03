@@ -1,4 +1,4 @@
-import { boolean, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const carriersSchema = pgSchema('carriers');
 
@@ -10,4 +10,5 @@ export const carriers = carriersSchema.table('carriers', {
   active: boolean().notNull().default(true),
   createdAt: timestamp({ withTimezone: true }).notNull(),
   updatedAt: timestamp({ withTimezone: true }).notNull(),
+  version: integer().notNull().default(1),
 });

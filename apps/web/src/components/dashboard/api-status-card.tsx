@@ -41,9 +41,12 @@ export async function ApiStatusCard() {
               status={result.health.checks.database.status === 'up' ? 'Up' : 'Down'}
               healthy={result.health.checks.database.status === 'up'}
             />
-            <p className="text-xs text-muted-foreground">
-              Version {result.health.version} · up {result.health.uptimeSeconds}s
-            </p>
+            {/* The API omits deployment details in production. */}
+            {result.health.version !== undefined && (
+              <p className="text-xs text-muted-foreground">
+                Version {result.health.version} · up {result.health.uptimeSeconds}s
+              </p>
+            )}
           </>
         ) : (
           <>
