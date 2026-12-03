@@ -60,6 +60,15 @@ export function createDrizzleShipmentRepository(db: Database): ShipmentRepositor
       return row ? Shipment.restore(row) : null;
     },
 
+    async findByTrackingCode(carrierId, trackingCode) {
+      const [row] = await db
+        .select()
+        .from(shipments)
+        .where(and(eq(shipments.carrierId, carrierId), eq(shipments.trackingCode, trackingCode)))
+        .limit(1);
+      return row ? Shipment.restore(row) : null;
+    },
+
     async list({ orderId, status, limit, offset }: ListShipmentsCriteria): Promise<ShipmentPage> {
       const where = and(
         orderId === undefined ? undefined : eq(shipments.orderId, orderId),

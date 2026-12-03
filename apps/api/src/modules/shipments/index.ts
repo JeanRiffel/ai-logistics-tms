@@ -8,7 +8,7 @@ import {
   makeShipmentUseCases,
   type ShipmentUseCaseDeps,
 } from './application/shipment-use-cases.js';
-import type { ProgressStatus, ShipmentStatus } from './domain/shipment.js';
+import type { ProgressStatus, Shipment, ShipmentStatus } from './domain/shipment.js';
 import type { ShipmentRepository } from './domain/shipment.repository.js';
 import { shipmentsRoutes } from './http/shipments.routes.js';
 import { createDrizzleShipmentRepository } from './infrastructure/persistence/drizzle-shipment.repository.js';
@@ -32,6 +32,11 @@ export interface ShipmentsApi {
    * error `SHIPMENT_INVALID_TRANSITION` when the move is not allowed from the current status.
    */
   advanceShipment(id: string, to: ProgressStatus): Promise<void>;
+  /** Resolves a shipment by the carrier's tracking code, or `null` when none matches. */
+  findShipmentByTrackingCode(
+    carrierId: string,
+    trackingCode: string,
+  ): Promise<ShipmentSummary | null>;
 }
 
 export interface ShipmentsModuleOptions {
@@ -58,14 +63,20 @@ function buildDeps(options: ShipmentsModuleOptions): ShipmentUseCaseDeps {
 export function createShipmentsApi(options: ShipmentsModuleOptions): ShipmentsApi {
   const deps = buildDeps(options);
   const useCases = makeShipmentUseCases(deps);
+  const summarize = (shipment: Shipment): ShipmentSummary => {
+    const { id, orderId, carrierId, trackingCode, status } = shipment.snapshot();
+    return { id, orderId, carrierId, trackingCode, status };
+  };
   return {
     async findShipment(id) {
       const shipment = await deps.shipments.findById(id);
-      if (!shipment) return null;
-      const { orderId, carrierId, trackingCode, status } = shipment.snapshot();
-      return { id, orderId, carrierId, trackingCode, status };
+      return shipment ? summarize(shipment) : null;
     },
     advanceShipment: (id, to) => useCases.advanceShipment({ id, to }),
+    async findShipmentByTrackingCode(carrierId, trackingCode) {
+      const shipment = await deps.shipments.findByTrackingCode(carrierId, trackingCode);
+      return shipment ? summarize(shipment) : null;
+    },
   };
 }
 

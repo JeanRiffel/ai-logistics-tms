@@ -43,4 +43,4 @@ on `domain/`).
 `carriers/` is the first business module and the reference for persisted modules: domain entity and
 value object, use cases as factories, a Drizzle adapter behind a repository port, thin routes, and a
 public `CarriersApi` in `index.ts` for other modules (carriers are referenced by ID, never by table). `orders/` follows the same layout and
-exposes `OrdersApi` (`findOrder`, `markShipped`).
+exposes `OrdersApi` (`findOrder`, `markShipped`). `shipments/` exposes `ShipmentsApi` (`findShipment`, `advanceShipment`, `findShipmentByTrackingCode`), which `tracking/` uses to resolve and advance shipments.

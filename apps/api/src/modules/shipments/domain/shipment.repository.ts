@@ -24,5 +24,7 @@ export interface ShipmentRepository {
   findById(id: string): Promise<Shipment | null>;
   /** The order's shipment that is not in a final status, if any. */
   findActiveByOrderId(orderId: string): Promise<Shipment | null>;
+  /** Resolves a shipment by the carrier-issued tracking code (unique per carrier). */
+  findByTrackingCode(carrierId: string, trackingCode: string): Promise<Shipment | null>;
   list(criteria: ListShipmentsCriteria): Promise<ShipmentPage>;
 }
