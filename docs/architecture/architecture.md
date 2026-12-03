@@ -214,7 +214,9 @@ version is not part of the API). New updatable tables must follow the same rule.
 | `/apps/api/.env` | API      | Application: `DATABASE_URL`, port, logging, CORS, rate limit, trusted proxies |
 | `/apps/web/.env` | Next.js  | `API_URL`                                                                     |
 
-Each has a committed `.env.example`. PostgreSQL is not owned by this repository: local development
+Each has a committed `.env.example`. The API has no default for `NODE_ENV` and refuses to start
+without it, because production-safe behavior (such as disabled API docs) depends on it; every
+deployment must set `NODE_ENV=production`. PostgreSQL is not owned by this repository: local development
 uses the single shared instance from
 [backend-engineering-lab](https://github.com/JeanRiffel/backend-engineering-lab), where
 `pnpm db:provision` creates this project's dedicated `tms` role and database.

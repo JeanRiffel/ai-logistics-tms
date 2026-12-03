@@ -33,7 +33,12 @@ const TrustProxySchema = z
   });
 
 const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // No default: production-safe behavior depends on it, so a deployment that forgets it must not
+  // silently run as development.
+  NODE_ENV: z.enum(['development', 'test', 'production'], {
+    error: (issue) =>
+      issue.input === undefined ? 'Required: set it to development, test or production' : undefined,
+  }),
   HOST: z.string().min(1).default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3333),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
