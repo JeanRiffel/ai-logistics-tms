@@ -1,8 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { TransactionContext } from '../../shared/application/transaction.js';
+import type {
+  TransactionContext,
+  TransactionRunner,
+} from '../../shared/application/transaction.js';
 import type { Database } from '../../shared/database/database.js';
-import { makeOrderUseCases } from './application/order-use-cases.js';
+import { createTransactionRunner } from '../../shared/database/transaction.js';
+import {
+  makeHoldOrderForShipment,
+  makeMarkOrderShipped,
+  makeOrderUseCases,
+  type OrderCancellationHandler,
+} from './application/order-use-cases.js';
 import type { OrderRepository } from './domain/order.repository.js';
 import { ordersRoutes } from './http/orders.routes.js';
 import { createDrizzleOrderRepository } from './infrastructure/persistence/drizzle-order.repository.js';
@@ -44,15 +53,27 @@ export interface OrdersApi {
    * the caller's transaction (ADR-005).
    */
   markShipped(id: string, tx?: TransactionContext): Promise<void>;
+  /**
+   * Keeps a `ready_to_ship` order from changing until `tx` ends, to create a shipment for it
+   * (ADR-006). Errors as `markShipped`; changes no order data.
+   */
+  holdForShipment(id: string, tx: TransactionContext): Promise<void>;
 }
 
-export interface OrdersModuleOptions {
+export interface OrdersApiOptions {
   db: Database;
   /** Replaces the PostgreSQL adapter. Used by tests to avoid I/O. */
   repository?: OrderRepository;
 }
 
-function buildDeps(options: OrdersModuleOptions) {
+export interface OrdersModuleOptions extends OrdersApiOptions {
+  /** Runs inside the transaction that cancels an order (ADR-006). */
+  onCancel: OrderCancellationHandler;
+  /** Replaces the PostgreSQL transaction runner, together with `repository`. */
+  runInTransaction?: TransactionRunner;
+}
+
+function buildDeps(options: OrdersApiOptions) {
   return {
     orders: options.repository ?? createDrizzleOrderRepository(options.db),
     newId: randomUUID,
@@ -60,9 +81,8 @@ function buildDeps(options: OrdersModuleOptions) {
   };
 }
 
-export function createOrdersApi(options: OrdersModuleOptions): OrdersApi {
+export function createOrdersApi(options: OrdersApiOptions): OrdersApi {
   const deps = buildDeps(options);
-  const useCases = makeOrderUseCases(deps);
   return {
     async findOrder(id) {
       const order = await deps.orders.findById(id);
@@ -77,14 +97,20 @@ export function createOrdersApi(options: OrdersModuleOptions): OrdersApi {
       } = order.snapshot();
       return { id: orderId, status, recipient, deliveryAddress, items, declaredValueCents };
     },
-    markShipped: useCases.markOrderShipped,
+    markShipped: makeMarkOrderShipped(deps),
+    holdForShipment: makeHoldOrderForShipment(deps),
   };
 }
 
 /** Module entry point: wires the module's dependencies and mounts its HTTP adapter. */
 export const ordersModule: FastifyPluginAsyncZod<OrdersModuleOptions> = async (app, options) => {
-  const useCases = makeOrderUseCases(buildDeps(options));
+  const useCases = makeOrderUseCases({
+    ...buildDeps(options),
+    onCancel: options.onCancel,
+    runInTransaction: options.runInTransaction ?? createTransactionRunner(options.db),
+  });
   await app.register(ordersRoutes, { useCases });
 };
 
+export type { OrderCancellationHandler } from './application/order-use-cases.js';
 export type { OrderRepository } from './domain/order.repository.js';

@@ -12,9 +12,10 @@ import type { AppInstance } from '../../shared/http/types.js';
 import { buildTestApp } from '../../testing/build-test-app.js';
 import { describeWithDatabase, testDatabaseUrl } from '../../testing/test-database.js';
 
-// Dispatch writes to Shipments and Orders in one transaction (ADR-005), so these run the whole
-// application against PostgreSQL, in their own throwaway database.
-describeWithDatabase('shipment dispatch consistency (PostgreSQL)', () => {
+// Dispatch, shipment creation and order cancellation write to Shipments and Orders in one
+// transaction (ADR-005, ADR-006), so these run the whole application against PostgreSQL, in their
+// own throwaway database.
+describeWithDatabase('order and shipment consistency (PostgreSQL)', () => {
   const name = `dispatch_test_${randomUUID().replaceAll('-', '')}`;
   let url: string;
   let database: DatabaseConnection;
@@ -62,15 +63,21 @@ describeWithDatabase('shipment dispatch consistency (PostgreSQL)', () => {
     return response.json<T>();
   }
 
-  /** A new `ready_to_ship` order with a `created` shipment. */
-  async function createdShipment() {
+  /** A new `ready_to_ship` order with a selected quote and no shipment yet. */
+  async function quotedOrder() {
     const request = { ...ORDERS[1]!.request, externalReference: `DISPATCH-${++seq}` };
     const order = await post<Order>('/orders', request);
     const quotation = await post<Quotation>('/quotations', { orderId: order.id });
     const quote = quotation.quotes.find((q) => q.rank === 1)!;
     await post(`/quotations/${quotation.id}/select`, { quoteId: quote.id });
-    const shipment = await post<Shipment>('/shipments', { quotationId: quotation.id });
-    return { orderId: order.id, shipmentId: shipment.id, trackingCode: `TRK-${seq}` };
+    return { orderId: order.id, quotationId: quotation.id };
+  }
+
+  /** The same, with its `created` shipment. */
+  async function createdShipment() {
+    const { orderId, quotationId } = await quotedOrder();
+    const shipment = await post<Shipment>('/shipments', { quotationId });
+    return { orderId, shipmentId: shipment.id, trackingCode: `TRK-${seq}` };
   }
 
   const dispatch = (s: { shipmentId: string; trackingCode: string }, target = app) =>
@@ -131,26 +138,107 @@ describeWithDatabase('shipment dispatch consistency (PostgreSQL)', () => {
     expect(await statuses(target)).toEqual({ shipment: 'created', order: 'cancelled' });
   });
 
+  const cancelOrder = (orderId: string) => inject(`/orders/${orderId}/cancel`);
+
+  /** Makes every update of `table` fail while `work` runs. */
+  async function refusingUpdates<T>(table: string, work: () => Promise<T>): Promise<T> {
+    await sql.unsafe(`
+      create function refuse_update() returns trigger language plpgsql
+        as $$ begin raise exception 'forced failure'; end $$;
+      create trigger refuse_update before update on ${table}
+        for each row execute function refuse_update()`);
+    try {
+      return await work();
+    } finally {
+      await sql.unsafe('drop function refuse_update cascade');
+    }
+  }
+
+  describe('cancelling an order', () => {
+    it('cancels its open shipment with it', async () => {
+      const target = await createdShipment();
+
+      expect((await cancelOrder(target.orderId)).statusCode).toBe(200);
+
+      expect(await statuses(target)).toEqual({ shipment: 'cancelled', order: 'cancelled' });
+    });
+
+    it('cancels neither when the shipment cannot be saved', async () => {
+      const target = await createdShipment();
+
+      const response = await refusingUpdates('shipments.shipments', () =>
+        cancelOrder(target.orderId),
+      );
+
+      expect(response.statusCode).toBe(500);
+      expect(await statuses(target)).toEqual({ shipment: 'created', order: 'ready_to_ship' });
+    });
+
+    it('refuses with 422, cancelling nothing, when the shipment is with the carrier', async () => {
+      const target = await createdShipment();
+      // Not reachable through the API: a dispatch also marks the order shipped.
+      await sql`
+        update shipments.shipments set status = 'dispatched', dispatched_at = now()
+        where id = ${target.shipmentId}`;
+
+      const response = await cancelOrder(target.orderId);
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json()).toMatchObject({ error: { code: 'SHIPMENT_INVALID_TRANSITION' } });
+      expect(await statuses(target)).toEqual({ shipment: 'dispatched', order: 'ready_to_ship' });
+    });
+
+    it('never leaves an open shipment when a creation races with it', async () => {
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const { orderId, quotationId } = await quotedOrder();
+
+        const [created, cancelled] = await Promise.all([
+          inject('/shipments', { quotationId }),
+          cancelOrder(orderId),
+        ]);
+
+        // A refusal is a conflict or a business rule, never a crash.
+        expect([200, 409]).toContain(cancelled.statusCode);
+        expect([201, 409, 422]).toContain(created.statusCode);
+        const [row] = await sql`
+          select count(*)::int as open from shipments.shipments s
+          join orders.orders o on o.id = s.order_id
+          where o.id = ${orderId} and o.status = 'cancelled' and s.status <> 'cancelled'`;
+        expect(row?.open).toBe(0);
+      }
+    }, 30_000);
+  });
+
   it('never leaves a dispatched shipment with a cancelled order when both race', async () => {
     for (let attempt = 0; attempt < 15; attempt++) {
       const target = await createdShipment();
 
-      await Promise.all([dispatch(target), inject(`/orders/${target.orderId}/cancel`)]);
+      const responses = await Promise.all([dispatch(target), cancelOrder(target.orderId)]);
 
+      // Both lock the order before the shipment, so neither dies in a deadlock (500).
+      expect(responses.map((r) => r.statusCode)).not.toContain(500);
       expect([
         { shipment: 'dispatched', order: 'shipped' },
-        { shipment: 'created', order: 'cancelled' },
+        { shipment: 'cancelled', order: 'cancelled' },
       ]).toContainEqual(await statuses(target));
     }
   }, 30_000);
 
-  it('needs no second connection while the transaction is open', async () => {
-    const target = await createdShipment();
+  it('needs no second connection while a transaction is open', async () => {
+    const { quotationId } = await quotedOrder();
     // A query left outside the transaction would wait forever for the only connection.
     const single = createDatabaseConnection({ url, poolMax: 1 });
     const singleApp = await buildTestApp(single, { RATE_LIMIT_ENABLED: 'false' });
     try {
-      expect((await dispatch(target, singleApp)).statusCode).toBe(200);
+      const created = await inject('/shipments', { quotationId }, singleApp);
+      expect(created.statusCode).toBe(201);
+      const shipmentId = created.json<Shipment>().id;
+      const dispatched = await dispatch({ shipmentId, trackingCode: 'TRK-SINGLE' }, singleApp);
+      expect(dispatched.statusCode).toBe(200);
+      const other = await createdShipment();
+      expect(
+        (await inject(`/orders/${other.orderId}/cancel`, undefined, singleApp)).statusCode,
+      ).toBe(200);
     } finally {
       await singleApp.close();
       await single.close();

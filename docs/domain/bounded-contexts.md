@@ -155,8 +155,10 @@ Rules that follow from the architecture:
   Occurrences"), introduce a small in-process domain-event publisher **when the second consumer
   appears**, not before. Until then explicit calls are simpler and keep the graph acyclic.
 - Cross-context consistency is eventual where it spans modules; a single use case never writes to
-  two schemas in one transaction unless it is explicitly justified in an ADR. The one case today is
-  shipment dispatch ([ADR-005](../architecture/decisions/ADR-005-atomic-shipment-dispatch.md)).
+  two schemas in one transaction unless it is explicitly justified in an ADR. The cases today are
+  shipment dispatch ([ADR-005](../architecture/decisions/ADR-005-atomic-shipment-dispatch.md)) and
+  shipment creation and order cancellation
+  ([ADR-006](../architecture/decisions/ADR-006-cancel-open-shipment-with-order.md)).
 
 ## 6. Alignment with the architecture
 

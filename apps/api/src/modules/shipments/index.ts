@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { TransactionRunner } from '../../shared/application/transaction.js';
+import type {
+  TransactionContext,
+  TransactionRunner,
+} from '../../shared/application/transaction.js';
 import type { Database } from '../../shared/database/database.js';
 import { createTransactionRunner } from '../../shared/database/transaction.js';
 import type { CarriersApi } from '../carriers/index.js';
@@ -24,8 +27,13 @@ export interface ShipmentSummary {
   status: ShipmentStatus;
 }
 
-/** Public API for in-process use by other modules (Tracking). */
+/** Public API for in-process use by other modules (Tracking, and Orders' cancellation). */
 export interface ShipmentsApi {
+  /**
+   * Cancels the order's `created` shipment, if any, inside the transaction that cancels the order
+   * (ADR-006). Throws `SHIPMENT_INVALID_TRANSITION` when the shipment is already with the carrier.
+   */
+  cancelForOrder(orderId: string, tx: TransactionContext): Promise<void>;
   /** Resolves a shipment by id, or `null` when it does not exist. */
   findShipment(id: string): Promise<ShipmentSummary | null>;
   /**
@@ -44,7 +52,7 @@ export interface ShipmentsApi {
 export interface ShipmentsModuleOptions {
   db: Database;
   /** Other modules, consumed only through their public APIs. */
-  orders: Pick<OrdersApi, 'findOrder' | 'markShipped'>;
+  orders: Pick<OrdersApi, 'findOrder' | 'markShipped' | 'holdForShipment'>;
   carriers: Pick<CarriersApi, 'findCarrier'>;
   freight: Pick<FreightApi, 'findQuotation'>;
   /** Replaces the PostgreSQL adapter. Used by tests to avoid I/O. */
@@ -78,6 +86,7 @@ export function createShipmentsApi(options: ShipmentsModuleOptions): ShipmentsAp
       return shipment ? summarize(shipment) : null;
     },
     advanceShipment: (id, to) => useCases.advanceShipment({ id, to }),
+    cancelForOrder: useCases.cancelShipmentOfOrder,
     async findShipmentByTrackingCode(carrierId, trackingCode) {
       const shipment = await deps.shipments.findByTrackingCode(carrierId, trackingCode);
       return shipment ? summarize(shipment) : null;

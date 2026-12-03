@@ -1,7 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TransactionContext } from '../../../shared/application/transaction.js';
+import { runImmediately } from '../../../testing/immediate-transaction.js';
+import type { OrderRepository } from '../domain/order.repository.js';
 import { InMemoryOrderRepository } from '../testing/in-memory-order-repository.js';
 import { receiveInput, T0 } from '../testing/order-fixtures.js';
-import { makeOrderUseCases, type CreateOrderCommand } from './order-use-cases.js';
+import {
+  makeHoldOrderForShipment,
+  makeOrderUseCases,
+  type CreateOrderCommand,
+  type OrderCancellationHandler,
+} from './order-use-cases.js';
 
 const { id: _id, now: _now, ...command } = receiveInput();
 
@@ -9,14 +17,18 @@ describe('order use cases', () => {
   let repository: InMemoryOrderRepository;
   let ids: string[];
   let useCases: ReturnType<typeof makeOrderUseCases>;
+  let onCancel: ReturnType<typeof vi.fn<OrderCancellationHandler>>;
 
   beforeEach(() => {
     repository = new InMemoryOrderRepository();
     ids = ['6f1c1d4e-0000-4000-8000-000000000001', '6f1c1d4e-0000-4000-8000-000000000002'];
+    onCancel = vi.fn<OrderCancellationHandler>().mockResolvedValue(undefined);
     useCases = makeOrderUseCases({
       orders: repository,
       newId: () => ids.shift() as string,
       now: () => T0,
+      runInTransaction: runImmediately,
+      onCancel,
     });
   });
 
@@ -50,6 +62,8 @@ describe('order use cases', () => {
     useCases = makeOrderUseCases({
       orders: repository,
       newId: () => '6f1c1d4e-0000-4000-8000-000000000002',
+      runInTransaction: runImmediately,
+      onCancel,
       now: () => new Date(T0.getTime() + 1000),
     });
     const second = await create({ externalReference: 'PED-2' });
@@ -72,6 +86,48 @@ describe('order use cases', () => {
     expect((await useCases.getOrder(order.id)).status).toBe('shipped');
     await expect(useCases.cancelOrder(order.id)).rejects.toMatchObject({
       code: 'ORDER_NOT_CANCELLABLE',
+    });
+  });
+
+  it('cancels what depends on the order in the same transaction', async () => {
+    const { id } = await create();
+    const save = vi.spyOn<OrderRepository, 'save'>(repository, 'save');
+
+    await useCases.cancelOrder(id);
+
+    expect(save.mock.calls[0]?.[1]).toBeDefined();
+    expect(onCancel).toHaveBeenCalledWith(id, save.mock.calls[0]?.[1]);
+  });
+
+  it('cancels nothing else when the order cannot be cancelled', async () => {
+    const { id } = await create();
+    await useCases.markOrderShipped(id);
+
+    await expect(useCases.cancelOrder(id)).rejects.toMatchObject({ code: 'ORDER_NOT_CANCELLABLE' });
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('lets a failing dependency reach the transaction and the caller', async () => {
+    const { id } = await create();
+    onCancel.mockRejectedValueOnce(new Error('shipments down'));
+
+    await expect(useCases.cancelOrder(id)).rejects.toThrow('shipments down');
+  });
+
+  it('holds only a ready_to_ship order, bumping its version and nothing else', async () => {
+    const { id } = await create();
+    const hold = makeHoldOrderForShipment({ orders: repository });
+    const before = (await useCases.getOrder(id)).snapshot();
+
+    await hold(id, {} as TransactionContext);
+
+    expect((await useCases.getOrder(id)).snapshot()).toEqual({
+      ...before,
+      version: before.version + 1,
+    });
+    await useCases.cancelOrder(id);
+    await expect(hold(id, {} as TransactionContext)).rejects.toMatchObject({
+      code: 'ORDER_NOT_READY_TO_SHIP',
     });
   });
 });

@@ -144,8 +144,13 @@ export class Order {
     this.props = { ...this.props, status: 'cancelled', updatedAt: now };
   }
 
-  markShipped(now: Date): void {
+  /** Only a `ready_to_ship` order may get a shipment or be shipped. */
+  assertReadyToShip(): void {
     if (this.props.status !== 'ready_to_ship') throw orderNotReadyToShip(this.props.status);
+  }
+
+  markShipped(now: Date): void {
+    this.assertReadyToShip();
     this.props = { ...this.props, status: 'shipped', updatedAt: now };
   }
 

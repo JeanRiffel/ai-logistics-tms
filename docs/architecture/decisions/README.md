@@ -10,6 +10,7 @@ change a decision, write a new ADR that supersedes the old one and update the ol
 | [ADR-003](ADR-003-shared-local-postgresql.md)                  | Shared local PostgreSQL (lab)            | Accepted |
 | [ADR-004](ADR-004-ai-assistant-as-application-orchestrator.md) | AI assistant as application orchestrator | Accepted |
 | [ADR-005](ADR-005-atomic-shipment-dispatch.md)                 | Atomic shipment dispatch                 | Accepted |
+| [ADR-006](ADR-006-cancel-open-shipment-with-order.md)          | Cancel the open shipment with its order  | Accepted |
 
 ## Template
 
