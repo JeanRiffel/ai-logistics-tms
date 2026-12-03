@@ -36,8 +36,9 @@ export interface IngestResult {
 /**
  * Records a carrier event, idempotently, then asks Shipments to follow it. The event is stored
  * first (the fact is never lost); the status is applied only when the event is the latest of the
- * timeline and Shipments accepts the transition. An event for an unknown tracking code is kept
- * as unmatched (no `shipmentId`).
+ * timeline and Shipments accepts the transition. A resend runs that step again with the stored
+ * event, so a status that failed to apply is recovered. An event for an unknown tracking code is
+ * kept as unmatched (no `shipmentId`).
  */
 export function makeIngestTrackingEvent({
   events,
@@ -62,7 +63,10 @@ export function makeIngestTrackingEvent({
       now: now(),
     });
     const { event, duplicate } = await events.add(candidate);
-    if (duplicate || !shipment) return { event, duplicate, statusApplied: false };
+    // A stored event only ever moves the shipment it was recorded on; unmatched ones move none.
+    if (!shipment || event.shipmentId !== shipment.id) {
+      return { event, duplicate, statusApplied: false };
+    }
 
     const target = PROGRESS[event.normalizedStatus];
     if (!target || target === shipment.status) return { event, duplicate, statusApplied: false };

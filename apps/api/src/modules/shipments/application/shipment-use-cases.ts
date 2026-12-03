@@ -142,8 +142,8 @@ const ADVANCE_ATTEMPTS = 5;
 
 /**
  * Applies a carrier-reported move. Unlike a person's command, it is retried on a concurrent change:
- * the event is already stored and resending it would be ignored as a duplicate. Each attempt reads
- * the shipment again, so the lifecycle rules decide on current data.
+ * the event is already stored and the carrier may never resend it. Each attempt reads the shipment
+ * again, so the lifecycle rules decide on current data.
  */
 export function makeAdvanceShipment({ shipments, now }: ShipmentUseCaseDeps) {
   return async (command: { id: string; to: ProgressStatus }): Promise<void> => {
