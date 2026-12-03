@@ -1,0 +1,185 @@
+import type {
+  Carrier,
+  CreateOrderRequest,
+  IngestTrackingEventResponse,
+  Order,
+  Quotation,
+  Shipment,
+} from '@tms/shared';
+import type { AppInstance } from '../shared/http/types.js';
+import { CARRIERS, ORDERS, type DemoOrder, type DemoStage } from './demo-data.js';
+
+export interface SeedSummary {
+  carriers: number;
+  orders: number;
+  quotations: number;
+  shipments: number;
+  trackingEvents: number;
+  occurrences: number;
+}
+
+/** Carrier wording reported, in order, to bring a dispatched shipment to each stage. */
+const TRACKING_PATHS: Partial<Record<DemoStage, readonly string[]>> = {
+  in_transit: ['coletado', 'em_transito'],
+  out_for_delivery: ['coletado', 'em_transito', 'saiu_para_entrega'],
+  delivered: ['coletado', 'em_transito', 'saiu_para_entrega', 'entregue'],
+  delivery_failed: ['coletado', 'em_transito', 'saiu_para_entrega', 'destinatario_ausente'],
+  returning: ['coletado', 'em_transito', 'em_devolucao'],
+  lost: ['coletado', 'em_transito', 'extraviado'],
+};
+
+/**
+ * Loads the demo data set by calling the application's own HTTP routes, so every record obeys the
+ * same rules as real traffic. Refuses to run unless there are no carriers and no orders: it never
+ * mixes demo data with existing data and never deletes anything.
+ */
+export async function seedDemoData(app: AppInstance): Promise<SeedSummary> {
+  async function call<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object) {
+    const response = await app.inject({
+      method,
+      url: `/api/v1${path}`,
+      ...(body && { payload: body }),
+    });
+    if (response.statusCode >= 300) {
+      throw new Error(`${method} ${path} failed (${response.statusCode}): ${response.body}`);
+    }
+    return response.json<T>();
+  }
+
+  for (const path of ['/carriers', '/orders']) {
+    const { total } = await call<{ total: number }>('GET', `${path}?limit=1`);
+    if (total > 0) {
+      throw new Error('The database already has data; the demo seed only loads an empty database.');
+    }
+  }
+
+  const summary: SeedSummary = {
+    carriers: 0,
+    orders: 0,
+    quotations: 0,
+    shipments: 0,
+    trackingEvents: 0,
+    occurrences: 0,
+  };
+
+  for (const { active, ...carrier } of CARRIERS) {
+    const created = await call<Carrier>('POST', '/carriers', carrier);
+    if (!active) await call('PATCH', `/carriers/${created.id}`, { active: false });
+    summary.carriers += 1;
+  }
+
+  // Carrier events are timestamped one second apart so each timeline has a stable order.
+  let clock = Date.now() - 60 * 60 * 1000;
+
+  async function seedOrder({ stage, request }: DemoOrder): Promise<void> {
+    const order = await call<Order>('POST', '/orders', request satisfies CreateOrderRequest);
+    summary.orders += 1;
+
+    if (stage === 'pending_data' || stage === 'ready') return;
+    if (stage === 'order_cancelled') {
+      await call('POST', `/orders/${order.id}/cancel`);
+      return;
+    }
+
+    const quotation = await call<Quotation>('POST', '/quotations', { orderId: order.id });
+    summary.quotations += 1;
+    if (stage === 'quoted' || stage === 'no_quote') return;
+
+    const cheapest = quotation.quotes.find((quote) => quote.rank === 1);
+    if (!cheapest) throw new Error(`No valid quote for order ${request.externalReference}`);
+    await call('POST', `/quotations/${quotation.id}/select`, { quoteId: cheapest.id });
+
+    const shipment = await call<Shipment>('POST', '/shipments', { quotationId: quotation.id });
+    summary.shipments += 1;
+    if (stage === 'shipment_created') return;
+    if (stage === 'shipment_cancelled') {
+      await call('POST', `/shipments/${shipment.id}/cancel`);
+      return;
+    }
+
+    const trackingCode = `DEMO-${request.externalReference}`;
+    await call('POST', `/shipments/${shipment.id}/dispatch`, { trackingCode });
+
+    let lastEventId: string | undefined;
+    for (const carrierStatus of TRACKING_PATHS[stage] ?? []) {
+      clock += 1000;
+      const { event } = await call<IngestTrackingEventResponse>('POST', '/tracking/events', {
+        carrierId: shipment.carrier.id,
+        trackingCode,
+        carrierStatus,
+        occurredAt: new Date(clock).toISOString(),
+        location: `${request.deliveryAddress.city} - ${request.deliveryAddress.state}`,
+        source: 'mock',
+      });
+      lastEventId = event.id;
+      summary.trackingEvents += 1;
+    }
+
+    await seedOccurrence(stage, shipment.id, lastEventId);
+  }
+
+  async function seedOccurrence(stage: DemoStage, shipmentId: string, eventId?: string) {
+    const actor = 'demo.operator';
+    const open = async (body: object) => {
+      const occurrence = await call<{ id: string }>('POST', '/occurrences', {
+        shipmentId,
+        actor,
+        ...body,
+      });
+      summary.occurrences += 1;
+      return `/occurrences/${occurrence.id}`;
+    };
+
+    if (stage === 'delivery_failed') {
+      await open({
+        trackingEventId: eventId,
+        type: 'failed_delivery_attempt',
+        severity: 'medium',
+        cause: 'recipient absent',
+        description: 'The carrier did not find anyone at the delivery address.',
+      });
+    } else if (stage === 'returning') {
+      const path = await open({
+        trackingEventId: eventId,
+        type: 'return',
+        severity: 'high',
+        cause: 'refused by recipient',
+        description: 'The parcel is on its way back to the sender.',
+      });
+      await call('POST', `${path}/assign`, { assignee: 'ana.souza', actor });
+      await call('POST', `${path}/notes`, {
+        note: 'Contacted the customer to confirm the address.',
+        actor: 'ana.souza',
+      });
+    } else if (stage === 'lost') {
+      const path = await open({
+        trackingEventId: eventId,
+        type: 'loss',
+        severity: 'critical',
+        cause: 'lost in transit',
+        description: 'The carrier reported the parcel as lost.',
+      });
+      await call('POST', `${path}/resolve`, {
+        outcome: 'compensated',
+        summary: 'The carrier agreed to reimburse the declared value.',
+        actor,
+      });
+    } else if (stage === 'delivered') {
+      const path = await open({
+        type: 'damage',
+        severity: 'low',
+        cause: 'damaged box',
+        description: 'The customer reported a dented box.',
+      });
+      await call('POST', `${path}/close`, {
+        reason: 'false_positive',
+        note: 'Only the outer packaging was marked; the product is intact.',
+        actor,
+      });
+    }
+  }
+
+  for (const order of ORDERS) await seedOrder(order);
+
+  return summary;
+}

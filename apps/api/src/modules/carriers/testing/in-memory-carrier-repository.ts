@@ -1,3 +1,4 @@
+import { ConcurrentModificationError } from '../../../shared/errors/application-error.js';
 import { duplicateCnpj } from '../domain/carrier-errors.js';
 import { Carrier } from '../domain/carrier.js';
 import type {
@@ -20,6 +21,10 @@ export class InMemoryCarrierRepository implements CarrierRepository {
   }
 
   save(carrier: Carrier): Promise<void> {
+    if (this.rows.get(carrier.id)?.snapshot().version !== carrier.snapshot().version) {
+      return Promise.reject(new ConcurrentModificationError('carrier'));
+    }
+    carrier.markSaved();
     this.rows.set(carrier.id, Carrier.restore(carrier.snapshot()));
     return Promise.resolve();
   }

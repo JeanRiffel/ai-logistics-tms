@@ -42,4 +42,5 @@ on `domain/`).
 `health/` is an operational module and the smallest reference implementation of this layout.
 `carriers/` is the first business module and the reference for persisted modules: domain entity and
 value object, use cases as factories, a Drizzle adapter behind a repository port, thin routes, and a
-public `CarriersApi` in `index.ts` for other modules (carriers are referenced by ID, never by table).
+public `CarriersApi` in `index.ts` for other modules (carriers are referenced by ID, never by table). `orders/` follows the same layout and
+exposes `OrdersApi` (`findOrder`, `markShipped`). `shipments/` exposes `ShipmentsApi` (`findShipment`, `advanceShipment`, `findShipmentByTrackingCode`), which `tracking/` uses to resolve and advance shipments. `tracking/` exposes `TrackingApi` (`findEvent`, `listShipmentTimeline`) and `occurrences/` exposes `OccurrencesApi` (`findOccurrence`, `openOccurrence`, `listOccurrences`). `ai-assistant/` consumes those public APIs only; today it holds just the tool registry (domain, application, tools, an in-memory audit adapter, no HTTP).

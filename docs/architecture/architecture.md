@@ -82,6 +82,11 @@ apps/api/src/
 │   ├── index.ts         # Module registry — the only file that knows every module
 │   ├── health/          # Operational module; reference implementation of the layout below
 │   ├── carriers/        # First business module; reference for persisted modules
+│   ├── orders/          # Order intake and lifecycle; exposes OrdersApi to Freight/Shipments
+│   ├── freight/         # Quotations; carrier pricing behind a provider port (mock adapter first)
+│   ├── shipments/       # Shipment creation and lifecycle; exposes ShipmentsApi to Tracking
+│   ├── tracking/        # Carrier event ingestion and shipment timeline; exposes TrackingApi
+│   ├── occurrences/     # Operational problems: lifecycle, assignment, history; exposes OccurrencesApi
 │   └── <module>/        # orders, freight, shipments, tracking, occurrences, ai-assistant
 ├── shared/              # Technical cross-cutting concerns only — no business logic
 │   ├── config/          # Zod-validated environment → typed AppConfig
@@ -118,7 +123,8 @@ call and back (see `modules/health/http/health.routes.ts`).
 Use cases are plain functions or classes with explicit dependencies, created in the module's
 `index.ts`. There is no DI container: the composition is small, explicit and type-checked. This also
 means the future AI Assistant can invoke the **same** use cases as the HTTP layer, as tools, without
-going through HTTP.
+going through HTTP. Its design is in [ai-assistant-architecture.md](ai-assistant-architecture.md)
+([ADR-004](decisions/ADR-004-ai-assistant-as-application-orchestrator.md)).
 
 ### 4.3 Module boundaries
 
@@ -159,9 +165,18 @@ direction inside a module (e.g. `domain` importing `infrastructure`) — covered
 | Logging            | Fastify's Pino logger: JSON in production, pretty in development, sensitive headers redacted. Each request gets an id (incoming `x-request-id` reused when well-formed), echoed in the response and in error bodies.                                                                                                                                                                                                                                                                                                                                                                                                              |
 | API documentation  | `@fastify/swagger` generates OpenAPI 3.1 from route schemas; Swagger UI at `/docs`, JSON at `/docs/json`. Enabled by default outside production; production requires an explicit `OPENAPI_ENABLED=true`.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Rate limiting      | `@fastify/rate-limit` (`shared/http/rate-limit.ts`) applies a per-client limit to every route (default 100 requests / 60 s, `RATE_LIMIT_*`), answering `429` `RATE_LIMITED` in the error envelope with `Retry-After`. Counters are in memory: per API instance, reset on restart — a multi-instance deployment needs a shared store (not in scope yet). Clients are keyed by `request.ip`; `TRUST_PROXY` (default `false`; a hop count or trusted proxy IPs/CIDRs, never a blanket `true`) controls which `X-Forwarded-For` hops are trusted. `/health` is exempt (`config: { rateLimit: false }`) so probes are never throttled. |
-| Health             | `GET /health` probes the database with a timeout; `200 ok` or `503 degraded`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Health             | `GET /health` probes the database with a timeout; `200 ok` or `503 degraded`. Public and unauthenticated, so in production it omits `version` and `uptimeSeconds` (fingerprinting); probes only need the status.                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Persistence        | Drizzle ORM over `postgres.js`. One shared, schema-agnostic client; each module defines its tables in its own PostgreSQL schema (`modules/<m>/infrastructure/persistence/<m>.schema.ts`), discovered by `drizzle-kit` via glob. Migrations are generated into `apps/api/drizzle/` (ADR-002).                                                                                                                                                                                                                                                                                                                                      |
 | Lifecycle          | SIGINT/SIGTERM close the HTTP server, then the connection pool, with a timeout.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+**Concurrent changes.** Every table whose rows are updated has a `version` column (optimistic
+concurrency). A repository's `save` updates only the version it read and otherwise throws
+`ConcurrentModificationError`, answered as `409 CONCURRENT_MODIFICATION`: the caller reads again and
+decides again. Nothing is locked. Two internal paths handle the conflict themselves: carrier-reported
+progress is retried by Shipments (its event is already stored), and reading an expired quotation
+answers with what is stored. This protects a single record; it does not make a workflow across
+modules atomic, and it does not detect that a person acted on a screen that was already stale (the
+version is not part of the API). New updatable tables must follow the same rule.
 
 ### 4.5 HTTP conventions
 
@@ -183,6 +198,12 @@ direction inside a module (e.g. `domain` importing `infrastructure`) — covered
   client outside the `try/catch` that handles API failures, so a misconfiguration fails the request
   instead of rendering as "API unreachable".
 - UI built from shadcn/ui components (copied into `src/components/ui`) on Tailwind CSS v4.
+- Every response carries the security headers built in `src/config/security-headers.ts`: a static
+  Content Security Policy (`frame-ancestors 'none'`, everything from `'self'`), `nosniff`,
+  `Referrer-Policy`, `Permissions-Policy` and, in production only, HSTS and
+  `upgrade-insecure-requests`. The policy has no nonces so pages stay prerenderable, which requires
+  `'unsafe-inline'` for the scripts and styles Next.js inlines; `'unsafe-eval'` is development only.
+  A new external origin (CDN, analytics, browser-side API calls) must be added to the policy.
 - The `(app)` route group holds the application shell; feature routes (`/orders`, `/shipments`, ...)
   are added as modules ship.
 
@@ -208,8 +229,8 @@ uses the single shared instance from
 - **Architecture rule tests**: the boundary lint rule has its own `RuleTester` suite
   (`apps/api/eslint/module-boundaries.test.js`).
 - **Integration tests** against a real PostgreSQL for persistence adapters
-  (`*.integration.test.ts`, e.g. the Carriers repository). They apply the committed migrations to the
-  database in `TEST_DATABASE_URL` — an empty throwaway database, never the development one — and are
+  (`*.integration.test.ts`, e.g. the Carriers, Orders, Freight and Shipments repositories). They apply the committed migrations to the
+  database in `TEST_DATABASE_URL` (once, in a Vitest `globalSetup`, so parallel files do not race) — an empty throwaway database, never the development one — and are
   skipped when it is unset locally. In CI a missing `TEST_DATABASE_URL` fails the run. Locally:
   `docker run --rm -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test -p 127.0.0.1:55432:5432 postgres:17-alpine`
   and `TEST_DATABASE_URL=postgres://test:test@127.0.0.1:55432/test pnpm --filter @tms/api test`.
