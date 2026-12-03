@@ -10,7 +10,10 @@ import {
   type OpenOccurrenceCommand,
 } from './application/occurrence-use-cases.js';
 import type { OccurrenceSeverity, OccurrenceStatus, OccurrenceType } from './domain/occurrence.js';
-import type { OccurrenceRepository } from './domain/occurrence.repository.js';
+import type {
+  ListOccurrencesCriteria,
+  OccurrenceRepository,
+} from './domain/occurrence.repository.js';
 import { occurrencesRoutes } from './http/occurrences.routes.js';
 import { createDrizzleOccurrenceRepository } from './infrastructure/persistence/drizzle-occurrence.repository.js';
 
@@ -42,6 +45,10 @@ export interface OccurrencesApi {
    * a validation error, or `ConflictError` (`OCCURRENCE_ALREADY_OPEN`).
    */
   openOccurrence(command: OpenOccurrenceCommand): Promise<OccurrenceSummary>;
+  /** Newest first, same filters and paging as the HTTP list. */
+  listOccurrences(
+    criteria: ListOccurrencesCriteria,
+  ): Promise<{ items: OccurrenceSummary[]; total: number }>;
 }
 
 function buildDeps(options: OccurrencesModuleOptions): OccurrenceUseCaseDeps {
@@ -74,6 +81,10 @@ export function createOccurrencesApi(options: OccurrencesModuleOptions): Occurre
     async openOccurrence(command) {
       return summarize((await useCases.openOccurrence(command)).snapshot());
     },
+    async listOccurrences(criteria) {
+      const page = await useCases.listOccurrences(criteria);
+      return { total: page.total, items: page.items.map((item) => summarize(item.snapshot())) };
+    },
   };
 }
 
@@ -85,4 +96,7 @@ export const occurrencesModule: FastifyPluginAsyncZod<OccurrencesModuleOptions> 
   await app.register(occurrencesRoutes, { useCases: makeOccurrenceUseCases(buildDeps(options)) });
 };
 
-export type { OccurrenceRepository } from './domain/occurrence.repository.js';
+export type {
+  ListOccurrencesCriteria,
+  OccurrenceRepository,
+} from './domain/occurrence.repository.js';

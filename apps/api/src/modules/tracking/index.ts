@@ -31,10 +31,20 @@ export interface TrackingEventSummary {
   occurredAt: Date;
 }
 
-/** Public API for in-process use by other modules (Occurrences). */
+/** One entry of a shipment's timeline: the summary plus where it happened. */
+export interface TrackingTimelineEntry extends TrackingEventSummary {
+  location: string | null;
+}
+
+/** Public API for in-process use by other modules (Occurrences, the AI assistant). */
 export interface TrackingApi {
   /** Resolves a tracking event by id, or `null` when it does not exist. */
   findEvent(id: string): Promise<TrackingEventSummary | null>;
+  /**
+   * The shipment's events in timeline order (oldest first; same order as the HTTP timeline).
+   * Does not check that the shipment exists: callers resolve it first.
+   */
+  listShipmentTimeline(shipmentId: string): Promise<TrackingTimelineEntry[]>;
 }
 
 export function createTrackingApi(
@@ -47,6 +57,12 @@ export function createTrackingApi(
       if (!event) return null;
       const { shipmentId, carrierStatus, normalizedStatus, occurredAt } = event.snapshot();
       return { id, shipmentId, carrierStatus, normalizedStatus, occurredAt };
+    },
+    async listShipmentTimeline(shipmentId) {
+      return (await events.listByShipment(shipmentId)).map((event) => {
+        const { id, carrierStatus, normalizedStatus, occurredAt, location } = event.snapshot();
+        return { id, shipmentId, carrierStatus, normalizedStatus, occurredAt, location };
+      });
     },
   };
 }
