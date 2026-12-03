@@ -121,6 +121,7 @@ cp apps/web/.env.example apps/web/.env  # web
 
 pnpm db:provision   # create the tms role and database in the shared PostgreSQL
 pnpm db:migrate      # apply database migrations
+pnpm db:seed         # optional: load fictitious demo data into an empty database
 pnpm dev             # start API, web and package watchers
 ```
 
@@ -138,6 +139,11 @@ creates a dedicated `tms` role and `tms` database there, so the lab's `admin` ac
 the application. Override the defaults with `LAB_POSTGRES_CONTAINER`, `LAB_POSTGRES_ADMIN_USER`,
 `TMS_DB_USER`, `TMS_DB_PASSWORD` and `TMS_DB_NAME` (keep `DATABASE_URL` in `apps/api/.env` in sync).
 For local development only.
+
+`pnpm db:seed` (code in `apps/api/src/seed/`) creates fictitious carriers, orders, quotations,
+shipments, tracking events and occurrences covering the main states of each flow. It goes through the
+API routes, so business rules apply, refuses to run if carriers or orders already exist, and never
+runs with `NODE_ENV=production`. Build the packages first (`pnpm build` or `pnpm dev`).
 
 ## Running the applications
 
@@ -160,6 +166,7 @@ pushes to `main` are not allowed (enforced locally by `.githooks/`). See
 | `pnpm db:provision` | Create the `tms` role/database in the shared PostgreSQL |
 | `pnpm db:generate`  | Generate a migration from schema changes                |
 | `pnpm db:migrate`   | Apply pending migrations                                |
+| `pnpm db:seed`      | Load demo data (empty database only)                    |
 | `pnpm db:studio`    | Open Drizzle Studio                                     |
 
 ### Running a single workspace
