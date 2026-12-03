@@ -58,6 +58,17 @@ Requirements:
    revealing whether a resource exists to callers who may not see it.
 6. Credentials and tokens are never logged; the logger's redaction list must cover every credential
    carrier that is introduced.
+
+   Implemented in `apps/api/src/shared/logging/logger.ts`:
+   - Request logs carry no headers or bodies. If headers are logged explicitly (under `headers` or
+     `req.headers`), `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key` and
+     `X-Auth-Token` are censored.
+   - Values of these query parameters are censored in logged URLs (case, `-` and `_` ignored):
+     `access_token`, `refresh_token`, `id_token`, `token`, `api_key`, `key`, `client_secret`,
+     `secret`, `password`, `authorization`, `auth`, `jwt`, `session`, `signature`, `sig`, `code`.
+   - Secrets placed in a URL path or under another name are **not** detected. Do not design APIs
+     that put credentials there.
+
 7. Non-human callers (the AI Assistant, integrations, background jobs) have their own identity type.
    They are not anonymous and do not run with ambient or "system" privileges by default.
 
