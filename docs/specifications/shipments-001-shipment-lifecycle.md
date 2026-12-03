@@ -60,21 +60,24 @@ an occurrence), so it is refused too until that workflow exists.
 4. Dispatch requires a tracking code, unique per carrier (`409 TRACKING_CODE_ALREADY_USED`).
 5. Only a shipment whose order is still `ready_to_ship` can be dispatched (`422
 ORDER_NOT_SHIPPABLE`), e.g. not after the order was cancelled; the shipment stays `created`.
-   Dispatching records the fact and tells Orders the order shipped (`OrdersApi.markShipped`). The
-   shipment is saved first; there is no transaction across modules, so if Orders then fails the
-   shipment stays `dispatched` and the error is returned. Reconciliation is a follow-up.
+   Dispatching records the fact and tells Orders the order shipped (`OrdersApi.markShipped`) in
+   one database transaction
+   ([ADR-005](../architecture/decisions/ADR-005-atomic-shipment-dispatch.md)): both are stored or
+   neither is, so a failed dispatch can be sent again. If the order changes while the dispatch is
+   writing, the answer is `409 CONCURRENT_MODIFICATION` or `422 ORDER_NOT_READY_TO_SHIP` and the
+   shipment stays `created`.
 6. Timestamps are monotonic: a shipment cannot progress to a time before its dispatch.
 7. Cancelling a `created` shipment leaves the order `ready_to_ship`; nothing is sent to Orders.
 
 ## HTTP API (`/api/v1`, OpenAPI tag `Shipments`)
 
-| Method and path                 | Purpose                              | Success | Errors                                                                                                    |
-| ------------------------------- | ------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------- |
-| `POST /shipments`               | Create from `{ quotationId }`        | `201`   | `400`, `404`, `409 SHIPMENT_ALREADY_ACTIVE`, `422` (rule 1)                                               |
-| `GET /shipments`                | List, newest first                   | `200`   | `400`                                                                                                     |
-| `GET /shipments/{id}`           | Get one                              | `200`   | `400`, `404 NOT_FOUND`                                                                                    |
-| `POST /shipments/{id}/dispatch` | Record dispatch (`{ trackingCode }`) | `200`   | `400`, `404`, `409 TRACKING_CODE_ALREADY_USED`, `422 SHIPMENT_INVALID_TRANSITION` / `ORDER_NOT_SHIPPABLE` |
-| `POST /shipments/{id}/cancel`   | Cancel before dispatch               | `200`   | `400`, `404`, `422 SHIPMENT_INVALID_TRANSITION`                                                           |
+| Method and path                 | Purpose                              | Success | Errors                                                                                                                                                            |
+| ------------------------------- | ------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /shipments`               | Create from `{ quotationId }`        | `201`   | `400`, `404`, `409 SHIPMENT_ALREADY_ACTIVE`, `422` (rule 1)                                                                                                       |
+| `GET /shipments`                | List, newest first                   | `200`   | `400`                                                                                                                                                             |
+| `GET /shipments/{id}`           | Get one                              | `200`   | `400`, `404 NOT_FOUND`                                                                                                                                            |
+| `POST /shipments/{id}/dispatch` | Record dispatch (`{ trackingCode }`) | `200`   | `400`, `404`, `409 TRACKING_CODE_ALREADY_USED` / `CONCURRENT_MODIFICATION`, `422 SHIPMENT_INVALID_TRANSITION` / `ORDER_NOT_SHIPPABLE` / `ORDER_NOT_READY_TO_SHIP` |
+| `POST /shipments/{id}/cancel`   | Cancel before dispatch               | `200`   | `400`, `404`, `422 SHIPMENT_INVALID_TRANSITION`                                                                                                                   |
 
 `GET /shipments` takes `orderId`, `status`, `limit` (1–100, default 50) and `offset`.
 
@@ -92,4 +95,3 @@ ORDER_NOT_SHIPPABLE`), e.g. not after the order was cancelled; the shipment stay
 
 - Approval flow and carrier request for cancelling after dispatch (workflows Q-approvals, W5).
 - NF-e/CT-e references and the dispatch exception for carriers without tracking codes (Q4).
-- How to reconcile a `dispatched` shipment whose order was not marked shipped (retry/outbox)?

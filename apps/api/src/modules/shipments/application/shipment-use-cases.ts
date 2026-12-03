@@ -1,3 +1,4 @@
+import type { TransactionRunner } from '../../../shared/application/transaction.js';
 import {
   ConcurrentModificationError,
   NotFoundError,
@@ -24,6 +25,7 @@ export interface ShipmentUseCaseDeps {
   orders: Pick<OrdersApi, 'findOrder' | 'markShipped'>;
   carriers: Pick<CarriersApi, 'findCarrier'>;
   freight: Pick<FreightApi, 'findQuotation'>;
+  runInTransaction: TransactionRunner;
   newId: () => string;
   now: () => Date;
 }
@@ -104,11 +106,16 @@ export function makeListShipments({ shipments }: ShipmentUseCaseDeps) {
 
 /**
  * Records that the carrier took the parcel. The order must still be `ready_to_ship` (it may have
- * been cancelled since the shipment was created). The shipment is saved first (it is the source of
- * truth), then Orders is told the order shipped. There is no transaction across modules: if the
- * second step fails the shipment stays dispatched and the failure is reported to the caller.
+ * been cancelled since the shipment was created). Saving the shipment and telling Orders the order
+ * shipped happen in one transaction (ADR-005): if either fails, or the order changes meanwhile,
+ * nothing is stored and the same command can be sent again.
  */
-export function makeDispatchShipment({ shipments, orders, now }: ShipmentUseCaseDeps) {
+export function makeDispatchShipment({
+  shipments,
+  orders,
+  runInTransaction,
+  now,
+}: ShipmentUseCaseDeps) {
   return async (command: { id: string; trackingCode: string }): Promise<Shipment> => {
     const shipment = await shipments.findById(command.id);
     if (!shipment) throw new NotFoundError('Shipment', command.id);
@@ -121,8 +128,10 @@ export function makeDispatchShipment({ shipments, orders, now }: ShipmentUseCase
     if (!order) throw new NotFoundError('Order', shipment.orderId);
     if (order.status !== 'ready_to_ship') throw orderNotShippable(order.status);
 
-    await shipments.save(shipment);
-    await orders.markShipped(shipment.orderId);
+    await runInTransaction(async (tx) => {
+      await shipments.save(shipment, tx);
+      await orders.markShipped(shipment.orderId, tx);
+    });
     return shipment;
   };
 }

@@ -1,3 +1,4 @@
+import type { TransactionContext } from '../../../shared/application/transaction.js';
 import type { Order, OrderStatus } from './order.js';
 
 export interface ListOrdersCriteria {
@@ -19,8 +20,8 @@ export interface OrderRepository {
    * Persists the order's status and `updatedAt`; nothing else changes after creation.
    * Rejects with `ConcurrentModificationError` when the order changed since it was read.
    */
-  save(order: Order): Promise<void>;
-  findById(id: string): Promise<Order | null>;
+  save(order: Order, tx?: TransactionContext): Promise<void>;
+  findById(id: string, tx?: TransactionContext): Promise<Order | null>;
   findBySourceReference(source: string, externalReference: string): Promise<Order | null>;
   list(criteria: ListOrdersCriteria): Promise<OrderPage>;
 }

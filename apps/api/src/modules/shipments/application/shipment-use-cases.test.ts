@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TransactionContext } from '../../../shared/application/transaction.js';
+import { runImmediately } from '../../../testing/immediate-transaction.js';
 import type { OrderSummary } from '../../orders/index.js';
 import type { QuotationSummary } from '../../freight/index.js';
 import type { CarrierSummary } from '../../carriers/index.js';
+import type { ShipmentRepository } from '../domain/shipment.repository.js';
 import { InMemoryShipmentRepository } from '../testing/in-memory-shipment-repository.js';
 import {
   carrierSummary,
@@ -19,7 +22,7 @@ describe('shipment use cases', () => {
   let order: OrderSummary | null;
   let carrier: CarrierSummary | null;
   let quotation: QuotationSummary | null;
-  let markShipped: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>;
+  let markShipped: ReturnType<typeof vi.fn<(id: string, tx?: TransactionContext) => Promise<void>>>;
   let clock: Date;
   let seq: number;
 
@@ -29,6 +32,7 @@ describe('shipment use cases', () => {
       orders: { findOrder: () => Promise.resolve(order), markShipped },
       carriers: { findCarrier: () => Promise.resolve(carrier) },
       freight: { findQuotation: () => Promise.resolve(quotation) },
+      runInTransaction: runImmediately,
       newId: () => `6f1c1d4e-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
       now: () => clock,
     });
@@ -38,7 +42,9 @@ describe('shipment use cases', () => {
     order = orderSummary();
     carrier = carrierSummary();
     quotation = quotationSummary();
-    markShipped = vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined);
+    markShipped = vi
+      .fn<(id: string, tx?: TransactionContext) => Promise<void>>()
+      .mockResolvedValue(undefined);
     clock = T0;
     seq = 0;
   });
@@ -137,7 +143,7 @@ describe('shipment use cases', () => {
         trackingCode: 'TRK-1',
         dispatchedAt: clock,
       });
-      expect(markShipped).toHaveBeenCalledWith(ORDER_ID);
+      expect(markShipped).toHaveBeenCalledWith(ORDER_ID, expect.anything());
       expect((await useCases.getShipment(id)).status).toBe('dispatched');
     });
 
@@ -197,7 +203,20 @@ describe('shipment use cases', () => {
       ).resolves.toBeDefined();
     });
 
-    it('keeps the shipment dispatched and reports the failure when Orders refuses', async () => {
+    it('saves the shipment and marks the order in the same transaction', async () => {
+      const useCases = build();
+      const { id } = await useCases.createShipment({ quotationId: 'x' });
+      const save = vi.spyOn<ShipmentRepository, 'save'>(repository, 'save');
+
+      await useCases.dispatchShipment({ id, trackingCode: 'TRK-1' });
+
+      const tx = save.mock.calls[0]?.[1];
+      expect(tx).toBeDefined();
+      expect(markShipped.mock.calls[0]?.[1]).toBe(tx);
+    });
+
+    it('lets a failure in Orders reach the transaction and the caller', async () => {
+      // The rollback itself needs a real database: see dispatch.integration.test.ts.
       const useCases = build();
       const { id } = await useCases.createShipment({ quotationId: 'x' });
       markShipped.mockRejectedValueOnce(new Error('orders down'));
@@ -205,7 +224,6 @@ describe('shipment use cases', () => {
       await expect(useCases.dispatchShipment({ id, trackingCode: 'TRK-1' })).rejects.toThrow(
         'orders down',
       );
-      expect((await useCases.getShipment(id)).status).toBe('dispatched');
     });
   });
 

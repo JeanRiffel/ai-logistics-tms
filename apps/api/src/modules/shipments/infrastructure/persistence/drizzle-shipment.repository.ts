@@ -1,6 +1,7 @@
 import { and, count, desc, eq, notInArray } from 'drizzle-orm';
 import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
+import { executorFor } from '../../../../shared/database/transaction.js';
 import { shipmentAlreadyActive, trackingCodeAlreadyUsed } from '../../domain/shipment-errors.js';
 import { FINAL_STATUSES, Shipment } from '../../domain/shipment.js';
 import type {
@@ -31,12 +32,12 @@ export function createDrizzleShipmentRepository(db: Database): ShipmentRepositor
       }
     },
 
-    async save(shipment) {
+    async save(shipment, tx) {
       const { id, status, trackingCode, dispatchedAt, deliveredAt, updatedAt, version } =
         shipment.snapshot();
       let updated: { id: string }[];
       try {
-        updated = await db
+        updated = await executorFor(db, tx)
           .update(shipments)
           .set({ status, trackingCode, dispatchedAt, deliveredAt, updatedAt, version: version + 1 })
           .where(and(eq(shipments.id, id), eq(shipments.version, version)))
