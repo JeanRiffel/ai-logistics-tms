@@ -26,6 +26,8 @@ export async function buildTestApp(
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     DATABASE_URL: 'postgres://test:test@localhost:5432/test',
+    // Lets tests run with NODE_ENV=production, which requires it. No test connects with it.
+    DATABASE_SSL: 'require',
     APP_VERSION: '1.2.3-test',
     ...env,
   });
