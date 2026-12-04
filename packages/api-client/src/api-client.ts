@@ -3,10 +3,16 @@ import {
   HealthCheckResponseSchema,
   ListCarriersResponseSchema,
   ListOrdersResponseSchema,
+  ListQuotationsResponseSchema,
   OrderSchema,
+  QuotationSchema,
   type CreateCarrierRequest,
   type CreateOrderRequest,
+  type CreateQuotationRequest,
   type Order,
+  type Quotation,
+  type QuoteRanking,
+  type SelectQuoteRequest,
   type UpdateCarrierRequest,
 } from '@tms/shared';
 import { createHttpClient, type HttpClientOptions } from './http-client.js';
@@ -28,8 +34,17 @@ export interface ListOrdersParams {
   offset?: number | undefined;
 }
 
+/** Query of `GET /api/v1/quotations`. */
+export interface ListQuotationsParams {
+  orderId?: string | undefined;
+  status?: Quotation['status'] | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
+}
+
 const CARRIERS = '/api/v1/carriers';
 const ORDERS = '/api/v1/orders';
+const QUOTATIONS = '/api/v1/quotations';
 
 /**
  * Entry point for consumers. Resources are grouped by API module (e.g. `client.carriers.list()`);
@@ -63,6 +78,25 @@ export function createApiClient(options: ApiClientOptions) {
         http.request('POST', CARRIERS, CarrierSchema, { body, ...withSignal(signal) }),
       update: (id: string, body: UpdateCarrierRequest, signal?: AbortSignal) =>
         http.request('PATCH', `${CARRIERS}/${pathSegment(id)}`, CarrierSchema, {
+          body,
+          ...withSignal(signal),
+        }),
+    },
+    quotations: {
+      list: ({ orderId, status, limit, offset }: ListQuotationsParams = {}, signal?: AbortSignal) =>
+        http.request('GET', QUOTATIONS, ListQuotationsResponseSchema, {
+          query: { orderId, status, limit, offset },
+          ...withSignal(signal),
+        }),
+      get: (id: string, { rankBy }: { rankBy?: QuoteRanking } = {}, signal?: AbortSignal) =>
+        http.request('GET', `${QUOTATIONS}/${pathSegment(id)}`, QuotationSchema, {
+          query: { rankBy },
+          ...withSignal(signal),
+        }),
+      create: (body: CreateQuotationRequest, signal?: AbortSignal) =>
+        http.request('POST', QUOTATIONS, QuotationSchema, { body, ...withSignal(signal) }),
+      select: (id: string, body: SelectQuoteRequest, signal?: AbortSignal) =>
+        http.request('POST', `${QUOTATIONS}/${pathSegment(id)}/select`, QuotationSchema, {
           body,
           ...withSignal(signal),
         }),

@@ -32,7 +32,7 @@ client, and no API URL outside `lib/config/env.ts`.
 
 ## 2. Adding a resource to the API client
 
-The client has `health`, `carriers` and `orders`. A module adds its resource with its first screen, in
+The client has `health`, `carriers`, `orders` and `quotations`. A module adds its resource with its first screen, in
 `packages/api-client/src/api-client.ts`, with a test:
 
 ```ts
@@ -98,6 +98,13 @@ arrives, the message says the change may or may not have been saved.
 Typed text is converted by `lib/parse.ts` (reais to centavos without floating point, whole numbers,
 punctuation of CPF/CNPJ/CEP) and shown by `lib/format.ts`. Instants are shown with
 `<LocalDateTime>`, in the browser's locale and time zone (UTC until hydrated).
+
+A page may combine modules: `orders/[id]` passes freight's button to `OrderDetails` as `actions`,
+so one module's views do not import another's.
+
+When the answer can remove the buttons that were pressed (selecting a quote), keep one form and its
+message around all of them (`features/freight/quote-comparison.tsx`), and `refresh()` after a refusal
+that shows the screen was out of date.
 
 A button without fields (dispatch, cancel) follows the same pattern: a form with hidden inputs.
 Values from hidden inputs are user input like any other.

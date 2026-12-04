@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ErrorState } from '@/components/feedback/error-state';
+import { RequestQuotationForm } from '@/features/freight/request-quotation-form';
 import { OrderDetails } from '@/features/orders/order-details';
 import { callApi } from '@/lib/api/load';
 import { getApiClient } from '@/lib/api/server';
@@ -37,7 +38,19 @@ export default async function OrderPage({
               Order created.
             </p>
           )}
-          <OrderDetails order={result.data} />
+          <OrderDetails
+            order={result.data}
+            actions={
+              <div className="flex flex-wrap items-start gap-4">
+                {result.data.status === 'ready_to_ship' && (
+                  <RequestQuotationForm orderId={result.data.id} label="Request quotation" />
+                )}
+                <Link href={`/freight?orderId=${result.data.id}`} className="text-sm underline">
+                  Quotations of this order
+                </Link>
+              </div>
+            }
+          />
         </>
       ) : (
         <ErrorState failure={result.failure} />
