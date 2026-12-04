@@ -38,7 +38,8 @@ accents, punctuation) and looked up; anything unmapped becomes `unknown` and is 
 3. **Status follows the latest event only:** after storing (or finding the event already stored),
    the shipment is advanced when the event maps to a progress status (`in_transit`,
    `out_for_delivery`, `delivered`, `returning`, `returned`, `lost`), differs from the current
-   status, is the last of the timeline, and Shipments accepts the transition. Otherwise the event is
+   status, is the last of the timeline (future-dated events aside, rule 7), and Shipments accepts the
+   transition. Otherwise the event is
    only recorded (`statusApplied: false`). `dispatched`, `delivery_attempt_failed` and `unknown`
    never change the shipment.
 4. Events are never edited or deleted. Provider payloads do not enter the domain.
@@ -49,6 +50,12 @@ accents, punctuation) and looked up; anything unmapped becomes `unknown` and is 
    now. It never moves an event stored as unmatched.
 6. There is no automatic retry. A status that failed to apply stays unapplied if the event is not
    resent, or if a later event is already in the timeline (rule 3).
+
+7. **Future-dated events:** an event whose `occurredAt` is more than **5 minutes** after its
+   `recordedAt` (clock-skew tolerance) is taken as a wrong carrier time. It is stored and shown in
+   the timeline like any other, but it never changes the shipment and is ignored when finding the
+   latest event, so it cannot block the real events that follow. It is judged against its arrival
+   time, so waiting or resending does not change the answer.
 
 ## HTTP API (`/api/v1`, OpenAPI tag `Tracking`)
 
