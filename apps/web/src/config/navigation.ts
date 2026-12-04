@@ -20,7 +20,7 @@ export interface NavItem {
 
 export const mainNavigation: NavItem[] = [
   { title: 'Dashboard', href: '/', icon: LayoutDashboard, available: true },
-  { title: 'Orders', href: '/orders', icon: Package, available: false },
+  { title: 'Orders', href: '/orders', icon: Package, available: true },
   { title: 'Freight quotes', href: '/freight', icon: Calculator, available: false },
   { title: 'Shipments', href: '/shipments', icon: Truck, available: false },
   { title: 'Tracking', href: '/tracking', icon: MapPinned, available: false },
