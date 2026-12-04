@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UuidSchema } from '../http/uuid.contract.js';
 
 /** 14 digits, no punctuation. Check digits are validated by the API, not by this contract. */
 const CnpjSchema = z.string().regex(/^\d{14}$/, 'Must be 14 digits, without punctuation');
@@ -6,7 +7,7 @@ const LegalNameSchema = z.string().trim().min(1).max(200);
 const TradeNameSchema = z.string().trim().min(1).max(120);
 
 export const CarrierSchema = z.object({
-  id: z.uuid(),
+  id: UuidSchema,
   legalName: z.string(),
   tradeName: z.string().nullable(),
   cnpj: CnpjSchema,
@@ -15,7 +16,7 @@ export const CarrierSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 
-export const CarrierParamsSchema = z.object({ id: z.uuid() });
+export const CarrierParamsSchema = z.object({ id: UuidSchema });
 
 export const CreateCarrierRequestSchema = z.object({
   legalName: LegalNameSchema,

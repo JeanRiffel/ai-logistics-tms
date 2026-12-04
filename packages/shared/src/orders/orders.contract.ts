@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UuidSchema } from '../http/uuid.contract.js';
 
 export const BRAZILIAN_STATES = [
   'AC',
@@ -90,7 +91,7 @@ const OrderItemSchema = z.object({
 });
 
 export const OrderSchema = z.object({
-  id: z.uuid(),
+  id: UuidSchema,
   source: z.string(),
   externalReference: z.string(),
   status: z.enum(ORDER_STATUSES),
@@ -103,7 +104,7 @@ export const OrderSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 
-export const OrderParamsSchema = z.object({ id: z.uuid() });
+export const OrderParamsSchema = z.object({ id: UuidSchema });
 
 const CreateItemSchema = OrderItemSchema.extend({
   quantity: positiveInt.max(ORDER_LIMITS.quantity),

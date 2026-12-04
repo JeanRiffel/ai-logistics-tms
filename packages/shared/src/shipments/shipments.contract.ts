@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UuidSchema } from '../http/uuid.contract.js';
 
 export const SHIPMENT_STATUSES = [
   'created',
@@ -13,13 +14,13 @@ export const SHIPMENT_STATUSES = [
 ] as const;
 
 export const ShipmentSchema = z.object({
-  id: z.uuid(),
-  orderId: z.uuid(),
-  quotationId: z.uuid(),
-  quoteId: z.uuid(),
+  id: UuidSchema,
+  orderId: UuidSchema,
+  quotationId: UuidSchema,
+  quoteId: UuidSchema,
   status: z.enum(SHIPMENT_STATUSES),
   carrier: z.object({
-    id: z.uuid(),
+    id: UuidSchema,
     /** Carrier name as it was when the shipment was created. */
     name: z.string(),
     serviceCode: z.string(),
@@ -50,9 +51,9 @@ export const ShipmentSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 
-export const ShipmentParamsSchema = z.object({ id: z.uuid() });
+export const ShipmentParamsSchema = z.object({ id: UuidSchema });
 
-export const CreateShipmentRequestSchema = z.object({ quotationId: z.uuid() });
+export const CreateShipmentRequestSchema = z.object({ quotationId: UuidSchema });
 
 export const DispatchShipmentRequestSchema = z.object({
   /** Issued by the carrier; unique per carrier. */
@@ -60,7 +61,7 @@ export const DispatchShipmentRequestSchema = z.object({
 });
 
 export const ListShipmentsQuerySchema = z.object({
-  orderId: z.uuid().optional(),
+  orderId: UuidSchema.optional(),
   status: z.enum(SHIPMENT_STATUSES).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),

@@ -186,6 +186,8 @@ version is not part of the API). New updatable tables must follow the same rule.
 - Errors always use `{ error: { code, message, details?, requestId } }`. Clients branch on `code`.
 - Status mapping: `validation → 400`, `unauthorized → 401`, `forbidden → 403`, `not_found → 404`,
   `conflict → 409`, `business_rule → 422`.
+- UUIDs are accepted in any letter case and normalized to lowercase while parsing: contracts use
+  `UuidSchema` from `@tms/shared`, never `z.uuid()` directly. Responses are always lowercase.
 
 ## 5. Frontend
 
