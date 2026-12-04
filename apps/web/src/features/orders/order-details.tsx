@@ -4,14 +4,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatBrl, formatCep, formatDocument, formatInteger } from '@/lib/format';
 import { OrderStatusBadge } from './status';
 
-/** What the order is waiting for. Freight screens do not exist yet, so nothing links to them. */
+/** What the order is waiting for, when the page offers no action for it. */
 const NEXT_STEP: Partial<Record<Order['status'], string>> = {
   pending_data:
     'Some items have no weight and dimensions, so this order cannot be quoted. Orders cannot be edited yet.',
-  ready_to_ship: 'This order can be quoted. The freight quotation screen is not available yet.',
 };
 
-export function OrderDetails({ order }: { order: Order }) {
+export function OrderDetails({
+  order,
+  actions,
+}: {
+  order: Order;
+  /** What can be done with the order, provided by the page: other modules own those actions. */
+  actions?: React.ReactNode;
+}) {
   const { recipient, deliveryAddress: address, items } = order;
   // Every item is measured, or the total weight would understate the parcel.
   const totalGrams = items.every((item) => item.weightGrams !== null)
@@ -27,6 +33,7 @@ export function OrderDetails({ order }: { order: Order }) {
       {NEXT_STEP[order.status] && (
         <p className="text-sm text-muted-foreground">{NEXT_STEP[order.status]}</p>
       )}
+      {actions}
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <Section title="Order">

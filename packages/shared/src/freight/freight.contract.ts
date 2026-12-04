@@ -71,6 +71,8 @@ export const ListQuotationsResponseSchema = z.object({
   offset: z.number().int(),
 });
 
+export type CreateQuotationRequest = z.infer<typeof CreateQuotationRequestSchema>;
+export type SelectQuoteRequest = z.infer<typeof SelectQuoteRequestSchema>;
 export type Quote = z.infer<typeof QuoteSchema>;
 export type Quotation = z.infer<typeof QuotationSchema>;
 export type QuoteRanking = (typeof QUOTE_RANKINGS)[number];
