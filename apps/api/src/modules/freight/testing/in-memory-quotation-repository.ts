@@ -29,10 +29,18 @@ export class InMemoryQuotationRepository implements QuotationRepository {
     return Promise.resolve(row ? Quotation.restore(row.snapshot()) : null);
   }
 
-  list({ orderId, status, limit, offset }: ListQuotationsCriteria): Promise<QuotationPage> {
+  list(
+    { orderId, status, limit, offset }: ListQuotationsCriteria,
+    at: Date,
+  ): Promise<QuotationPage> {
+    const statusAt = (quotation: Quotation) => {
+      const copy = Quotation.restore(quotation.snapshot());
+      copy.expireIfDue(at);
+      return copy.status;
+    };
     const matching = [...this.rows.values()]
       .filter((q) => orderId === undefined || q.orderId === orderId)
-      .filter((q) => status === undefined || q.status === status)
+      .filter((q) => status === undefined || statusAt(q) === status)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
     return Promise.resolve({
       items: matching.slice(offset, offset + limit).map((q) => Quotation.restore(q.snapshot())),

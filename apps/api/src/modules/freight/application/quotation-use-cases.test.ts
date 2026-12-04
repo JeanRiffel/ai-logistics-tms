@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrderSummary } from '../../orders/index.js';
+import type { Quotation } from '../domain/quotation.js';
 import type { CarrierQuoteProvider } from '../domain/quote-provider.js';
 import { QuoteProviderError } from '../domain/quote-provider.js';
 import { createMockQuoteProvider } from '../infrastructure/providers/mock-quote-provider.js';
@@ -166,18 +167,101 @@ describe('quotation use cases', () => {
     ).rejects.toMatchObject({ code: 'QUOTATION_ALREADY_SELECTED' });
   });
 
-  it('persists expiry on read and refuses selection afterwards', async () => {
+  async function requestAndPick() {
     const useCases = build();
     const quotation = await useCases.requestQuotation({ orderId: ORDER_ID });
     const quoteId = quotation.ranked('cheapest')[0]!.quote.id;
+    return { useCases, id: quotation.id, quoteId };
+  }
 
-    clock = new Date(T0.getTime() + 25 * HOUR);
-    expect((await useCases.getQuotation(quotation.id)).status).toBe('expired');
-    expect((await repository.findById(quotation.id))?.status).toBe('expired');
-    await expect(
-      useCases.selectQuote({ quotationId: quotation.id, quoteId }),
-    ).rejects.toMatchObject({ code: 'QUOTE_EXPIRED' });
+  const expiresAt = new Date(T0.getTime() + 24 * HOUR);
+  const afterExpiry = new Date(T0.getTime() + 25 * HOUR);
+
+  it('reports an expired quotation on read without writing it', async () => {
+    const { useCases, id } = await requestAndPick();
+    const save = vi.spyOn(repository, 'save');
+    clock = afterExpiry;
+
+    const read = await useCases.getQuotation(id);
+
+    expect(read.status).toBe('expired');
+    // The moment it expired, not the moment it was read.
+    expect(read.updatedAt).toEqual(expiresAt);
+    expect(save).not.toHaveBeenCalled();
+    expect((await repository.findById(id))?.status).toBe('quoted');
   });
+
+  it('persists expiry when it refuses a selection because of it', async () => {
+    const { useCases, id, quoteId } = await requestAndPick();
+    clock = afterExpiry;
+
+    await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+      code: 'QUOTE_EXPIRED',
+    });
+
+    expect((await repository.findById(id))?.snapshot()).toMatchObject({
+      status: 'expired',
+      selectedQuoteId: null,
+      updatedAt: expiresAt,
+      version: 2,
+    });
+    await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+      code: 'QUOTE_EXPIRED',
+    });
+  });
+
+  /** Makes another change win just before the next save. */
+  function loseNextSave(id: string, change: (concurrent: Quotation) => void) {
+    const save = repository.save.bind(repository);
+    vi.spyOn(repository, 'save').mockImplementationOnce(async (stale) => {
+      const concurrent = (await repository.findById(id))!;
+      change(concurrent);
+      await save(concurrent);
+      return save(stale);
+    });
+  }
+
+  it('still answers QUOTE_EXPIRED when another request persisted the expiry first', async () => {
+    const { useCases, id, quoteId } = await requestAndPick();
+    loseNextSave(id, (concurrent) => concurrent.expireIfDue(afterExpiry));
+    clock = afterExpiry;
+
+    await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+      code: 'QUOTE_EXPIRED',
+    });
+    expect((await repository.findById(id))?.snapshot()).toMatchObject({
+      status: 'expired',
+      version: 2,
+    });
+  });
+
+  it('does not overwrite a selection that won against persisting the expiry', async () => {
+    const { useCases, id, quoteId } = await requestAndPick();
+    loseNextSave(id, (concurrent) => concurrent.select(quoteId, T0));
+    clock = afterExpiry;
+
+    await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+      code: 'QUOTATION_ALREADY_SELECTED',
+    });
+    expect((await repository.findById(id))?.status).toBe('selected');
+  });
+
+  it.each(['cancelled', 'shipped'] as const)(
+    'refuses a selection when the order became %s, and stores nothing',
+    async (status) => {
+      const { useCases, id, quoteId } = await requestAndPick();
+      current = order({ status });
+
+      await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+        code: 'ORDER_NOT_QUOTABLE',
+      });
+      expect((await repository.findById(id))?.snapshot()).toMatchObject({
+        status: 'quoted',
+        selectedQuoteId: null,
+        version: 1,
+      });
+    },
+  );
 
   it('answers not found for unknown quotations', async () => {
     const useCases = build();
@@ -187,31 +271,25 @@ describe('quotation use cases', () => {
     });
   });
 
-  it('lists with filters and applies expiry in memory', async () => {
+  it('lists with filters that take quote validity into account', async () => {
     const useCases = build();
-    await useCases.requestQuotation({ orderId: ORDER_ID });
-    clock = new Date(T0.getTime() + 25 * HOUR);
+    const { id } = await useCases.requestQuotation({ orderId: ORDER_ID });
+    const list = (status?: 'quoted' | 'expired') =>
+      useCases.listQuotations({ orderId: ORDER_ID, status, limit: 10, offset: 0 });
 
-    const page = await useCases.listQuotations({ orderId: ORDER_ID, limit: 10, offset: 0 });
-    expect(page.total).toBe(1);
-    expect(page.items[0]?.status).toBe('expired');
+    expect((await list('quoted')).total).toBe(1);
+    expect((await list('expired')).total).toBe(0);
+
+    // A quote is no longer valid at the very instant of its `validUntil`.
+    clock = expiresAt;
+    expect(await list('quoted')).toEqual({ items: [], total: 0 });
+    const expired = await list('expired');
+    expect(expired.total).toBe(1);
+    expect(expired.items.map((q) => [q.id, q.status])).toEqual([[id, 'expired']]);
+    expect((await list()).items[0]?.status).toBe('expired');
+    expect((await repository.findById(id))?.status).toBe('quoted');
     expect((await useCases.listQuotations({ orderId: 'other', limit: 10, offset: 0 })).total).toBe(
       0,
     );
-  });
-
-  it('answers a read with the stored quotation when saving its expiry loses to another change', async () => {
-    const useCases = build();
-    const { id } = await useCases.requestQuotation({ orderId: ORDER_ID });
-    const save = repository.save.bind(repository);
-    vi.spyOn(repository, 'save').mockImplementationOnce(async (stale) => {
-      const concurrent = (await repository.findById(id))!;
-      concurrent.select(concurrent.snapshot().quotes[0]!.id, T0);
-      await save(concurrent);
-      return save(stale);
-    });
-    clock = new Date(T0.getTime() + 25 * HOUR);
-
-    expect((await useCases.getQuotation(id)).status).toBe('selected');
   });
 });

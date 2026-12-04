@@ -116,15 +116,16 @@ requested ──► quoted ──(select)──► selected
 
 **Invariants**
 
-1. A quotation is bound to **one** order and to the request snapshot; it never reads the order
-   again once requested.
+1. A quotation is bound to **one** order and to the request snapshot; order data is never read
+   again once requested. Only the order's status is checked, when selecting.
 2. Only quotes from active carriers and services that cover the destination are requested.
 3. A quote has either a price **and** lead time, or a failure reason — never both, never neither.
 4. `price` is zero or more (free shipping is valid); `leadTime` is positive.
 5. `selectedQuoteId` refers to a valid, unexpired quote of the same quotation, and can be set
-   only once.
+   only once, while the order is ready to ship.
 6. A selected quote is frozen: price, lead time, carrier and service never change afterward.
 7. A quote past `validUntil` cannot be selected.
+8. A `quoted` quotation with no valid quote left is `expired`, whether or not that was stored yet.
 
 ## 6. Shipments
 

@@ -69,16 +69,61 @@ describeWithDatabase('Drizzle quotation repository (PostgreSQL)', () => {
     await repository.add(quotation(ID_A, ORDER_ID, T0));
     await repository.add(quotation(ID_B, OTHER_ORDER, T1, false));
 
-    const all = await repository.list({ limit: 10, offset: 0 });
+    const all = await repository.list({ limit: 10, offset: 0 }, T1);
     expect(all.items.map((q) => q.id)).toEqual([ID_B, ID_A]);
     expect(all.total).toBe(2);
     expect(
-      (await repository.list({ orderId: ORDER_ID, limit: 10, offset: 0 })).items.map((q) => q.id),
+      (await repository.list({ orderId: ORDER_ID, limit: 10, offset: 0 }, T1)).items.map(
+        (q) => q.id,
+      ),
     ).toEqual([ID_A]);
     expect(
-      (await repository.list({ status: 'no_quote', limit: 10, offset: 0 })).items.map((q) => q.id),
+      (await repository.list({ status: 'no_quote', limit: 10, offset: 0 }, T1)).items.map(
+        (q) => q.id,
+      ),
     ).toEqual([ID_B]);
-    expect((await repository.list({ limit: 1, offset: 1 })).items.map((q) => q.id)).toEqual([ID_A]);
+    expect((await repository.list({ limit: 1, offset: 1 }, T1)).items.map((q) => q.id)).toEqual([
+      ID_A,
+    ]);
+  });
+
+  it('filters quoted and expired by quote validity at the given instant', async () => {
+    const validUntil = new Date(T0.getTime() + 24 * HOUR);
+    const later = new Date(validUntil.getTime() + HOUR);
+    const ID_C = '6f1c1d4e-0000-4000-8000-00000000000c';
+    const ID_D = '6f1c1d4e-0000-4000-8000-00000000000d';
+    // A: its only offer ends at `validUntil`. B: one offer ends then, another an hour later.
+    await repository.add(quotation(ID_A, ORDER_ID, T0));
+    await repository.add(
+      Quotation.request({
+        id: ID_B,
+        orderId: ORDER_ID,
+        request,
+        quotes: [offer({ validUntil }), offer({ validUntil: later }), failure()],
+        now: T0,
+      }),
+    );
+    // C: expiry already stored. D: no offer at all.
+    const stored = quotation(ID_C, ORDER_ID, T0);
+    await repository.add(stored);
+    stored.expireIfDue(later);
+    await repository.save(stored);
+    await repository.add(quotation(ID_D, ORDER_ID, T0, false));
+
+    const ids = async (status: 'quoted' | 'expired', at: Date) => {
+      const page = await repository.list({ status, limit: 10, offset: 0 }, at);
+      expect(page.total).toBe(page.items.length);
+      return page.items.map((q) => q.id).sort();
+    };
+    const justBefore = new Date(validUntil.getTime() - 1);
+    expect(await ids('quoted', justBefore)).toEqual([ID_A, ID_B]);
+    expect(await ids('expired', justBefore)).toEqual([ID_C]);
+    expect(await ids('quoted', validUntil)).toEqual([ID_B]);
+    expect(await ids('expired', validUntil)).toEqual([ID_A, ID_C]);
+    expect(await ids('quoted', later)).toEqual([]);
+    expect(await ids('expired', later)).toEqual([ID_A, ID_B, ID_C]);
+    const second = await repository.list({ status: 'expired', limit: 1, offset: 1 }, later);
+    expect([second.total, second.items.length]).toEqual([3, 1]);
   });
 
   it('lets exactly one of two concurrent changes win', async () => {

@@ -49,12 +49,16 @@ export interface FreightApi {
 export function createFreightApi(options: {
   db: Database;
   repository?: QuotationRepository;
+  /** Replaces the system clock in tests. */
+  now?: () => Date;
 }): FreightApi {
   const quotations = options.repository ?? createDrizzleQuotationRepository(options.db);
+  const now = options.now ?? (() => new Date());
   return {
     async findQuotation(id) {
       const quotation = await quotations.findById(id);
       if (!quotation) return null;
+      quotation.expireIfDue(now());
       const { quotes, selectedQuoteId, request, status } = quotation.snapshot();
       const chosen = quotes.find((quote) => quote.id === selectedQuoteId);
       return {

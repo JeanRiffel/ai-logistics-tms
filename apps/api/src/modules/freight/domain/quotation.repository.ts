@@ -21,5 +21,9 @@ export interface QuotationRepository {
    */
   save(quotation: Quotation): Promise<void>;
   findById(id: string): Promise<Quotation | null>;
-  list(criteria: ListQuotationsCriteria): Promise<QuotationPage>;
+  /**
+   * The `quoted` and `expired` filters (and `total`) follow quote validity at `at`, whether or not
+   * the expiry was stored. Items are returned as stored.
+   */
+  list(criteria: ListQuotationsCriteria, at: Date): Promise<QuotationPage>;
 }

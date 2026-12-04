@@ -29,7 +29,7 @@ export function quoteExpired(): BusinessRuleViolationError {
 
 export function orderNotQuotable(status: string): BusinessRuleViolationError {
   return new BusinessRuleViolationError(
-    `Only a ready_to_ship order can be quoted; it is ${status}`,
+    `Only a ready_to_ship order can be quoted or have a quote selected; it is ${status}`,
     {
       code: 'ORDER_NOT_QUOTABLE',
     },

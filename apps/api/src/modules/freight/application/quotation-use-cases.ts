@@ -140,45 +140,60 @@ export function makeRequestQuotation(deps: QuotationUseCaseDeps) {
   };
 }
 
+async function findQuotationOrFail(
+  quotations: QuotationRepository,
+  id: string,
+): Promise<Quotation> {
+  const quotation = await quotations.findById(id);
+  if (!quotation) throw new NotFoundError('Quotation', id);
+  return quotation;
+}
+
+/** Reads never write: expiry is applied to the answer only. */
 export function makeGetQuotation({ quotations, now }: QuotationUseCaseDeps) {
-  const read = async (id: string) => {
-    const quotation = await quotations.findById(id);
-    if (!quotation) throw new NotFoundError('Quotation', id);
-    return quotation;
-  };
   return async (id: string): Promise<Quotation> => {
-    const quotation = await read(id);
-    if (!quotation.expireIfDue(now())) return quotation;
-    try {
-      await quotations.save(quotation);
-      return quotation;
-    } catch (error) {
-      if (!(error instanceof ConcurrentModificationError)) throw error;
-      // A read must not fail because someone else changed it first: answer with what is stored.
-      const current = await read(id);
-      current.expireIfDue(now());
-      return current;
-    }
+    const quotation = await findQuotationOrFail(quotations, id);
+    quotation.expireIfDue(now());
+    return quotation;
   };
 }
 
 export function makeListQuotations({ quotations, now }: QuotationUseCaseDeps) {
   return async (criteria: ListQuotationsCriteria): Promise<QuotationPage> => {
-    const page = await quotations.list(criteria);
-    // Expiry is only persisted when a quotation is read on its own, so listings apply it in memory.
+    // One instant for the filter and the statuses returned, so they cannot disagree.
     const at = now();
+    const page = await quotations.list(criteria, at);
     page.items.forEach((quotation) => quotation.expireIfDue(at));
     return page;
   };
 }
 
-export function makeSelectQuote({ quotations, now }: QuotationUseCaseDeps) {
+/**
+ * Selects a quote while it is valid and its order is still `ready_to_ship`. This is the only place
+ * that stores expiry. The order may still change right after the check; creating the shipment holds
+ * it (ADR-006).
+ */
+export function makeSelectQuote({ quotations, orders, now }: QuotationUseCaseDeps) {
   return async (command: { quotationId: string; quoteId: string }): Promise<Quotation> => {
-    const quotation = await quotations.findById(command.quotationId);
-    if (!quotation) throw new NotFoundError('Quotation', command.quotationId);
     const at = now();
-    quotation.expireIfDue(at);
+    let quotation = await findQuotationOrFail(quotations, command.quotationId);
+
+    if (quotation.expireIfDue(at)) {
+      try {
+        await quotations.save(quotation);
+      } catch (error) {
+        if (!(error instanceof ConcurrentModificationError)) throw error;
+        // Someone selected or expired it first: `select` below refuses according to what is stored.
+        quotation = await findQuotationOrFail(quotations, command.quotationId);
+        quotation.expireIfDue(at);
+      }
+    }
     quotation.select(command.quoteId, at);
+
+    const order = await orders.findOrder(quotation.orderId);
+    if (!order) throw new NotFoundError('Order', quotation.orderId);
+    if (order.status !== 'ready_to_ship') throw orderNotQuotable(order.status);
+
     await quotations.save(quotation);
     return quotation;
   };
