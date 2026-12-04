@@ -31,7 +31,8 @@ Adding a module:
 
 1. Create the folder with the layers it actually needs (start small — not every module needs every
    layer on day one).
-2. Define HTTP contracts in `packages/shared` if clients consume them.
+2. Define HTTP contracts in `packages/shared` if clients consume them. IDs use `UuidSchema` (any letter case, parsed to
+   lowercase).
 3. Put tables in `infrastructure/persistence/<module>.schema.ts` under the module's own `pgSchema`,
    then run `pnpm db:generate` and commit the migration. drizzle-kit discovers the file by path.
 4. Register the module plugin in `modules/index.ts` under the `/api/v1` prefix.

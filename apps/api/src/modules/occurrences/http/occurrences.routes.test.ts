@@ -87,6 +87,43 @@ describe('occurrences HTTP API', () => {
     });
   });
 
+  describe('UUID letter case', () => {
+    it('accepts an uppercase shipmentId together with its tracking event', async () => {
+      const response = await open({
+        shipmentId: SHIPMENT_ID.toUpperCase(),
+        trackingEventId: EVENT_ID,
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toMatchObject({
+        shipmentId: SHIPMENT_ID,
+        trackingEventId: EVENT_ID,
+      });
+    });
+
+    it('answers with lowercase ids whatever case was sent, and finds by any case', async () => {
+      const response = await open({
+        shipmentId: undefined,
+        trackingEventId: EVENT_ID.toUpperCase(),
+      });
+
+      expect(response.statusCode).toBe(201);
+      const created = response.json<Occurrence>();
+      expect(created.trackingEventId).toBe(EVENT_ID);
+
+      const found = await app.inject({
+        method: 'GET',
+        url: `${BASE}/${created.id.toUpperCase()}`,
+      });
+      expect(found.statusCode).toBe(200);
+      const listed = await app.inject({
+        method: 'GET',
+        url: `${BASE}?shipmentId=${SHIPMENT_ID.toUpperCase()}`,
+      });
+      expect(listed.json().total).toBe(1);
+    });
+  });
+
   describe('handling', () => {
     it('walks the whole lifecycle and returns the history on GET', async () => {
       const { id } = await openOk();

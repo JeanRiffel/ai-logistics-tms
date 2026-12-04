@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UuidSchema } from '../http/uuid.contract.js';
 
 export const QUOTATION_STATUSES = [
   'requested',
@@ -12,8 +13,8 @@ export const QUOTE_RANKINGS = ['cheapest', 'fastest', 'balanced'] as const;
 const QuoteFailureSchema = z.object({ code: z.string(), message: z.string() });
 
 export const QuoteSchema = z.object({
-  id: z.uuid(),
-  carrierId: z.uuid(),
+  id: UuidSchema,
+  carrierId: UuidSchema,
   serviceCode: z.string(),
   serviceName: z.string(),
   /** Price in BRL centavos; `null` when the quote failed. */
@@ -28,8 +29,8 @@ export const QuoteSchema = z.object({
 });
 
 export const QuotationSchema = z.object({
-  id: z.uuid(),
-  orderId: z.uuid(),
+  id: UuidSchema,
+  orderId: UuidSchema,
   status: z.enum(QUOTATION_STATUSES),
   request: z.object({
     destinationCep: z.string(),
@@ -41,23 +42,23 @@ export const QuotationSchema = z.object({
   }),
   /** Valid quotes first, in ranking order, then failed quotes. */
   quotes: z.array(QuoteSchema),
-  selectedQuoteId: z.uuid().nullable(),
+  selectedQuoteId: UuidSchema.nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
 
-export const QuotationParamsSchema = z.object({ id: z.uuid() });
+export const QuotationParamsSchema = z.object({ id: UuidSchema });
 
-export const CreateQuotationRequestSchema = z.object({ orderId: z.uuid() });
+export const CreateQuotationRequestSchema = z.object({ orderId: UuidSchema });
 
-export const SelectQuoteRequestSchema = z.object({ quoteId: z.uuid() });
+export const SelectQuoteRequestSchema = z.object({ quoteId: UuidSchema });
 
 export const GetQuotationQuerySchema = z.object({
   rankBy: z.enum(QUOTE_RANKINGS).default('cheapest'),
 });
 
 export const ListQuotationsQuerySchema = z.object({
-  orderId: z.uuid().optional(),
+  orderId: UuidSchema.optional(),
   status: z.enum(QUOTATION_STATUSES).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UuidSchema } from '../http/uuid.contract.js';
 import { SHIPMENT_STATUSES } from '../shipments/shipments.contract.js';
 
 export const NORMALIZED_TRACKING_STATUSES = [
@@ -15,7 +16,7 @@ export const NORMALIZED_TRACKING_STATUSES = [
 
 /** Provider-neutral event: any carrier adapter translates its payload into this. */
 export const IngestTrackingEventRequestSchema = z.object({
-  carrierId: z.uuid(),
+  carrierId: UuidSchema,
   /** The carrier-issued code of the shipment the event is about. */
   trackingCode: z.string().trim().min(1).max(100),
   /** The carrier's own wording, stored as reported. */
@@ -35,10 +36,10 @@ export const IngestTrackingEventRequestSchema = z.object({
 });
 
 export const TrackingEventSchema = z.object({
-  id: z.uuid(),
+  id: UuidSchema,
   /** `null` for an unmatched event (no shipment has that tracking code). */
-  shipmentId: z.uuid().nullable(),
-  carrierId: z.uuid(),
+  shipmentId: UuidSchema.nullable(),
+  carrierId: UuidSchema,
   trackingCode: z.string(),
   carrierStatus: z.string(),
   normalizedStatus: z.enum(NORMALIZED_TRACKING_STATUSES),
@@ -57,10 +58,10 @@ export const IngestTrackingEventResponseSchema = z.object({
   statusApplied: z.boolean(),
 });
 
-export const TrackingTimelineParamsSchema = z.object({ shipmentId: z.uuid() });
+export const TrackingTimelineParamsSchema = z.object({ shipmentId: UuidSchema });
 
 export const TrackingTimelineSchema = z.object({
-  shipmentId: z.uuid(),
+  shipmentId: UuidSchema,
   shipmentStatus: z.enum(SHIPMENT_STATUSES),
   trackingCode: z.string().nullable(),
   /** Oldest first, by the carrier's time. */

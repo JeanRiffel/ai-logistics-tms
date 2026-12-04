@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UuidSchema } from '../http/uuid.contract.js';
 
 export const OCCURRENCE_TYPES = [
   'delay',
@@ -25,7 +26,7 @@ const ActorSchema = z.string().trim().min(1).max(100);
 const NoteSchema = z.string().trim().min(1).max(2000);
 
 export const OccurrenceActionSchema = z.object({
-  id: z.uuid(),
+  id: UuidSchema,
   kind: z.enum(OCCURRENCE_ACTION_KINDS),
   actor: z.string(),
   note: z.string().nullable(),
@@ -35,10 +36,10 @@ export const OccurrenceActionSchema = z.object({
 });
 
 const occurrenceFields = {
-  id: z.uuid(),
-  shipmentId: z.uuid(),
+  id: UuidSchema,
+  shipmentId: UuidSchema,
   /** Tracking evidence, when the occurrence was raised from an event. */
-  trackingEventId: z.uuid().nullable(),
+  trackingEventId: UuidSchema.nullable(),
   type: z.enum(OCCURRENCE_TYPES),
   severity: z.enum(OCCURRENCE_SEVERITIES),
   cause: z.string(),
@@ -63,12 +64,12 @@ export const OccurrenceSchema = z.object({
   actions: z.array(OccurrenceActionSchema),
 });
 
-export const OccurrenceParamsSchema = z.object({ id: z.uuid() });
+export const OccurrenceParamsSchema = z.object({ id: UuidSchema });
 
 export const OpenOccurrenceRequestSchema = z.object({
   /** Required unless `trackingEventId` identifies the shipment. */
-  shipmentId: z.uuid().optional(),
-  trackingEventId: z.uuid().optional(),
+  shipmentId: UuidSchema.optional(),
+  trackingEventId: UuidSchema.optional(),
   type: z.enum(OCCURRENCE_TYPES),
   severity: z.enum(OCCURRENCE_SEVERITIES),
   /** Short reason; with shipment and type it identifies "the same problem". */
@@ -105,7 +106,7 @@ export const ReopenOccurrenceRequestSchema = z.object({
 });
 
 export const ListOccurrencesQuerySchema = z.object({
-  shipmentId: z.uuid().optional(),
+  shipmentId: UuidSchema.optional(),
   status: z.enum(OCCURRENCE_STATUSES).optional(),
   type: z.enum(OCCURRENCE_TYPES).optional(),
   severity: z.enum(OCCURRENCE_SEVERITIES).optional(),

@@ -181,6 +181,20 @@ describe('freight HTTP API', () => {
   });
 
   describe('POST /quotations/:id/select', () => {
+    it('selects a quote when the ids are sent in uppercase', async () => {
+      const quotation = (await quote(createOrder())).json<Quotation>();
+      const [best] = quotation.quotes;
+
+      const response = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${quotation.id.toUpperCase()}/select`,
+        payload: { quoteId: best!.id.toUpperCase() },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ id: quotation.id, selectedQuoteId: best!.id });
+    });
+
     it('selects a quote and refuses a second selection', async () => {
       const quotation = (await quote(createOrder())).json<Quotation>();
       const [best, other] = quotation.quotes;
