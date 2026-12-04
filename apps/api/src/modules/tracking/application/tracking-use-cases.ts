@@ -35,8 +35,8 @@ export interface IngestResult {
 
 /**
  * Records a carrier event, idempotently, then asks Shipments to follow it. The event is stored
- * first (the fact is never lost); the status is applied only when the event is the latest of the
- * timeline, not future-dated, and Shipments accepts the transition. A resend runs that step again with the stored
+ * first (the fact is never lost); the status is applied only when the event is the latest progress
+ * report of the timeline, not future-dated, and Shipments accepts the transition. A resend runs that step again with the stored
  * event, so a status that failed to apply is recovered. An event for an unknown tracking code is
  * kept as unmatched (no `shipmentId`).
  */
@@ -71,14 +71,16 @@ export function makeIngestTrackingEvent({
     const target = PROGRESS[event.normalizedStatus];
     if (!target || target === shipment.status) return { event, duplicate, statusApplied: false };
 
-    // Only the latest event may move the shipment; a late, out-of-order one is just history. A
-    // future-dated one is history too: it neither moves the shipment nor counts as the latest.
+    // Only the latest progress report may move the shipment; a late, out-of-order one is just
+    // history. Informational events (no progress status) and future-dated ones do not compete.
     const timeline = await events.listByShipment(shipment.id);
-    const latest = timeline.filter((entry) => !entry.isFutureDated).at(-1);
+    const latest = timeline
+      .filter((entry) => PROGRESS[entry.normalizedStatus] && !entry.isFutureDated)
+      .at(-1);
     if (latest?.id !== event.id) return { event, duplicate, statusApplied: false };
 
     try {
-      await shipments.advanceShipment(shipment.id, target);
+      await shipments.advanceShipment(shipment.id, target, event.occurredAt);
     } catch (error) {
       // The event stays recorded; an inconsistent carrier report must not lose the fact.
       if (error instanceof BusinessRuleViolationError) {

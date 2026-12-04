@@ -303,11 +303,14 @@ describe('shipment use cases', () => {
       const { id } = await useCases.createShipment({ quotationId: 'x' });
       await useCases.dispatchShipment({ id, trackingCode: 'TRK-1' });
 
-      await useCases.advanceShipment({ id, to: 'in_transit' });
-      await useCases.advanceShipment({ id, to: 'out_for_delivery' });
-      await useCases.advanceShipment({ id, to: 'delivered' });
-      expect((await useCases.getShipment(id)).snapshot().deliveredAt).toEqual(T0);
-      await expect(useCases.advanceShipment({ id, to: 'in_transit' })).rejects.toMatchObject({
+      await useCases.advanceShipment({ id, to: 'in_transit', occurredAt: T0 });
+      await useCases.advanceShipment({ id, to: 'out_for_delivery', occurredAt: T0 });
+      const deliveredOn = new Date(T0.getTime() + HOUR);
+      await useCases.advanceShipment({ id, to: 'delivered', occurredAt: deliveredOn });
+      expect((await useCases.getShipment(id)).snapshot().deliveredAt).toEqual(deliveredOn);
+      await expect(
+        useCases.advanceShipment({ id, to: 'in_transit', occurredAt: T0 }),
+      ).rejects.toMatchObject({
         code: 'SHIPMENT_INVALID_TRANSITION',
       });
     });
@@ -321,7 +324,9 @@ describe('shipment use cases', () => {
           kind: 'not_found',
         },
       );
-      await expect(useCases.advanceShipment({ id: 'x', to: 'lost' })).rejects.toMatchObject({
+      await expect(
+        useCases.advanceShipment({ id: 'x', to: 'lost', occurredAt: T0 }),
+      ).rejects.toMatchObject({
         kind: 'not_found',
       });
     });
@@ -380,7 +385,7 @@ describe('shipment use cases', () => {
       const { useCases, id } = await dispatched();
       const save = interfere(2);
 
-      await useCases.advanceShipment({ id, to: 'in_transit' });
+      await useCases.advanceShipment({ id, to: 'in_transit', occurredAt: T0 });
 
       expect((await useCases.getShipment(id)).status).toBe('in_transit');
       expect(save).toHaveBeenCalledTimes(3);
@@ -390,7 +395,9 @@ describe('shipment use cases', () => {
       const { useCases, id } = await dispatched();
       const save = interfere(Number.POSITIVE_INFINITY);
 
-      await expect(useCases.advanceShipment({ id, to: 'in_transit' })).rejects.toMatchObject({
+      await expect(
+        useCases.advanceShipment({ id, to: 'in_transit', occurredAt: T0 }),
+      ).rejects.toMatchObject({
         code: 'CONCURRENT_MODIFICATION',
       });
       expect(save).toHaveBeenCalledTimes(5);

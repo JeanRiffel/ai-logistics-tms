@@ -25,6 +25,12 @@ export function invalidTransition(
   });
 }
 
+export function eventBeforeDispatch(): BusinessRuleViolationError {
+  return new BusinessRuleViolationError('A shipment cannot progress before it was dispatched', {
+    code: 'SHIPMENT_EVENT_BEFORE_DISPATCH',
+  });
+}
+
 export function quotationNotSelected(): BusinessRuleViolationError {
   return new BusinessRuleViolationError('A shipment needs a quotation with a selected quote', {
     code: 'QUOTATION_NOT_SELECTED',

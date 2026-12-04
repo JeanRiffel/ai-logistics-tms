@@ -55,9 +55,9 @@ describeWithDatabase('Drizzle shipment repository (PostgreSQL)', () => {
     await repository.add(created);
     created.dispatch('TRK-1', T0);
     await repository.save(created);
-    created.advance('in_transit', T1);
-    created.advance('out_for_delivery', T1);
-    created.advance('delivered', T1);
+    created.advance('in_transit', T1, T1);
+    created.advance('out_for_delivery', T1, T1);
+    created.advance('delivered', T1, T1);
     await repository.save(created);
 
     expect((await repository.findById(ID_A))?.snapshot()).toMatchObject({

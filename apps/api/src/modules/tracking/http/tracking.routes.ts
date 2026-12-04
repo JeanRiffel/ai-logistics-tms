@@ -34,8 +34,9 @@ export const trackingRoutes: FastifyPluginAsyncZod<TrackingRoutesOptions> = asyn
           'Provider-neutral ingestion. Idempotent: the same carrier, tracking code, status and ' +
           'time is recorded once (`200` with `duplicate: true` afterwards). An unknown tracking ' +
           'code is kept as an unmatched event. The shipment follows the event only when it is the ' +
-          'latest of the timeline and the transition is valid; otherwise it is just recorded. An ' +
-          'event dated more than 5 minutes after its arrival is recorded but never applied.',
+          'latest progress report of the timeline (informational events do not count) and the ' +
+          'transition is valid; otherwise it is just recorded. An event dated before the dispatch, ' +
+          'or more than 5 minutes after its arrival, is recorded but never applied.',
         body: IngestTrackingEventRequestSchema,
         response: {
           200: IngestTrackingEventResponseSchema,

@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NotFoundError } from '../../../shared/errors/application-error.js';
+import {
+  BusinessRuleViolationError,
+  NotFoundError,
+} from '../../../shared/errors/application-error.js';
 import { InMemoryTrackingEventRepository } from '../testing/in-memory-tracking-event-repository.js';
 import {
   CARRIER_ID,
@@ -190,6 +193,35 @@ describe('tracking use cases', () => {
 
       expect(again).toMatchObject({ duplicate: true, statusApplied: false });
       expect(shipments.advanced).toEqual([]);
+    });
+
+    it('hands the carrier time of the event to Shipments', async () => {
+      await useCases.ingestTrackingEvent(eventInput({ occurredAt: at(2) }));
+
+      expect(shipments.advancedAt).toEqual([at(2)]);
+    });
+
+    it.each(['Objeto postado', 'Destinatario ausente', 'Aguardando retirada na agencia'])(
+      'does not let the later informational event %j block a progress report',
+      async (carrierStatus) => {
+        await useCases.ingestTrackingEvent(eventInput({ carrierStatus, occurredAt: at(5) }));
+
+        const earlier = await useCases.ingestTrackingEvent(eventInput({ occurredAt: at(1) }));
+
+        expect(earlier.statusApplied).toBe(true);
+        expect(shipments.advanced).toEqual([{ id: SHIPMENT_ID, to: 'in_transit' }]);
+      },
+    );
+
+    it('keeps the event and reports it not applied when Shipments refuses its time', async () => {
+      vi.spyOn(shipments, 'advanceShipment').mockRejectedValueOnce(
+        new BusinessRuleViolationError('too early', { code: 'SHIPMENT_EVENT_BEFORE_DISPATCH' }),
+      );
+
+      const result = await useCases.ingestTrackingEvent(eventInput());
+
+      expect(result).toMatchObject({ duplicate: false, statusApplied: false });
+      expect((await useCases.getShipmentTimeline(SHIPMENT_ID)).events).toHaveLength(1);
     });
 
     it('does not re-apply a status the shipment already has', async () => {

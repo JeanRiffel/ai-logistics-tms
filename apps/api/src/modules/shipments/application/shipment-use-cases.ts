@@ -178,11 +178,11 @@ const ADVANCE_ATTEMPTS = 5;
  * again, so the lifecycle rules decide on current data.
  */
 export function makeAdvanceShipment({ shipments, now }: ShipmentUseCaseDeps) {
-  return async (command: { id: string; to: ProgressStatus }): Promise<void> => {
+  return async (command: { id: string; to: ProgressStatus; occurredAt: Date }): Promise<void> => {
     for (let attempt = 1; ; attempt++) {
       const shipment = await shipments.findById(command.id);
       if (!shipment) throw new NotFoundError('Shipment', command.id);
-      shipment.advance(command.to, now());
+      shipment.advance(command.to, command.occurredAt, now());
       try {
         await shipments.save(shipment);
         return;

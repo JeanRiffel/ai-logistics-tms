@@ -35,13 +35,14 @@ accents, punctuation) and looked up; anything unmapped becomes `unknown` and is 
    is not stored again; the first event is returned with `duplicate: true`.
 2. **Ordering:** the timeline is sorted by `occurredAt`, then `recordedAt`, then `id` — always the
    same order, regardless of arrival order.
-3. **Status follows the latest event only:** after storing (or finding the event already stored),
-   the shipment is advanced when the event maps to a progress status (`in_transit`,
+3. **Status follows the latest progress report only:** after storing (or finding the event already
+   stored), the shipment is advanced when the event maps to a progress status (`in_transit`,
    `out_for_delivery`, `delivered`, `returning`, `returned`, `lost`), differs from the current
-   status, is the last of the timeline (future-dated events aside, rule 7), and Shipments accepts the
-   transition. Otherwise the event is
-   only recorded (`statusApplied: false`). `dispatched`, `delivery_attempt_failed` and `unknown`
-   never change the shipment.
+   status, is the last progress report of the timeline, and Shipments accepts it. Otherwise the event
+   is only recorded (`statusApplied: false`). `dispatched`, `delivery_attempt_failed` and `unknown`
+   are **informational**: they never change the shipment and do not count when finding the latest
+   report (nor do future-dated events, rule 7). Shipments receives the event's `occurredAt`: it
+   becomes `deliveredAt`, and an event dated before the dispatch was recorded is refused.
 4. Events are never edited or deleted. Provider payloads do not enter the domain.
 5. The event is stored before the shipment is advanced; there is no transaction across modules. If
    Shipments fails unexpectedly the error is returned, and resending the event recovers: a duplicate
