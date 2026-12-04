@@ -68,9 +68,6 @@ export async function seedDemoData(app: AppInstance): Promise<SeedSummary> {
     summary.carriers += 1;
   }
 
-  // Carrier events are timestamped one second apart so each timeline has a stable order.
-  let clock = Date.now() - 60 * 60 * 1000;
-
   async function seedOrder({ stage, request }: DemoOrder): Promise<void> {
     const order = await call<Order>('POST', '/orders', request satisfies CreateOrderRequest);
     summary.orders += 1;
@@ -98,8 +95,13 @@ export async function seedDemoData(app: AppInstance): Promise<SeedSummary> {
     }
 
     const trackingCode = `DEMO-${request.externalReference}`;
-    await call('POST', `/shipments/${shipment.id}/dispatch`, { trackingCode });
+    const { dispatchedAt } = await call<Shipment>('POST', `/shipments/${shipment.id}/dispatch`, {
+      trackingCode,
+    });
 
+    // Carrier events follow the dispatch one second apart, so each timeline is coherent and has a
+    // stable order. The few seconds ahead of the clock stay within the API's skew tolerance.
+    let clock = Date.parse(dispatchedAt!);
     let lastEventId: string | undefined;
     for (const carrierStatus of TRACKING_PATHS[stage] ?? []) {
       clock += 1000;

@@ -123,6 +123,7 @@ cp apps/web/.env.example apps/web/.env  # web
 
 pnpm db:provision   # create the tms role and database in the shared PostgreSQL
 pnpm db:migrate      # apply database migrations
+pnpm build           # build the shared packages and apps (the seed needs the packages)
 pnpm db:seed         # optional: load fictitious demo data into an empty database
 pnpm dev             # start API, web and package watchers
 ```
@@ -145,7 +146,8 @@ For local development only.
 `pnpm db:seed` (code in `apps/api/src/seed/`) creates fictitious carriers, orders, quotations,
 shipments, tracking events and occurrences covering the main states of each flow. It goes through the
 API routes, so business rules apply, refuses to run if carriers or orders already exist, and never
-runs with `NODE_ENV=production`. Build the packages first (`pnpm build` or `pnpm dev`).
+runs with `NODE_ENV=production`. It imports the built shared packages, so run
+`pnpm build` (or `pnpm dev`) before it.
 
 ## Running the applications
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ListShipmentsResponse, TrackingTimeline } from '@tms/shared';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -50,6 +51,29 @@ describeWithDatabase('demo data seed', () => {
       occurrences: 5,
     });
     await expect(seedDemoData(app)).rejects.toThrow('already has data');
+
+    // Every scenario ends in the status it stands for, with a timeline that starts after dispatch.
+    const get = async <T>(url: string) => (await app.inject({ url: `/api/v1${url}` })).json<T>();
+    const { items } = await get<ListShipmentsResponse>('/shipments?limit=100');
+    const byStatus: Record<string, number> = {};
+    for (const shipment of items) {
+      byStatus[shipment.status] = (byStatus[shipment.status] ?? 0) + 1;
+      const { events } = await get<TrackingTimeline>(`/shipments/${shipment.id}/tracking`);
+      const instants = events.map((event) => Date.parse(event.occurredAt));
+      if (instants.length === 0) continue;
+      expect(instants[0]).toBeGreaterThanOrEqual(Date.parse(shipment.dispatchedAt!));
+      expect(new Set(instants).size).toBe(instants.length);
+    }
+    expect(byStatus).toEqual({
+      created: 1,
+      cancelled: 1,
+      dispatched: 1,
+      in_transit: 2,
+      out_for_delivery: 2,
+      delivered: 2,
+      returning: 1,
+      lost: 1,
+    });
     // Well over a hundred requests against a real database: too slow for the 5 s default.
   }, 30_000);
 });
