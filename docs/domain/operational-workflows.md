@@ -139,6 +139,7 @@ proof of delivery.
 | ---------------------------------------------- | ---------------------------------------------------------------------------- |
 | Duplicate event                                | Ignored silently; counted for diagnostics.                                   |
 | Out-of-order event                             | Stored in timeline order; status changes only if it is the latest and valid. |
+| Event dated in the future (over 5 min skew)    | Stored; never changes the status nor counts as the latest event.             |
 | Unknown carrier status                         | Stored raw with normalized status _unknown_; flagged for mapping review.     |
 | Invalid transition (e.g. back from delivered)  | Event is stored but the status is not changed; flagged as an inconsistency.  |
 | Event for an unknown tracking code             | Kept as **unmatched** and reviewed; never silently dropped.                  |

@@ -36,7 +36,7 @@ export interface IngestResult {
 /**
  * Records a carrier event, idempotently, then asks Shipments to follow it. The event is stored
  * first (the fact is never lost); the status is applied only when the event is the latest of the
- * timeline and Shipments accepts the transition. A resend runs that step again with the stored
+ * timeline, not future-dated, and Shipments accepts the transition. A resend runs that step again with the stored
  * event, so a status that failed to apply is recovered. An event for an unknown tracking code is
  * kept as unmatched (no `shipmentId`).
  */
@@ -71,9 +71,11 @@ export function makeIngestTrackingEvent({
     const target = PROGRESS[event.normalizedStatus];
     if (!target || target === shipment.status) return { event, duplicate, statusApplied: false };
 
-    // Only the latest event may move the shipment; a late, out-of-order one is just history.
+    // Only the latest event may move the shipment; a late, out-of-order one is just history. A
+    // future-dated one is history too: it neither moves the shipment nor counts as the latest.
     const timeline = await events.listByShipment(shipment.id);
-    if (timeline.at(-1)?.id !== event.id) return { event, duplicate, statusApplied: false };
+    const latest = timeline.filter((entry) => !entry.isFutureDated).at(-1);
+    if (latest?.id !== event.id) return { event, duplicate, statusApplied: false };
 
     try {
       await shipments.advanceShipment(shipment.id, target);

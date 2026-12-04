@@ -67,6 +67,17 @@ describe('tracking HTTP API', () => {
       expect(shipments.advanced).toEqual([{ id: SHIPMENT_ID, to: 'in_transit' }]);
     });
 
+    it('records a future-dated event without applying it and still follows later ones', async () => {
+      const wrong = await ingest({ occurredAt: '2099-01-01T00:00:00.000Z' });
+      expect(wrong.statusCode).toBe(201);
+      expect(wrong.json()).toMatchObject({ duplicate: false, statusApplied: false });
+
+      const real = await ingest();
+
+      expect(real.json()).toMatchObject({ statusApplied: true });
+      expect(shipments.advanced).toEqual([{ id: SHIPMENT_ID, to: 'in_transit' }]);
+    });
+
     it('keeps an unmatched event with a null shipment', async () => {
       const response = await ingest({ trackingCode: 'NOPE' });
 

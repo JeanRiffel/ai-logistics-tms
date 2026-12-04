@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApplicationError } from '../../../shared/errors/application-error.js';
 import { eventInput, T0 } from '../testing/tracking-fixtures.js';
-import { compareTimeline, TrackingEvent } from './tracking-event.js';
+import { CLOCK_SKEW_TOLERANCE_MS, compareTimeline, TrackingEvent } from './tracking-event.js';
 
 const ID = '6f1c1d4e-0000-4000-8000-0000000000e1';
 const record = (overrides = {}, shipmentId: string | null = null) =>
@@ -49,6 +49,16 @@ describe('TrackingEvent', () => {
       expect(error).toBeInstanceOf(ApplicationError);
       expect((error as ApplicationError).details?.[0]?.path).toBe(path);
     }
+  });
+
+  it.each([
+    ['in the past', -60_000, false],
+    ['exactly at the tolerance', CLOCK_SKEW_TOLERANCE_MS, false],
+    ['just beyond the tolerance', CLOCK_SKEW_TOLERANCE_MS + 1, true],
+  ])('judges an event dated %s against its arrival', (_label, ahead, expected) => {
+    const occurredAt = new Date(T0.getTime() + ahead);
+
+    expect(record({ occurredAt }).isFutureDated).toBe(expected);
   });
 
   it('orders the timeline by carrier time, then arrival time, then id', () => {

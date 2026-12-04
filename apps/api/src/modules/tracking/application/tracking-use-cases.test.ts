@@ -28,7 +28,8 @@ describe('tracking use cases', () => {
         findCarrier: (id) => Promise.resolve(id === CARRIER_ID ? carrierSummary() : null),
       },
       newId: () => `6f1c1d4e-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
-      now: () => new Date(T0.getTime() + seq * 1000),
+      // Events are received the day after the instants they report.
+      now: () => new Date(T0.getTime() + 24 * HOUR + seq * 1000),
     });
   });
 
@@ -85,7 +86,7 @@ describe('tracking use cases', () => {
           shipments: known,
           carriers: { findCarrier: () => Promise.resolve(carrierSummary()) },
           newId: () => crypto.randomUUID(),
-          now: () => T0,
+          now: () => new Date(T0.getTime() + 24 * HOUR),
         }).ingestTrackingEvent(eventInput());
       await ingestWith(new FakeShipments([]));
       // The shipment with this tracking code only shows up afterwards.
@@ -160,6 +161,37 @@ describe('tracking use cases', () => {
       expect((await useCases.getShipmentTimeline(SHIPMENT_ID)).events).toHaveLength(1);
     });
 
+    it('records a future-dated event without applying it or letting it block later ones', async () => {
+      const wrong = await useCases.ingestTrackingEvent(
+        eventInput({ occurredAt: new Date('2099-01-01T00:00:00.000Z') }),
+      );
+      expect(wrong).toMatchObject({ duplicate: false, statusApplied: false });
+      expect(shipments.advanced).toEqual([]);
+
+      const real = [
+        await useCases.ingestTrackingEvent(eventInput({ occurredAt: at(1) })),
+        await useCases.ingestTrackingEvent(
+          eventInput({ carrierStatus: 'Out for delivery', occurredAt: at(2) }),
+        ),
+        await useCases.ingestTrackingEvent(
+          eventInput({ carrierStatus: 'Entregue', occurredAt: at(3) }),
+        ),
+      ];
+
+      expect(real.map((r) => r.statusApplied)).toEqual([true, true, true]);
+      expect((await useCases.getShipmentTimeline(SHIPMENT_ID)).events).toHaveLength(4);
+    });
+
+    it('still ignores a future-dated event when it is resent', async () => {
+      const report = eventInput({ occurredAt: new Date('2099-01-01T00:00:00.000Z') });
+      await useCases.ingestTrackingEvent(report);
+
+      const again = await useCases.ingestTrackingEvent(report);
+
+      expect(again).toMatchObject({ duplicate: true, statusApplied: false });
+      expect(shipments.advanced).toEqual([]);
+    });
+
     it('does not re-apply a status the shipment already has', async () => {
       shipments = new FakeShipments([shipmentSummary({ status: 'in_transit' })]);
       useCases = makeTrackingUseCases({
@@ -167,7 +199,7 @@ describe('tracking use cases', () => {
         shipments,
         carriers: { findCarrier: () => Promise.resolve(carrierSummary()) },
         newId: () => crypto.randomUUID(),
-        now: () => T0,
+        now: () => new Date(T0.getTime() + 24 * HOUR),
       });
 
       const result = await useCases.ingestTrackingEvent(eventInput());
