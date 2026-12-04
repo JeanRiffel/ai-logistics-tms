@@ -53,6 +53,7 @@ A single pnpm workspace orchestrated by Turborepo (see
 
 ```
 apps/web ──▶ @tms/api-client ──▶ @tms/shared
+apps/web ──────────────────────▶ @tms/shared   (contract schemas and types)
 apps/api ──────────────────────▶ @tms/shared
 (all)    ──▶ @tms/config (dev only)
 ```
@@ -193,8 +194,10 @@ version is not part of the API). New updatable tables must follow the same rule.
 
 - Next.js App Router with React Server Components by default; client components only for
   interactivity (e.g. the active-route sidebar).
-- Data is fetched on the server via `getApiClient()` in `src/lib/api/server.ts`, using the
-  server-only `API_URL`, so the backend address is never sent to the browser.
+- Reads happen in Server Components and writes in Server Actions, both through `getApiClient()` in
+  `src/lib/api/server.ts` (a `server-only` module using the private `API_URL`), so the backend
+  address is never sent to the browser. Patterns for data, errors, forms, filters and pagination are
+  in [frontend-integration.md](frontend-integration.md).
 - Server-side configuration is read only in `src/lib/config/env.ts` (`loadServerEnv`). `API_URL` is
   required in production and defaults to `http://localhost:3333` elsewhere. It is validated lazily on
   the first API call, not at import, because `next build` imports server modules with
@@ -209,7 +212,8 @@ version is not part of the API). New updatable tables must follow the same rule.
   `'unsafe-inline'` for the scripts and styles Next.js inlines; `'unsafe-eval'` is development only.
   A new external origin (CDN, analytics, browser-side API calls) must be added to the policy.
 - The `(app)` route group holds the application shell; feature routes (`/orders`, `/shipments`, ...)
-  are added as modules ship.
+  are added as modules ship, with their UI and logic in `src/features/<module>/`. `/carriers`
+  (list and registration) is the reference.
 
 ## 6. Configuration and environments
 

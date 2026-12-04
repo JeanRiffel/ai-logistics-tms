@@ -25,7 +25,7 @@ export const mainNavigation: NavItem[] = [
   { title: 'Shipments', href: '/shipments', icon: Truck, available: false },
   { title: 'Tracking', href: '/tracking', icon: MapPinned, available: false },
   { title: 'Occurrences', href: '/occurrences', icon: TriangleAlert, available: false },
-  { title: 'Carriers', href: '/carriers', icon: Building2, available: false },
+  { title: 'Carriers', href: '/carriers', icon: Building2, available: true },
 ];
 
 export const assistantNavigation: NavItem = {

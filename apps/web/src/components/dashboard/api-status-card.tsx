@@ -1,26 +1,13 @@
-import type { HealthCheckResponse } from '@tms/api-client';
-import { describeApiFailure } from '@/lib/api/public-error';
+import { callApi } from '@/lib/api/load';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getApiClient } from '@/lib/api/server';
 
-type HealthResult = { ok: true; health: HealthCheckResponse } | { ok: false; reason: string };
-
-async function loadHealth(): Promise<HealthResult> {
-  // Outside the try: a configuration error must fail the request, not render as "Unreachable".
-  const api = getApiClient();
-  try {
-    return { ok: true, health: await api.health.check() };
-  } catch (error) {
-    // Detailed error stays in server logs; only a generic reason reaches the browser.
-    console.error('Failed to load API health', error);
-    return { ok: false, reason: describeApiFailure(error) };
-  }
-}
-
 export async function ApiStatusCard() {
-  const result = await loadHealth();
+  // Outside `callApi`: a configuration error must fail the request, not render as "Unreachable".
+  const api = getApiClient();
+  const result = await callApi('health.check', () => api.health.check());
 
   return (
     <Card>
@@ -33,25 +20,25 @@ export async function ApiStatusCard() {
           <>
             <StatusRow
               label="API"
-              status={result.health.status === 'ok' ? 'Operational' : 'Degraded'}
-              healthy={result.health.status === 'ok'}
+              status={result.data.status === 'ok' ? 'Operational' : 'Degraded'}
+              healthy={result.data.status === 'ok'}
             />
             <StatusRow
               label="Database"
-              status={result.health.checks.database.status === 'up' ? 'Up' : 'Down'}
-              healthy={result.health.checks.database.status === 'up'}
+              status={result.data.checks.database.status === 'up' ? 'Up' : 'Down'}
+              healthy={result.data.checks.database.status === 'up'}
             />
             {/* The API omits deployment details in production. */}
-            {result.health.version !== undefined && (
+            {result.data.version !== undefined && (
               <p className="text-xs text-muted-foreground">
-                Version {result.health.version} · up {result.health.uptimeSeconds}s
+                Version {result.data.version} · up {result.data.uptimeSeconds}s
               </p>
             )}
           </>
         ) : (
           <>
             <StatusRow label="API" status="Unreachable" healthy={false} />
-            <p className="text-xs text-muted-foreground">{result.reason}</p>
+            <p className="text-xs text-muted-foreground">{result.failure.message}</p>
           </>
         )}
       </CardContent>

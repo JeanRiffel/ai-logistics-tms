@@ -14,6 +14,8 @@ export interface ApiClientErrorOptions {
   code: string;
   details?: ApiErrorDetail[] | undefined;
   requestId?: string | undefined;
+  /** Seconds the server asked to wait before retrying (`Retry-After`, sent with `429`). */
+  retryAfterSeconds?: number | undefined;
   cause?: unknown;
 }
 
@@ -23,6 +25,7 @@ export class ApiClientError extends Error {
   readonly code: string;
   readonly details: ApiErrorDetail[] | undefined;
   readonly requestId: string | undefined;
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(message: string, options: ApiClientErrorOptions) {
     super(message, { cause: options.cause });
@@ -30,5 +33,6 @@ export class ApiClientError extends Error {
     this.code = options.code;
     this.details = options.details;
     this.requestId = options.requestId;
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }

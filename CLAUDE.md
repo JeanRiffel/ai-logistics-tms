@@ -10,6 +10,8 @@ the linked docs — read them before structural changes.
   [ADR-004 AI assistant as orchestrator](docs/architecture/decisions/ADR-004-ai-assistant-as-application-orchestrator.md),
   [ADR-005 Atomic shipment dispatch](docs/architecture/decisions/ADR-005-atomic-shipment-dispatch.md),
   [ADR-006 Cancel open shipment with order](docs/architecture/decisions/ADR-006-cancel-open-shipment-with-order.md)
+- Frontend data, errors, forms and lists:
+  [docs/architecture/frontend-integration.md](docs/architecture/frontend-integration.md)
 - AI assistant design: [docs/architecture/ai-assistant-architecture.md](docs/architecture/ai-assistant-architecture.md)
 - Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
 
@@ -77,7 +79,8 @@ packages/config                 tsconfig + ESLint presets
 - Updatable records carry a `version`; repository `save` checks it and throws
   `ConcurrentModificationError` (see architecture §4.4).
 - Money in BRL is stored as integer centavos. Timestamps are `timestamptz`, handled as UTC.
-- Frontend: Server Components by default, `'use client'` only for interactivity; shadcn/ui
+- Frontend: reads in Server Components, writes in Server Actions, API errors turned into text only by
+  `toApiFailure`; module code in `src/features/<m>/`. Server Components by default, `'use client'` only for interactivity; shadcn/ui
   components in `src/components/ui` (use `@/lib/utils` for `cn`).
 
 ## Testing expectations
