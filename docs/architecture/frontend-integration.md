@@ -1,7 +1,8 @@
 # Frontend–API integration
 
 How `apps/web` reads from and writes to the API. Reference implementations: `carriers` (a list with
-a small form on the same page) and `orders` (list, detail page and a long form), each in
+a small form on the same page, a detail page that edits the record) and `orders` (list, detail page
+and a long form), each in
 `apps/web/src/app/(app)/<module>/` and `apps/web/src/features/<module>/`.
 
 ## 1. How a request flows
@@ -71,6 +72,13 @@ Three files, as in `features/carriers/`:
 3. `<operation>-form.tsx` — Client Component with `useActionState`: `TextField` with
    `defaultValue={state.values.x}` (React resets the form after an action), `FormMessage`, and a
    submit button disabled while `pending`.
+
+Edit forms (`features/carriers/edit-carrier-form.tsx`):
+
+- Fill each field with `state.values.x ?? record.x`, and return no values on success, so the fields
+  show the saved record after `refresh()`.
+- Send only the fields the form edits. A status change is its own button, sending the wanted state
+  rather than a toggle.
 
 Long forms (`features/orders/order-form.tsx`):
 
