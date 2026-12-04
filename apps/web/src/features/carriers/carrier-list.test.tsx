@@ -26,6 +26,7 @@ describe('CarrierList', () => {
     const html = render({});
 
     expect(html).toContain('Acme Ltda');
+    expect(html).toContain(`href="/carriers/${carrier.id}"`);
     expect(html).toContain('11.222.333/0001-81');
     expect(html).toContain('Inactive');
     expect(html).toContain('1–1 of 1');

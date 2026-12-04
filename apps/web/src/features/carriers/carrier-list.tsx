@@ -2,10 +2,10 @@ import type { ListCarriersResponse } from '@tms/shared';
 import Link from 'next/link';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { Pagination } from '@/components/list/pagination';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatCnpj } from '@/lib/format';
 import { hrefWith, type SearchParams } from '@/lib/url-state';
+import { CarrierStatusBadge } from './status';
 
 const PATHNAME = '/carriers';
 
@@ -58,7 +58,12 @@ export function CarrierList({
             {items.map((carrier) => (
               <tr key={carrier.id} className="border-b last:border-0">
                 <td className="py-2 pr-4">
-                  <span className="font-medium">{carrier.legalName}</span>
+                  <Link
+                    href={`${PATHNAME}/${carrier.id}`}
+                    className="font-medium underline underline-offset-4"
+                  >
+                    {carrier.legalName}
+                  </Link>
                   {carrier.tradeName && (
                     <span className="block text-xs text-muted-foreground">{carrier.tradeName}</span>
                   )}
@@ -67,9 +72,7 @@ export function CarrierList({
                   {formatCnpj(carrier.cnpj)}
                 </td>
                 <td className="py-2">
-                  <Badge variant={carrier.active ? 'secondary' : 'outline'}>
-                    {carrier.active ? 'Active' : 'Inactive'}
-                  </Badge>
+                  <CarrierStatusBadge active={carrier.active} />
                 </td>
               </tr>
             ))}
