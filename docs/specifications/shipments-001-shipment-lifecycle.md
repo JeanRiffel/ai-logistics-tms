@@ -36,13 +36,18 @@ created ──(dispatch)──► dispatched ──► in_transit ──► out_
 
 `delivered`, `returned`, `lost` and `cancelled` are final. Allowed moves, and nothing else:
 
-| From               | To                                      | Done by                                   |
-| ------------------ | --------------------------------------- | ----------------------------------------- |
-| `created`          | `dispatched`, `cancelled`               | `POST …/dispatch`, `POST …/cancel`, order |
-| `dispatched`       | `in_transit`                            | `ShipmentsApi.advanceShipment` (Tracking) |
-| `in_transit`       | `out_for_delivery`, `returning`, `lost` | same                                      |
-| `out_for_delivery` | `delivered`, `returning`                | same                                      |
-| `returning`        | `returned`                              | same                                      |
+| From               | To                                                                             | Done by                                   |
+| ------------------ | ------------------------------------------------------------------------------ | ----------------------------------------- |
+| `created`          | `dispatched`, `cancelled`                                                      | `POST …/dispatch`, `POST …/cancel`, order |
+| `dispatched`       | `in_transit`, `out_for_delivery`, `delivered`, `returning`, `returned`, `lost` | `ShipmentsApi.advanceShipment` (Tracking) |
+| `in_transit`       | `out_for_delivery`, `delivered`, `returning`, `returned`, `lost`               | same                                      |
+| `out_for_delivery` | `delivered`, `returning`, `returned`                                           | same                                      |
+| `returning`        | `returned`                                                                     | same                                      |
+
+The diagram shows the usual path. Carriers do not report every step and reports can arrive late, so
+after dispatch a shipment may **jump forward** to any status further along that path. Intermediate
+statuses are not filled in. It never moves backwards or out of a final status, and what has no path
+today still has none (`out_for_delivery` → `lost`, `returning` → `delivered`).
 
 Any other move is refused with `422 SHIPMENT_INVALID_TRANSITION`. Cancelling a dispatched or later
 shipment is **not** an ordinary transition (it needs a carrier request, a manager's approval and

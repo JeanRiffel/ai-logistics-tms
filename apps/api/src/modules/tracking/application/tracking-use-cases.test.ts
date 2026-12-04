@@ -156,8 +156,57 @@ describe('tracking use cases', () => {
       expect(shipments.advanced.map((a) => a.to)).toEqual(['in_transit', 'out_for_delivery']);
     });
 
+    it.each([
+      ['Out for delivery', 'out_for_delivery'],
+      ['Entregue', 'delivered'],
+    ])(
+      'moves a dispatched shipment straight to a first report of %j',
+      async (carrierStatus, to) => {
+        const result = await useCases.ingestTrackingEvent(eventInput({ carrierStatus }));
+
+        expect(result.statusApplied).toBe(true);
+        expect(shipments.advanced).toEqual([{ id: SHIPMENT_ID, to }]);
+      },
+    );
+
+    it('follows the latest report when the steps arrive out of order', async () => {
+      const results = [
+        await useCases.ingestTrackingEvent(
+          eventInput({ carrierStatus: 'Out for delivery', occurredAt: at(2) }),
+        ),
+        await useCases.ingestTrackingEvent(eventInput({ occurredAt: at(1) })),
+        await useCases.ingestTrackingEvent(
+          eventInput({ carrierStatus: 'Entregue', occurredAt: at(3) }),
+        ),
+      ];
+
+      expect(results.map((r) => r.statusApplied)).toEqual([true, false, true]);
+      expect((await shipments.findShipment(SHIPMENT_ID))?.status).toBe('delivered');
+      expect((await useCases.getShipmentTimeline(SHIPMENT_ID)).events).toHaveLength(3);
+    });
+
+    it('does not move backwards even when the later report is an earlier step', async () => {
+      await useCases.ingestTrackingEvent(
+        eventInput({ carrierStatus: 'Out for delivery', occurredAt: at(1) }),
+      );
+
+      const backwards = await useCases.ingestTrackingEvent(eventInput({ occurredAt: at(2) }));
+
+      expect(backwards.statusApplied).toBe(false);
+      expect((await shipments.findShipment(SHIPMENT_ID))?.status).toBe('out_for_delivery');
+    });
+
     it('stores an event the shipment cannot follow and reports the status as not applied', async () => {
-      // dispatched cannot jump straight to delivered.
+      // A shipment on its way back cannot be delivered.
+      shipments = new FakeShipments([shipmentSummary({ status: 'returning' })]);
+      useCases = makeTrackingUseCases({
+        events: new InMemoryTrackingEventRepository(),
+        shipments,
+        carriers: { findCarrier: () => Promise.resolve(carrierSummary()) },
+        newId: () => crypto.randomUUID(),
+        now: () => new Date(T0.getTime() + 24 * HOUR),
+      });
+
       const result = await useCases.ingestTrackingEvent(eventInput({ carrierStatus: 'Entregue' }));
 
       expect(result).toMatchObject({ duplicate: false, statusApplied: false });
