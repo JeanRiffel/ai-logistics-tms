@@ -4,9 +4,9 @@
 
 An **AI-native Transportation Management System** for e-commerce logistics operations in Brazil.
 
-> **Status:** the API implements the six business modules below. The web app has the dashboard shell and a
-> first carriers screen (list and registration) that sets the integration patterns (no other module
-> screens or live metrics yet), and the AI assistant is limited to a read-only tool registry that is
+> **Status:** the API implements the six business modules below. The web app has the dashboard shell, order
+> screens (list, details and creation) and a first carriers screen (list and registration); no other
+> module screens or live metrics yet, and the AI assistant is limited to a read-only tool registry that is
 > not exposed.
 
 ## Product overview

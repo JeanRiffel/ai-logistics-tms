@@ -212,8 +212,8 @@ version is not part of the API). New updatable tables must follow the same rule.
   `'unsafe-inline'` for the scripts and styles Next.js inlines; `'unsafe-eval'` is development only.
   A new external origin (CDN, analytics, browser-side API calls) must be added to the policy.
 - The `(app)` route group holds the application shell; feature routes (`/orders`, `/shipments`, ...)
-  are added as modules ship, with their UI and logic in `src/features/<module>/`. `/carriers`
-  (list and registration) is the reference.
+  are added as modules ship, with their UI and logic in `src/features/<module>/`. `/orders`
+  (list, details, creation) and `/carriers` (list, registration) are the references.
 
 ## 6. Configuration and environments
 

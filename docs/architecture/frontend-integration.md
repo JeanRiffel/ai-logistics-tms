@@ -1,7 +1,8 @@
 # Frontend–API integration
 
-How `apps/web` reads from and writes to the API. `apps/web/src/app/(app)/carriers/` and
-`apps/web/src/features/carriers/` are the reference implementation: copy their shape.
+How `apps/web` reads from and writes to the API. Reference implementations: `carriers` (a list with
+a small form on the same page) and `orders` (list, detail page and a long form), each in
+`apps/web/src/app/(app)/<module>/` and `apps/web/src/features/<module>/`.
 
 ## 1. How a request flows
 
@@ -30,13 +31,13 @@ client, and no API URL outside `lib/config/env.ts`.
 
 ## 2. Adding a resource to the API client
 
-The client has `health` and `carriers`. A module adds its resource with its first screen, in
+The client has `health`, `carriers` and `orders`. A module adds its resource with its first screen, in
 `packages/api-client/src/api-client.ts`, with a test:
 
 ```ts
-orders: {
+shipments: {
   get: (id: string, signal?: AbortSignal) =>
-    http.request('GET', `/api/v1/orders/${pathSegment(id)}`, OrderSchema, withSignal(signal)),
+    http.request('GET', `${SHIPMENTS}/${pathSegment(id)}`, ShipmentSchema, withSignal(signal)),
 },
 ```
 
@@ -55,7 +56,8 @@ return result.ok ? <OrderList page={result.data} /> : <ErrorState failure={resul
 - Wrap the part that waits for data in `<Suspense>` with a `Skeleton` fallback. Key it by the query
   (`key={JSON.stringify(query)}`) so a new filter or page shows the skeleton again.
 - Render an empty list with `EmptyState`, and treat an offset past the end separately.
-- On a detail page, call Next's `notFound()` when `result.failure.kind === 'not_found'`.
+- On a detail page, call Next's `notFound()` for an id that is not a UUID and when
+  `result.failure.kind === 'not_found'`; add `loading.tsx` and `not-found.tsx` next to the page.
 - Responses are not cached (`cache: 'no-store'`): operational data must be current.
 
 ## 4. Writing
@@ -70,11 +72,24 @@ Three files, as in `features/carriers/`:
    `defaultValue={state.values.x}` (React resets the form after an action), `FormMessage`, and a
    submit button disabled while `pending`.
 
+Long forms (`features/orders/order-form.tsx`):
+
+- Name each field after its path in the request (`recipient.name`, `items.0.sku`), so contract and
+  API errors land on it without a mapping table.
+- Also handle `onSubmit` (`preventDefault`, then call the action in a transition): React then does
+  not reset the form, so nothing typed is lost. `action` stays for use without JavaScript.
+- When the result has its own page, `redirect()` there from the action instead of returning
+  success.
+
 Contracts check shape only; rules such as CNPJ check digits live in the API, whose `400` details
 are placed next to the field by name. Do not re-implement domain rules in the web app.
 
 Writes are never retried automatically: the API has no idempotency keys. When no usable answer
 arrives, the message says the change may or may not have been saved.
+
+Typed text is converted by `lib/parse.ts` (reais to centavos without floating point, whole numbers,
+punctuation of CPF/CNPJ/CEP) and shown by `lib/format.ts`. Instants are shown with
+`<LocalDateTime>`, in the browser's locale and time zone (UTC until hydrated).
 
 A button without fields (dispatch, cancel) follows the same pattern: a form with hidden inputs.
 Values from hidden inputs are user input like any other.
@@ -126,8 +141,10 @@ that has not been exercised.
 
 - Client resources: fake `fetch`, assert method, URL, body and error mapping.
 - Form logic: the real client over a fake `fetch`.
-- Components: `renderToStaticMarkup` in a `*.test.tsx`. This covers markup, not interaction;
-  Server Actions, streaming and navigation need a manual check in a running app.
+- Components: `renderToStaticMarkup` in a `*.test.tsx` for markup.
+- Interaction (adding rows, keeping input after a rejection): Testing Library, with
+  `// @vitest-environment jsdom` at the top of the file and the `actions` module mocked.
+- Real Server Actions, streaming and navigation need a check in a running app.
 
 ## 9. Known limitations
 
