@@ -68,9 +68,9 @@ export class FakeShipments {
   advanceShipment = (id: string, to: ProgressStatus, occurredAt: Date) => {
     const shipment = this.byId.get(id);
     const allowed: Record<string, string[]> = {
-      dispatched: ['in_transit'],
-      in_transit: ['out_for_delivery', 'returning', 'lost'],
-      out_for_delivery: ['delivered', 'returning'],
+      dispatched: ['in_transit', 'out_for_delivery', 'delivered', 'returning', 'returned', 'lost'],
+      in_transit: ['out_for_delivery', 'delivered', 'returning', 'returned', 'lost'],
+      out_for_delivery: ['delivered', 'returning', 'returned'],
       returning: ['returned'],
     };
     if (!shipment || !allowed[shipment.status]?.includes(to)) {

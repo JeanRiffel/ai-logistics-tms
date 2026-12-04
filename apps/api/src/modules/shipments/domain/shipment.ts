@@ -22,12 +22,16 @@ export const FINAL_STATUSES: readonly ShipmentStatus[] = [
   'cancelled',
 ];
 
-/** Every allowed status change. Anything not listed is refused; final statuses have no way out. */
+/**
+ * Every allowed status change. Anything not listed is refused; final statuses have no way out.
+ * Carriers do not report every step and reports arrive late, so after dispatch a shipment may jump
+ * to any status further along its path, never backwards.
+ */
 const TRANSITIONS: Record<ShipmentStatus, readonly ShipmentStatus[]> = {
   created: ['dispatched', 'cancelled'],
-  dispatched: ['in_transit'],
-  in_transit: ['out_for_delivery', 'returning', 'lost'],
-  out_for_delivery: ['delivered', 'returning'],
+  dispatched: ['in_transit', 'out_for_delivery', 'delivered', 'returning', 'returned', 'lost'],
+  in_transit: ['out_for_delivery', 'delivered', 'returning', 'returned', 'lost'],
+  out_for_delivery: ['delivered', 'returning', 'returned'],
   returning: ['returned'],
   delivered: [],
   returned: [],

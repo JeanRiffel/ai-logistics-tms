@@ -43,6 +43,9 @@ accents, punctuation) and looked up; anything unmapped becomes `unknown` and is 
    are **informational**: they never change the shipment and do not count when finding the latest
    report (nor do future-dated events, rule 7). Shipments receives the event's `occurredAt`: it
    becomes `deliveredAt`, and an event dated before the dispatch was recorded is refused.
+   Reports may skip steps (a first report of `delivered` delivers a `dispatched` shipment;
+   [Shipments 001](shipments-001-shipment-lifecycle.md) lists the allowed moves). A step that arrives
+   after a later one is history only.
 4. Events are never edited or deleted. Provider payloads do not enter the domain.
 5. The event is stored before the shipment is advanced; there is no transaction across modules. If
    Shipments fails unexpectedly the error is returned, and resending the event recovers: a duplicate

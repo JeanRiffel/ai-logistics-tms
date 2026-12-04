@@ -153,7 +153,9 @@ created ──(dispatch)──► dispatched ──► in_transit ──► out_
 ```
 
 States: `created`, `dispatched`, `in_transit`, `out_for_delivery`, `delivered`, `returning`,
-`returned`, `lost`, `cancelled`. `delivered`, `returned`, `lost` and `cancelled` are final.
+`returned`, `lost`, `cancelled`. `delivered`, `returned`, `lost` and `cancelled` are final. The
+diagram shows the usual path; carrier reports may skip steps forward, never backwards (see
+[Shipments 001](../specifications/shipments-001-shipment-lifecycle.md)).
 
 **Invariants**
 

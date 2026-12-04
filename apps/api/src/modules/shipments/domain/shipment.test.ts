@@ -82,6 +82,15 @@ describe('Shipment.dispatch', () => {
   });
 });
 
+const PROGRESS_STATUSES: ProgressStatus[] = [
+  'in_transit',
+  'out_for_delivery',
+  'delivered',
+  'returning',
+  'returned',
+  'lost',
+];
+
 describe('Shipment.advance', () => {
   it.each<[string, ProgressStatus[], ShipmentStatus]>([
     ['delivery', ['in_transit', 'out_for_delivery', 'delivered'], 'delivered'],
@@ -105,16 +114,37 @@ describe('Shipment.advance', () => {
     expect(at('in_transit', 'lost').snapshot().deliveredAt).toBeNull();
   });
 
-  it.each<[string, ProgressStatus[], ProgressStatus]>([
-    ['skipping in_transit', [], 'out_for_delivery'],
-    ['delivering from transit', ['in_transit'], 'delivered'],
-    ['losing at the last mile', ['in_transit', 'out_for_delivery'], 'lost'],
-    ['going back to in_transit', ['in_transit', 'out_for_delivery'], 'in_transit'],
-    ['returning without shipping back first', ['in_transit', 'returning'], 'delivered'],
-  ])('refuses %s', (_label, path, to) => {
-    expect(() => at(...path).advance(to, T2, T2)).toThrow(
-      expect.objectContaining({ kind: 'business_rule', code: 'SHIPMENT_INVALID_TRANSITION' }),
-    );
+  // Forward moves, including skipped steps, are allowed; every other pair is refused.
+  it.each<[ShipmentStatus, ProgressStatus[], ProgressStatus[]]>([
+    ['dispatched', [], PROGRESS_STATUSES],
+    [
+      'in_transit',
+      ['in_transit'],
+      ['out_for_delivery', 'delivered', 'returning', 'returned', 'lost'],
+    ],
+    ['out_for_delivery', ['out_for_delivery'], ['delivered', 'returning', 'returned']],
+    ['returning', ['returning'], ['returned']],
+  ])('from %s moves only forward', (from, path, allowed) => {
+    for (const to of PROGRESS_STATUSES) {
+      const shipment = at(...path);
+      expect(shipment.status).toBe(from);
+      if (allowed.includes(to)) {
+        shipment.advance(to, T2, T2);
+        expect(shipment.status).toBe(to);
+      } else {
+        expect(() => shipment.advance(to, T2, T2)).toThrow(
+          expect.objectContaining({ kind: 'business_rule', code: 'SHIPMENT_INVALID_TRANSITION' }),
+        );
+        expect(shipment.status).toBe(from);
+      }
+    }
+  });
+
+  it('records deliveredAt when delivery is the first report after dispatch', () => {
+    const shipment = dispatched();
+    shipment.advance('delivered', T1, T2);
+
+    expect(shipment.snapshot()).toMatchObject({ status: 'delivered', deliveredAt: T1 });
   });
 
   it('refuses to progress a shipment that was not dispatched', () => {
@@ -151,14 +181,7 @@ describe('Shipment.advance', () => {
         lost: ['in_transit', 'lost'],
       };
       const shipment = at(...(paths[final] as ProgressStatus[]));
-      for (const to of [
-        'in_transit',
-        'out_for_delivery',
-        'delivered',
-        'returning',
-        'returned',
-        'lost',
-      ] as const) {
+      for (const to of PROGRESS_STATUSES) {
         expect(() => shipment.advance(to, T2, T2)).toThrow(
           expect.objectContaining({ code: 'SHIPMENT_INVALID_TRANSITION' }),
         );
