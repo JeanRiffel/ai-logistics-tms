@@ -2,7 +2,11 @@ import {
   CarrierSchema,
   HealthCheckResponseSchema,
   ListCarriersResponseSchema,
+  ListOrdersResponseSchema,
+  OrderSchema,
   type CreateCarrierRequest,
+  type CreateOrderRequest,
+  type Order,
   type UpdateCarrierRequest,
 } from '@tms/shared';
 import { createHttpClient, type HttpClientOptions } from './http-client.js';
@@ -17,7 +21,15 @@ export interface ListCarriersParams {
   offset?: number | undefined;
 }
 
+/** Query of `GET /api/v1/orders`. */
+export interface ListOrdersParams {
+  status?: Order['status'] | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
+}
+
 const CARRIERS = '/api/v1/carriers';
+const ORDERS = '/api/v1/orders';
 
 /**
  * Entry point for consumers. Resources are grouped by API module (e.g. `client.carriers.list()`);
@@ -28,6 +40,17 @@ export function createApiClient(options: ApiClientOptions) {
   const withSignal = (signal: AbortSignal | undefined) => (signal ? { signal } : {});
 
   return {
+    orders: {
+      list: ({ status, limit, offset }: ListOrdersParams = {}, signal?: AbortSignal) =>
+        http.request('GET', ORDERS, ListOrdersResponseSchema, {
+          query: { status, limit, offset },
+          ...withSignal(signal),
+        }),
+      get: (id: string, signal?: AbortSignal) =>
+        http.request('GET', `${ORDERS}/${pathSegment(id)}`, OrderSchema, withSignal(signal)),
+      create: (body: CreateOrderRequest, signal?: AbortSignal) =>
+        http.request('POST', ORDERS, OrderSchema, { body, ...withSignal(signal) }),
+    },
     carriers: {
       list: ({ active, limit, offset }: ListCarriersParams = {}, signal?: AbortSignal) =>
         http.request('GET', CARRIERS, ListCarriersResponseSchema, {

@@ -4,8 +4,8 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { Pagination } from '@/components/list/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatCnpj } from '@/lib/format';
 import { hrefWith, type SearchParams } from '@/lib/url-state';
-import { formatCnpj } from './format';
 
 const PATHNAME = '/carriers';
 
