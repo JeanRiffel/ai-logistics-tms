@@ -37,6 +37,8 @@ export interface HttpClient {
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
+/** Set by the API on every response; also repeated inside its error envelope. */
+const REQUEST_ID_HEADER = 'x-request-id';
 
 export function createHttpClient(options: HttpClientOptions): HttpClient {
   const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -63,8 +65,11 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         : timeoutSignal;
 
       let response: Response;
+      let payload: unknown;
       try {
         response = await fetchImpl(url, { method, headers, body, signal });
+        // Inside the `try`: the connection can drop or time out while the body is being read.
+        payload = await readJson(response);
       } catch (cause) {
         // The message never includes the URL (it may carry internal hosts or credentials).
         // Diagnostics stay available server-side through `cause`.
@@ -79,7 +84,6 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         );
       }
 
-      const payload = await readJson(response);
       const accepted = response.ok || requestOptions.acceptStatuses?.includes(response.status);
 
       if (!accepted) {
@@ -91,6 +95,7 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         throw new ApiClientError(`Response from ${method} ${path} does not match the contract`, {
           status: response.status,
           code: ClientErrorCode.InvalidResponse,
+          requestId: response.headers.get(REQUEST_ID_HEADER) ?? undefined,
           cause: parsed.error,
         });
       }
@@ -119,13 +124,29 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 function toApiClientError(response: Response, payload: unknown): ApiClientError {
+  const diagnostics = {
+    status: response.status,
+    requestId: response.headers.get(REQUEST_ID_HEADER) ?? undefined,
+    retryAfterSeconds: parseRetryAfter(response.headers.get('retry-after')),
+  };
   const parsed = ApiErrorResponseSchema.safeParse(payload);
   if (parsed.success) {
     const { code, message, details, requestId } = parsed.data.error;
-    return new ApiClientError(message, { status: response.status, code, details, requestId });
+    return new ApiClientError(message, {
+      ...diagnostics,
+      code,
+      details,
+      requestId: requestId ?? diagnostics.requestId,
+    });
   }
+  // Not the API's envelope, e.g. an HTML page from a proxy in front of it.
   return new ApiClientError(`Unexpected HTTP ${response.status} response`, {
-    status: response.status,
+    ...diagnostics,
     code: ClientErrorCode.UnexpectedStatus,
   });
+}
+
+/** Only the delay-in-seconds form, which is what the API sends; an HTTP date is ignored. */
+function parseRetryAfter(value: string | null): number | undefined {
+  return value !== null && /^\d+$/.test(value) ? Number(value) : undefined;
 }
