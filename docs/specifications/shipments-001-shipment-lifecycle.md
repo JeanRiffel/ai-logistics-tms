@@ -70,7 +70,10 @@ ORDER_NOT_SHIPPABLE`), e.g. not after the order was cancelled; the shipment stay
    neither is, so a failed dispatch can be sent again. If the order changes while the dispatch is
    writing, the answer is `409 CONCURRENT_MODIFICATION` or `422 ORDER_NOT_READY_TO_SHIP` and the
    shipment stays `created`.
-6. Timestamps are monotonic: a shipment cannot progress to a time before its dispatch.
+6. Carrier progress carries the time the carrier says it happened (`occurredAt`). `deliveredAt` is
+   that time; `updatedAt` stays the platform's clock. Timestamps are monotonic: a report dated before
+   `dispatchedAt` (the moment dispatch was recorded here) is refused with
+   `SHIPMENT_EVENT_BEFORE_DISPATCH` and the shipment does not change.
 7. Cancelling a `created` shipment leaves the order `ready_to_ship`; nothing is sent to Orders.
 8. Cancelling the order cancels its `created` shipment in the same transaction
    (`ShipmentsApi.cancelForOrder`): both are stored or neither is.

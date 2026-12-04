@@ -139,6 +139,8 @@ proof of delivery.
 | ---------------------------------------------- | ---------------------------------------------------------------------------- |
 | Duplicate event                                | Ignored silently; counted for diagnostics.                                   |
 | Out-of-order event                             | Stored in timeline order; status changes only if it is the latest and valid. |
+| Informational event (e.g. failed attempt)      | Stored; does not change the status nor count as the latest report.           |
+| Event dated before the dispatch was recorded   | Stored; the status is not changed.                                           |
 | Event dated in the future (over 5 min skew)    | Stored; never changes the status nor counts as the latest event.             |
 | Unknown carrier status                         | Stored raw with normalized status _unknown_; flagged for mapping review.     |
 | Invalid transition (e.g. back from delivered)  | Event is stored but the status is not changed; flagged as an inconsistency.  |

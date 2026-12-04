@@ -1,5 +1,5 @@
 import { ApplicationError } from '../../../shared/errors/application-error.js';
-import { invalidTransition } from './shipment-errors.js';
+import { eventBeforeDispatch, invalidTransition } from './shipment-errors.js';
 
 export type ShipmentStatus =
   | 'created'
@@ -148,15 +148,18 @@ export class Shipment {
     };
   }
 
-  /** Follows the carrier's progress after dispatch. `deliveredAt` is set only on `delivered`. */
-  advance(to: ProgressStatus, now: Date): void {
+  /**
+   * Follows the carrier's progress after dispatch. `occurredAt` is when the carrier says it
+   * happened; it becomes `deliveredAt` (set only on `delivered`) and cannot precede the dispatch.
+   * `now` is when the platform applied it.
+   */
+  advance(to: ProgressStatus, occurredAt: Date, now: Date): void {
     this.assertCanBecome(to);
-    const dispatchedAt = this.props.dispatchedAt as Date;
-    if (now < dispatchedAt) invalid('now', 'A shipment cannot progress before it was dispatched');
+    if (occurredAt < (this.props.dispatchedAt as Date)) throw eventBeforeDispatch();
     this.props = {
       ...this.props,
       status: to,
-      deliveredAt: to === 'delivered' ? now : null,
+      deliveredAt: to === 'delivered' ? occurredAt : null,
       updatedAt: now,
     };
   }

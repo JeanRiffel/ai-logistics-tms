@@ -14,7 +14,7 @@ function dispatched(): Shipment {
 /** A shipment walked along a path of progress statuses starting from `dispatched`. */
 function at(...path: ProgressStatus[]): Shipment {
   const shipment = dispatched();
-  path.forEach((status) => shipment.advance(status, T1));
+  path.forEach((status) => shipment.advance(status, T1, T1));
   return shipment;
 }
 
@@ -100,7 +100,7 @@ describe('Shipment.advance', () => {
     const shipment = at('in_transit', 'out_for_delivery');
     expect(shipment.snapshot().deliveredAt).toBeNull();
 
-    shipment.advance('delivered', T2);
+    shipment.advance('delivered', T2, T2);
     expect(shipment.snapshot()).toMatchObject({ deliveredAt: T2, updatedAt: T2 });
     expect(at('in_transit', 'lost').snapshot().deliveredAt).toBeNull();
   });
@@ -112,23 +112,34 @@ describe('Shipment.advance', () => {
     ['going back to in_transit', ['in_transit', 'out_for_delivery'], 'in_transit'],
     ['returning without shipping back first', ['in_transit', 'returning'], 'delivered'],
   ])('refuses %s', (_label, path, to) => {
-    expect(() => at(...path).advance(to, T2)).toThrow(
+    expect(() => at(...path).advance(to, T2, T2)).toThrow(
       expect.objectContaining({ kind: 'business_rule', code: 'SHIPMENT_INVALID_TRANSITION' }),
     );
   });
 
   it('refuses to progress a shipment that was not dispatched', () => {
-    expect(() => Shipment.create(shipmentInput()).advance('in_transit', T1)).toThrow(
+    expect(() => Shipment.create(shipmentInput()).advance('in_transit', T1, T1)).toThrow(
       expect.objectContaining({ code: 'SHIPMENT_INVALID_TRANSITION' }),
     );
   });
 
-  it('keeps timestamps monotonic', () => {
+  it('takes deliveredAt from the carrier time and updatedAt from the platform time', () => {
+    const shipment = at('in_transit', 'out_for_delivery');
+    shipment.advance('delivered', T1, T2);
+
+    expect(shipment.snapshot()).toMatchObject({ deliveredAt: T1, updatedAt: T2 });
+  });
+
+  it('keeps timestamps monotonic: nothing happens before the dispatch', () => {
     const shipment = Shipment.create(shipmentInput());
     shipment.dispatch('TRK-1', T1);
-    expect(() => shipment.advance('in_transit', T0)).toThrow(
-      expect.objectContaining({ kind: 'validation' }),
+
+    expect(() => shipment.advance('in_transit', T0, T2)).toThrow(
+      expect.objectContaining({ kind: 'business_rule', code: 'SHIPMENT_EVENT_BEFORE_DISPATCH' }),
     );
+    expect(shipment.status).toBe('dispatched');
+    shipment.advance('in_transit', T1, T2);
+    expect(shipment.status).toBe('in_transit');
   });
 
   it.each<ProgressStatus>(['delivered', 'returned', 'lost'])(
@@ -148,7 +159,7 @@ describe('Shipment.advance', () => {
         'returned',
         'lost',
       ] as const) {
-        expect(() => shipment.advance(to, T2)).toThrow(
+        expect(() => shipment.advance(to, T2, T2)).toThrow(
           expect.objectContaining({ code: 'SHIPMENT_INVALID_TRANSITION' }),
         );
       }

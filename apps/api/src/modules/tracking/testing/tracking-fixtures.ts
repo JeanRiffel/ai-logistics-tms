@@ -48,6 +48,8 @@ export function eventInput(overrides: Partial<TrackingEventInput> = {}): Trackin
 /** Fake of the public Shipments API that follows its transition rules closely enough for tests. */
 export class FakeShipments {
   readonly advanced: { id: string; to: ProgressStatus }[] = [];
+  /** The carrier time handed over with each applied move, in the same order as `advanced`. */
+  readonly advancedAt: Date[] = [];
   private readonly byId = new Map<string, ShipmentSummary>();
 
   constructor(shipments: ShipmentSummary[] = [shipmentSummary()]) {
@@ -63,7 +65,7 @@ export class FakeShipments {
       ) ?? null,
     );
 
-  advanceShipment = (id: string, to: ProgressStatus) => {
+  advanceShipment = (id: string, to: ProgressStatus, occurredAt: Date) => {
     const shipment = this.byId.get(id);
     const allowed: Record<string, string[]> = {
       dispatched: ['in_transit'],
@@ -78,6 +80,7 @@ export class FakeShipments {
     }
     this.byId.set(id, { ...shipment, status: to });
     this.advanced.push({ id, to });
+    this.advancedAt.push(occurredAt);
     return Promise.resolve();
   };
 }

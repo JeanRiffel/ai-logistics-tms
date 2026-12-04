@@ -38,10 +38,12 @@ export interface ShipmentsApi {
   findShipment(id: string): Promise<ShipmentSummary | null>;
   /**
    * Moves a dispatched shipment along the carrier's progress (`in_transit`, `out_for_delivery`,
-   * `delivered`, `returning`, `returned`, `lost`). Throws `NotFoundError`, or a business rule
-   * error `SHIPMENT_INVALID_TRANSITION` when the move is not allowed from the current status.
+   * `delivered`, `returning`, `returned`, `lost`), at the carrier's `occurredAt`. Throws
+   * `NotFoundError`, or a business rule error: `SHIPMENT_INVALID_TRANSITION` when the move is not
+   * allowed from the current status, `SHIPMENT_EVENT_BEFORE_DISPATCH` when `occurredAt` precedes
+   * the dispatch.
    */
-  advanceShipment(id: string, to: ProgressStatus): Promise<void>;
+  advanceShipment(id: string, to: ProgressStatus, occurredAt: Date): Promise<void>;
   /** Resolves a shipment by the carrier's tracking code, or `null` when none matches. */
   findShipmentByTrackingCode(
     carrierId: string,
@@ -85,7 +87,7 @@ export function createShipmentsApi(options: ShipmentsModuleOptions): ShipmentsAp
       const shipment = await deps.shipments.findById(id);
       return shipment ? summarize(shipment) : null;
     },
-    advanceShipment: (id, to) => useCases.advanceShipment({ id, to }),
+    advanceShipment: (id, to, occurredAt) => useCases.advanceShipment({ id, to, occurredAt }),
     cancelForOrder: useCases.cancelShipmentOfOrder,
     async findShipmentByTrackingCode(carrierId, trackingCode) {
       const shipment = await deps.shipments.findByTrackingCode(carrierId, trackingCode);
