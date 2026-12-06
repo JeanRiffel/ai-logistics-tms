@@ -8,6 +8,9 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
+# Local AI session handoff (see docs/engineering/session-handoff-protocol.md)
+/HANDOFF.md
+
 # Tooling
 .turbo/
 coverage/
