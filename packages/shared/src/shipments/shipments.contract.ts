@@ -75,4 +75,6 @@ export const ListShipmentsResponseSchema = z.object({
 });
 
 export type Shipment = z.infer<typeof ShipmentSchema>;
+export type CreateShipmentRequest = z.infer<typeof CreateShipmentRequestSchema>;
+export type DispatchShipmentRequest = z.infer<typeof DispatchShipmentRequestSchema>;
 export type ListShipmentsResponse = z.infer<typeof ListShipmentsResponseSchema>;

@@ -4,15 +4,20 @@ import {
   ListCarriersResponseSchema,
   ListOrdersResponseSchema,
   ListQuotationsResponseSchema,
+  ListShipmentsResponseSchema,
   OrderSchema,
   QuotationSchema,
+  ShipmentSchema,
   type CreateCarrierRequest,
   type CreateOrderRequest,
   type CreateQuotationRequest,
+  type CreateShipmentRequest,
+  type DispatchShipmentRequest,
   type Order,
   type Quotation,
   type QuoteRanking,
   type SelectQuoteRequest,
+  type Shipment,
   type UpdateCarrierRequest,
 } from '@tms/shared';
 import { createHttpClient, type HttpClientOptions } from './http-client.js';
@@ -42,9 +47,18 @@ export interface ListQuotationsParams {
   offset?: number | undefined;
 }
 
+/** Query of `GET /api/v1/shipments`. */
+export interface ListShipmentsParams {
+  orderId?: string | undefined;
+  status?: Shipment['status'] | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
+}
+
 const CARRIERS = '/api/v1/carriers';
 const ORDERS = '/api/v1/orders';
 const QUOTATIONS = '/api/v1/quotations';
+const SHIPMENTS = '/api/v1/shipments';
 
 /**
  * Entry point for consumers. Resources are grouped by API module (e.g. `client.carriers.list()`);
@@ -97,6 +111,22 @@ export function createApiClient(options: ApiClientOptions) {
         http.request('POST', QUOTATIONS, QuotationSchema, { body, ...withSignal(signal) }),
       select: (id: string, body: SelectQuoteRequest, signal?: AbortSignal) =>
         http.request('POST', `${QUOTATIONS}/${pathSegment(id)}/select`, QuotationSchema, {
+          body,
+          ...withSignal(signal),
+        }),
+    },
+    shipments: {
+      list: ({ orderId, status, limit, offset }: ListShipmentsParams = {}, signal?: AbortSignal) =>
+        http.request('GET', SHIPMENTS, ListShipmentsResponseSchema, {
+          query: { orderId, status, limit, offset },
+          ...withSignal(signal),
+        }),
+      get: (id: string, signal?: AbortSignal) =>
+        http.request('GET', `${SHIPMENTS}/${pathSegment(id)}`, ShipmentSchema, withSignal(signal)),
+      create: (body: CreateShipmentRequest, signal?: AbortSignal) =>
+        http.request('POST', SHIPMENTS, ShipmentSchema, { body, ...withSignal(signal) }),
+      dispatch: (id: string, body: DispatchShipmentRequest, signal?: AbortSignal) =>
+        http.request('POST', `${SHIPMENTS}/${pathSegment(id)}/dispatch`, ShipmentSchema, {
           body,
           ...withSignal(signal),
         }),

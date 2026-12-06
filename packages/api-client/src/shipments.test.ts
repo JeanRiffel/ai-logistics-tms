@@ -1,0 +1,88 @@
+import type { Shipment } from '@tms/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { createApiClient } from './index.js';
+
+const ID = '3f0c8a54-6a53-4a9b-9a1e-0d8f3f9a2b10';
+const shipment: Shipment = {
+  id: ID,
+  orderId: ID,
+  quotationId: ID,
+  quoteId: ID,
+  status: 'created',
+  carrier: { id: ID, name: 'Carrier', serviceCode: 'standard', serviceName: 'Standard' },
+  parcel: { weightGrams: 900, lengthMm: 230, widthMm: 160, heightMm: 40 },
+  destination: {
+    recipientName: 'Maria Souza',
+    street: 'Avenida Paulista',
+    number: '1000',
+    complement: null,
+    district: 'Bela Vista',
+    city: 'São Paulo',
+    state: 'SP',
+    cep: '01310100',
+  },
+  agreedPriceCents: 2590,
+  promisedBy: '2026-01-15T12:00:00.000Z',
+  trackingCode: null,
+  dispatchedAt: null,
+  deliveredAt: null,
+  createdAt: '2026-01-10T12:00:00.000Z',
+  updatedAt: '2026-01-10T12:00:00.000Z',
+};
+const BASE = 'http://api.test/api/v1/shipments';
+
+function respond(body: unknown, status = 200) {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  return { fetch, client: createApiClient({ baseUrl: 'http://api.test', fetch }) };
+}
+
+describe('shipments resource', () => {
+  it('lists with the given filters', async () => {
+    const page = { items: [shipment], total: 1, limit: 20, offset: 0 };
+    const { fetch, client } = respond(page);
+
+    await expect(client.shipments.list({ orderId: ID, status: 'created' })).resolves.toEqual(page);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE}?orderId=${ID}&status=created`);
+  });
+
+  it('gets one shipment', async () => {
+    const { fetch, client } = respond(shipment);
+
+    await expect(client.shipments.get(ID)).resolves.toEqual(shipment);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE}/${ID}`);
+  });
+
+  it('creates a shipment from a quotation', async () => {
+    const { fetch, client } = respond(shipment, 201);
+
+    await client.shipments.create({ quotationId: ID });
+
+    expect(fetch.mock.calls[0]?.[0]).toBe(BASE);
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ quotationId: ID }),
+    });
+  });
+
+  it('dispatches with the tracking code', async () => {
+    const dispatched = { ...shipment, status: 'dispatched', trackingCode: 'BR123' };
+    const { fetch, client } = respond(dispatched);
+
+    await expect(client.shipments.dispatch(ID, { trackingCode: 'BR123' })).resolves.toEqual(
+      dispatched,
+    );
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE}/${ID}/dispatch`);
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ trackingCode: 'BR123' }),
+    });
+  });
+
+  it('rejects a response that breaks the contract', async () => {
+    const { client } = respond({ ...shipment, status: 'flying' });
+
+    await expect(client.shipments.get(ID)).rejects.toThrow();
+  });
+});
