@@ -14,6 +14,7 @@ the linked docs — read them before structural changes.
   [docs/architecture/frontend-integration.md](docs/architecture/frontend-integration.md)
 - AI assistant design: [docs/architecture/ai-assistant-architecture.md](docs/architecture/ai-assistant-architecture.md)
 - Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
+- Session handoff between agents: [docs/engineering/session-handoff-protocol.md](docs/engineering/session-handoff-protocol.md)
 
 ## Product
 
@@ -117,6 +118,28 @@ Schema changes must include the generated migration — CI fails otherwise. `db:
 - Update `docs/architecture/architecture.md` when structure, boundaries or cross-cutting behavior
   change. Feature specs go in `docs/specifications/`, domain models/glossary in `docs/domain/`.
 - Keep this file current when conventions change; keep it concise.
+
+## Session handoff (see [protocol](docs/engineering/session-handoff-protocol.md))
+
+`HANDOFF.md` (repository root) is the transferable state of the work in flight, written by the previous
+session (any agent). It is a **local, temporary snapshot: Git-ignored, never committed**; it exists only
+in the working copy where the previous session ran. If it is absent, there is no handoff to read — start
+from the repository, the task and the user. Structure: [HANDOFF_TEMPLATE.md](HANDOFF_TEMPLATE.md). Applies to substantial
+work; skip it for trivial one-off tasks.
+
+- **Start (continuing existing work):** read HANDOFF.md, then run `git branch --show-current` and
+  `git status`. Check its claims against the repository (branch, latest commit, files, diff).
+  Do not trust it blindly: the repository wins; report differences to the user and re-run the
+  validations you rely on. If it concerns another task than the one requested, ask first.
+- **During:** follow existing decisions (ADRs, specs, handoff). Update HANDOFF.md at milestones
+  (feature slice done, decision taken, blocker found). Never put session notes in permanent docs;
+  lasting decisions go to an ADR.
+- **End (substantial work):** overwrite HANDOFF.md from the template: real Git state, completed and
+  incomplete work, validation with exact commands and outcomes (`not run` when not run — never claim
+  a pass you did not execute), exact next steps. Tag claims `[verified]`, `[assumed]`,
+  `[needs human]`. No secrets, no conversation history.
+- Writing a handoff does **not** authorize committing, pushing, merging or opening a pull request.
+  Never force-add `HANDOFF.md` (`git add -f`).
 
 ## Git (mandatory — see [CONTRIBUTING.md](CONTRIBUTING.md))
 
