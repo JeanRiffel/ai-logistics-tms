@@ -48,6 +48,9 @@ export default async function OrderPage({
                 <Link href={`/freight?orderId=${result.data.id}`} className="text-sm underline">
                   Quotations of this order
                 </Link>
+                <Link href={`/shipments?orderId=${result.data.id}`} className="text-sm underline">
+                  Shipments of this order
+                </Link>
               </div>
             }
           />

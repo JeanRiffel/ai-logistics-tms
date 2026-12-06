@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '@/components/feedback/error-state';
 import { FilterLinks } from '@/components/list/filter-links';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CreateShipmentForm } from '@/features/shipments/create-shipment-form';
 import { QuoteComparison } from '@/features/freight/quote-comparison';
 import { RequestQuotationForm } from '@/features/freight/request-quotation-form';
 import { QuotationStatusBadge } from '@/features/freight/status';
@@ -66,6 +67,17 @@ export default async function QuotationPage({
           </p>
           {(result.data.status === 'expired' || result.data.status === 'no_quote') && (
             <RequestQuotationForm orderId={result.data.orderId} label="Request a new quotation" />
+          )}
+          {result.data.status === 'selected' && (
+            <div className="flex flex-wrap items-start gap-4">
+              <CreateShipmentForm quotationId={result.data.id} />
+              <Link
+                href={`/shipments?orderId=${result.data.orderId}`}
+                className="text-sm underline"
+              >
+                Shipments of this order
+              </Link>
+            </div>
           )}
           <Card>
             <CardHeader>
