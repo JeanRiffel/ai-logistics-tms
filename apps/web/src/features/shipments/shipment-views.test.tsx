@@ -57,6 +57,7 @@ describe('ShipmentDetails', () => {
     expect(html).toContain('Not dispatched');
     expect(html).toContain(`href="/orders/${createdShipment.orderId}"`);
     expect(html).toContain(`href="/freight/${createdShipment.quotationId}"`);
+    expect(html).toContain(`href="/shipments/${createdShipment.id}/tracking"`);
     expect(html).toContain('Avenida Paulista, 1000');
     expect(html).toContain('01310-100');
     expect(html).toContain('900 g');

@@ -86,3 +86,42 @@ describe('shipments resource', () => {
     await expect(client.shipments.get(ID)).rejects.toThrow();
   });
 });
+
+describe('tracking resource', () => {
+  it('gets the timeline of a shipment', async () => {
+    const timeline = {
+      shipmentId: ID,
+      shipmentStatus: 'dispatched',
+      trackingCode: 'BR1',
+      events: [],
+    };
+    const { fetch, client } = respond(timeline);
+
+    await expect(client.tracking.timeline(ID)).resolves.toEqual(timeline);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE}/${ID}/tracking`);
+  });
+
+  it('rejects an event whose status the contract does not know', async () => {
+    const event = {
+      id: ID,
+      shipmentId: ID,
+      carrierId: ID,
+      trackingCode: 'BR1',
+      carrierStatus: 'x',
+      normalizedStatus: 'teleported',
+      occurredAt: '2026-01-11T09:00:00.000Z',
+      recordedAt: '2026-01-11T09:00:00.000Z',
+      location: null,
+      source: 'mock',
+      rawReference: null,
+    };
+    const { client } = respond({
+      shipmentId: ID,
+      shipmentStatus: 'dispatched',
+      trackingCode: 'BR1',
+      events: [event],
+    });
+
+    await expect(client.tracking.timeline(ID)).rejects.toThrow();
+  });
+});

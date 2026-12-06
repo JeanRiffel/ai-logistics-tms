@@ -37,6 +37,10 @@ export function ShipmentDetails({
         ·{' '}
         <Link href={`/freight/${shipment.quotationId}`} className="underline">
           View quotation
+        </Link>{' '}
+        ·{' '}
+        <Link href={`/shipments/${shipment.id}/tracking`} className="underline">
+          Tracking timeline
         </Link>
       </p>
       {actions}
