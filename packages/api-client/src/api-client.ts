@@ -8,6 +8,7 @@ import {
   OrderSchema,
   QuotationSchema,
   ShipmentSchema,
+  TrackingTimelineSchema,
   type CreateCarrierRequest,
   type CreateOrderRequest,
   type CreateQuotationRequest,
@@ -130,6 +131,16 @@ export function createApiClient(options: ApiClientOptions) {
           body,
           ...withSignal(signal),
         }),
+    },
+    tracking: {
+      /** Events oldest first, as the API orders them. Ingestion is not exposed to the web app. */
+      timeline: (shipmentId: string, signal?: AbortSignal) =>
+        http.request(
+          'GET',
+          `${SHIPMENTS}/${pathSegment(shipmentId)}/tracking`,
+          TrackingTimelineSchema,
+          withSignal(signal),
+        ),
     },
     health: {
       /** Returns the health report. A degraded API answers `503` but still returns the report. */

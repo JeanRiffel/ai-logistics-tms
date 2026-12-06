@@ -32,7 +32,7 @@ client, and no API URL outside `lib/config/env.ts`.
 
 ## 2. Adding a resource to the API client
 
-The client has `health`, `carriers`, `orders`, `quotations` and `shipments`. A module adds its resource with its first screen, in
+The client has `health`, `carriers`, `orders`, `quotations`, `shipments` and `tracking` (the timeline only). A module adds its resource with its first screen, in
 `packages/api-client/src/api-client.ts`, with a test:
 
 ```ts
