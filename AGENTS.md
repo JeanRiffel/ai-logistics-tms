@@ -15,5 +15,9 @@ Pay particular attention to:
   [HANDOFF_TEMPLATE.md](HANDOFF_TEMPLATE.md). See CLAUDE.md, section "Session handoff", and
   [docs/engineering/session-handoff-protocol.md](docs/engineering/session-handoff-protocol.md).
 
+- **Execution runs:** if `.agent/run.json` exists, see
+  [docs/engineering/autonomous-execution-protocol.md](docs/engineering/autonomous-execution-protocol.md)
+  and do not work on a run you were not asked to continue.
+
 Tool-specific notes belong in this file only if they do not exist in CLAUDE.md. `apps/web/AGENTS.md`
 is a separate, framework-generated file for the Next.js app.

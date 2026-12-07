@@ -11,6 +11,7 @@ change a decision, write a new ADR that supersedes the old one and update the ol
 | [ADR-004](ADR-004-ai-assistant-as-application-orchestrator.md) | AI assistant as application orchestrator | Accepted |
 | [ADR-005](ADR-005-atomic-shipment-dispatch.md)                 | Atomic shipment dispatch                 | Accepted |
 | [ADR-006](ADR-006-cancel-open-shipment-with-order.md)          | Cancel the open shipment with its order  | Accepted |
+| [ADR-007](ADR-007-autonomous-task-execution.md)                | Autonomous task execution protocol       | Proposed |
 
 ## Template
 
