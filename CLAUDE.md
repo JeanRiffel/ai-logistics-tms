@@ -9,12 +9,14 @@ the linked docs — read them before structural changes.
   [ADR-003 Shared local PostgreSQL](docs/architecture/decisions/ADR-003-shared-local-postgresql.md),
   [ADR-004 AI assistant as orchestrator](docs/architecture/decisions/ADR-004-ai-assistant-as-application-orchestrator.md),
   [ADR-005 Atomic shipment dispatch](docs/architecture/decisions/ADR-005-atomic-shipment-dispatch.md),
-  [ADR-006 Cancel open shipment with order](docs/architecture/decisions/ADR-006-cancel-open-shipment-with-order.md)
+  [ADR-006 Cancel open shipment with order](docs/architecture/decisions/ADR-006-cancel-open-shipment-with-order.md),
+  [ADR-007 Autonomous task execution](docs/architecture/decisions/ADR-007-autonomous-task-execution.md)
 - Frontend data, errors, forms and lists:
   [docs/architecture/frontend-integration.md](docs/architecture/frontend-integration.md)
 - AI assistant design: [docs/architecture/ai-assistant-architecture.md](docs/architecture/ai-assistant-architecture.md)
 - Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
 - Session handoff between agents: [docs/engineering/session-handoff-protocol.md](docs/engineering/session-handoff-protocol.md)
+- Autonomous execution of Trello cards: [docs/engineering/autonomous-execution-protocol.md](docs/engineering/autonomous-execution-protocol.md)
 
 ## Product
 
@@ -46,6 +48,8 @@ apps/web/src/                   Next.js App Router; lib/api/server.ts = API clie
 packages/shared                 HTTP contracts only
 packages/api-client             typed client
 packages/config                 tsconfig + ESLint presets
+tools/agent/                    execution protocol: run state CLI and Claude Code hooks
+.claude/                        project skills and hook registration
 ```
 
 ## Module boundaries (lint-enforced — do not disable rules to get around them)
@@ -103,6 +107,7 @@ pnpm db:provision                              # create tms role/database in the
 pnpm db:generate                               # migration from module schema changes (commit it)
 pnpm db:migrate                                # apply migrations
 pnpm db:seed                                   # demo data into an empty database (apps/api/src/seed)
+pnpm test:agent                                # tests of tools/agent (execution protocol)
 pnpm --filter @tms/api test:watch              # single workspace
 ```
 
@@ -141,6 +146,13 @@ work; skip it for trivial one-off tasks.
 - Writing a handoff does **not** authorize committing, pushing, merging or opening a pull request.
   Never force-add `HANDOFF.md` (`git add -f`).
 
+## Autonomous execution (see [protocol](docs/engineering/autonomous-execution-protocol.md))
+
+- Only the user starts a run (`/run-ready-cards`). It authorizes commit, push and pull request for the
+  selected cards only; merging and moving cards to Done always need the user.
+- Change `.agent/` only through `node tools/agent/cli.mjs`. Do not work on a run owned by another
+  session, and do not resume one unless asked.
+
 ## Git (mandatory — see [CONTRIBUTING.md](CONTRIBUTING.md))
 
 - **Never change `main` directly.** Every change — code, docs, config, however small — goes on a
@@ -150,5 +162,6 @@ work; skip it for trivial one-off tasks.
   the task's branch first (`git switch -c <type>/<name>`).
 - `.githooks/` (enabled by `pnpm install`) rejects commits on `main` and pushes to `main`. Never
   bypass it with `--no-verify`, and never force-push to `main`.
-- Do not commit, push or open pull requests unless asked; never merge a pull request unless asked.
+- Do not commit, push or open pull requests unless asked (starting an execution run counts as asking,
+  within its limits); never merge a pull request unless asked.
   Conventional Commit messages. Never commit `.env` files.
