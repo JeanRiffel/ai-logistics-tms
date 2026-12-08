@@ -92,18 +92,18 @@ blocker stops it. When only blocked cards remain, the run is `waiting_human`.
 
 ## 7. Continuity: what each mechanism really does
 
-| Mechanism                    | What it does here                                                                                                                  | What it does **not** do                                 |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Compaction                   | Same session continues with a summary. PreCompact snapshots the state; SessionStart (`compact`) re-injects it and says to continue | Start a session                                         |
-| `--resume` / `--continue`    | Reopens an earlier conversation                                                                                                    | Happen by itself                                        |
-| SessionStart hook            | Tells any new session that a run exists, its state and who owns it                                                                 | Start a session, or make it work on the run             |
-| Stop hook                    | One reminder per turn if the owner stops with work left                                                                            | Keep a session alive after errors, limits or interrupts |
-| SessionEnd hook              | Releases ownership, snapshots state                                                                                                | Start the next session                                  |
-| Execution Runner (not built) | Would start the next session                                                                                                       | —                                                       |
+| Mechanism                 | What it does here                                                                                                                  | What it does **not** do                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Compaction                | Same session continues with a summary. PreCompact snapshots the state; SessionStart (`compact`) re-injects it and says to continue | Start a session                                         |
+| `--resume` / `--continue` | Reopens an earlier conversation                                                                                                    | Happen by itself                                        |
+| SessionStart hook         | Tells any new session that a run exists, its state and who owns it                                                                 | Start a session, or make it work on the run             |
+| Stop hook                 | One reminder per turn if the owner stops with work left                                                                            | Keep a session alive after errors, limits or interrupts |
+| SessionEnd hook           | Releases ownership, snapshots state                                                                                                | Start the next session                                  |
+| Execution Runner          | Starts the next session when the user runs it ([details](autonomous-execution-runner-proposal.md))                                 | Start by itself; not yet tried with real sessions       |
 
 **Recovery is automatic; starting is not.** A new session receives the state without anyone running
-`/clear` or `/compact`, but somebody (the user today, the runner later) has to open it and ask it to
-continue. Automatic compaction needs no action from the user.
+`/clear` or `/compact`, but somebody (the user, or the runner the user started) has to open it and ask
+it to continue. Automatic compaction needs no action from the user.
 
 A session that did not start the run is told not to work on it unless asked, so an unrelated question
 never resumes autonomous work.
@@ -154,7 +154,10 @@ compaction; the hooks inside the VS Code extension UI; Trello writes in headless
 
 ## 10. Limitations
 
-- **No unattended continuation.** It needs the [Execution Runner](autonomous-execution-runner-proposal.md).
+- **Unattended continuation is untried.** The [Execution Runner](autonomous-execution-runner-proposal.md)
+  has only been tested with fake sessions.
+- **Runner sessions are guarded separately**
+  ([details](autonomous-execution-runner-proposal.md)); the rules above are for interactive runs.
 - **Permissions are unchanged.** An interactive run still shows the permission prompts of the chosen
   permission mode; each one pauses the work until answered.
 - **Evidence is self-reported.** The tool checks that results were recorded, not that the commands ran

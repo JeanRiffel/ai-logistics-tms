@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { RUNNER_MARK, runnerRefusal } from './policy.mjs';
 import { isUnfinished, nextAction } from './state.mjs';
 import * as store from './store.mjs';
 
@@ -88,9 +89,28 @@ function describe(run, input, mine) {
   return lines.join('\n');
 }
 
+const deny = (reason) => ({
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'deny',
+    permissionDecisionReason: reason,
+  },
+});
+
 export function handle(input, { env = process.env, now = new Date().toISOString() } = {}) {
   const dir = store.projectDir(env);
   const event = input.hook_event_name;
+  // A runner session is guarded before the run state is read: no state of the run lifts it.
+  if (event === 'PreToolUse' && env[RUNNER_MARK]) {
+    const config = store.loadConfig();
+    const reason = runnerRefusal(input.tool_name, input.tool_input, { dir, config });
+    return reason
+      ? deny(
+          `Runner session: ${reason}. Do not work around it; if the card needs it, block the card ` +
+            `with \`${CLI} block --kind external\`.`,
+        )
+      : null;
+  }
   const run = store.readRun(dir);
   const context = (text) => ({
     hookSpecificOutput: { hookEventName: event, additionalContext: text },
@@ -117,15 +137,10 @@ export function handle(input, { env = process.env, now = new Date().toISOString(
     if (run.status !== 'active') return null;
     const reason = forbiddenReason(input.tool_name, input.tool_input, run);
     if (!reason) return null;
-    return {
-      hookSpecificOutput: {
-        hookEventName: event,
-        permissionDecision: 'deny',
-        permissionDecisionReason:
-          `An execution run is active: ${reason} needs the user. Record it with ` +
-          `\`${CLI} block\` or pause the run first if the user asked for it.`,
-      },
-    };
+    return deny(
+      `An execution run is active: ${reason} needs the user. Record it with ` +
+        `\`${CLI} block\` or pause the run first if the user asked for it.`,
+    );
   }
 
   const persist = (change) =>
@@ -184,5 +199,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     }
   } catch (error) {
     process.stderr.write(`execution protocol hook failed: ${error.message}\n`);
+    // Unattended sessions fail closed. Every event gets this; only PreToolUse acts on it.
+    if (process.env[RUNNER_MARK]) {
+      process.stdout.write(JSON.stringify(deny('the guard of this runner session failed')));
+    }
   }
 }

@@ -7,7 +7,11 @@
       "review": "👀 Review",
       "done": "✅ Done"
     },
-    "authorizationLabel": "green"
+    "authorizationLabel": "green",
+    "listIds": {
+      "inProgress": "ari:cloud:trello::list/workspace/6a73dfc7e15733d84623fec1/6b0b3b58a86febaabc4f7784",
+      "review": "ari:cloud:trello::list/workspace/6a73dfc7e15733d84623fec1/6b0b3b591941cbea70ede59a"
+    }
   },
   "run": {
     "maxCards": 3,
@@ -36,6 +40,7 @@
       "Edit",
       "Write",
       "Skill",
+      "ToolSearch",
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
@@ -51,7 +56,17 @@
       "Bash(gh pr view *)",
       "Bash(gh pr list *)",
       "Bash(gh pr checks *)",
-      "Bash(pnpm *)",
+      "Bash(pnpm lint *)",
+      "Bash(pnpm typecheck *)",
+      "Bash(pnpm test *)",
+      "Bash(pnpm build *)",
+      "Bash(pnpm format *)",
+      "Bash(pnpm format:check *)",
+      "Bash(pnpm test:agent *)",
+      "Bash(pnpm db:generate *)",
+      "Bash(pnpm install *)",
+      "Bash(pnpm run *)",
+      "Bash(pnpm --filter *)",
       "Bash(node tools/agent/cli.mjs *)",
       "Bash(docker run -d --rm --name tms-e2e-pg *)",
       "Bash(docker exec tms-e2e-pg *)",
@@ -70,11 +85,19 @@
       "Bash(git commit --no-verify *)",
       "Bash(git push -u origin main *)",
       "Bash(pnpm dlx *)",
+      "Bash(pnpm exec *)",
+      "Monitor",
+      "CronCreate",
+      "RemoteTrigger",
+      "SendMessage",
+      "Edit(./.git/**)",
       "Edit(./.claude/**)",
       "Edit(./tools/agent/**)",
       "Edit(./.agent/run.json)",
       "Edit(./.agent/journal.jsonl)",
-      "Edit(./.githooks/**)"
+      "Edit(./.githooks/**)",
+      "Edit(./.agent/runner.jsonl)",
+      "Edit(./.agent/runner.pid)"
     ]
   }
 }
