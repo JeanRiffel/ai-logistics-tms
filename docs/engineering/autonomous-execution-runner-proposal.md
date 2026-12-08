@@ -1,6 +1,6 @@
 # Proposal: Autonomous Execution Runner
 
-**Status:** proposed, not implemented. Builds on the
+**Status:** in progress. Only the dry run of increment 1 is implemented. Builds on the
 [execution protocol](autonomous-execution-protocol.md).
 
 ## Goal
@@ -52,12 +52,34 @@ preflight ─▶ loop:
 2. Separate worktree, independent PR/CI verification, cost limits.
 3. Several cards, notifications, optional timer.
 
-## Decisions needed before building
+## Decisions
 
-1. Permission model: the exact allow list (Git, `gh`, `pnpm`, Docker for disposable databases, Trello).
-2. Budget per session and per run, and the model.
-3. Whether web cards may go to Review without the browser check done today by hand.
-4. Manual trigger only, or scheduled.
+Approved by the user on 2026-12-08:
+
+1. Explicit allow list (Git, `gh`, `pnpm`, Docker for the disposable database, Trello); never
+   `bypassPermissions`.
+2. Sonnet, with a budget per session and per run. The amounts in
+   [`config.json`](../../tools/agent/config.json) are initial defaults that the user has not chosen.
+3. A web card does not move to Review without a browser check.
+4. Manual trigger only.
+
+## Dry run
+
+```bash
+node tools/agent/runner.mjs --dry-run [--cards 64] [--claude <path>]
+```
+
+It checks the tools and the Git state, decides between `start`, `resume` and `stop`, and prints the
+command it would run. It starts no session and writes nothing. Without `--dry-run` it refuses.
+
+Differences from the design above:
+
+- `--cards` lets the runner start a run; the design only resumed an existing one.
+- `--max-turns` is not listed by the help of Claude Code 2.1.337, so a wall-clock timeout replaces it.
+- The limits other than the session budget and the model are only printed; nothing enforces them yet.
+
+The allow list is not a sandbox: `pnpm`, file edits and Docker can run arbitrary code with the user's
+rights, and the patterns match command text only.
 
 ## Open technical risks
 
