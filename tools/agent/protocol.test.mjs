@@ -29,7 +29,7 @@ let dir;
 let input;
 // Inherited GIT_DIR and friends would redirect these commands to another repository.
 for (const name of Object.keys(process.env)) {
-  if (name.startsWith('GIT_')) delete process.env[name];
+  if (/^(GIT_|AGENT_)/.test(name)) delete process.env[name];
 }
 const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' });
 const env = (session = 'session-a') => ({

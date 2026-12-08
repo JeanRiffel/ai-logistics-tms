@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
+import { cliRefusal } from './policy.mjs';
 import * as state from './state.mjs';
 import * as store from './store.mjs';
 
@@ -65,6 +66,9 @@ export function execute(argv, { env = process.env, now = new Date().toISOString(
   const dir = store.projectDir(env);
   const config = store.loadConfig();
   const sessionId = values.session ?? env.AGENT_SESSION_ID ?? env.CLAUDE_CODE_SESSION_ID ?? null;
+
+  const refusal = cliRefusal(command, values, env);
+  if (refusal) throw new state.ProtocolError(`runner session: ${refusal}`);
 
   if (!command || command === 'help') return HELP;
   if (command === 'status') {
