@@ -1,6 +1,7 @@
 # ADR-007: Autonomous task execution protocol
 
-- **Status:** Proposed
+- **Status:** Rejected in part (2026-12-08): no autonomous execution. The skill, the Stop hook and the
+  Execution Runner were removed; the state tool and the protective hooks remain.
 - **Date:** 2026-12-07
 
 ## Context

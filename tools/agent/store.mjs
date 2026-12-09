@@ -4,7 +4,6 @@ import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -67,84 +66,21 @@ export function writeRun(dir, run, event) {
   }
 }
 
-export const processAlive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
-};
-
-const ageOf = (path) => {
-  const stats = statSync(path, { throwIfNoEntry: false });
-  return stats ? Date.now() - stats.mtimeMs : null;
-};
-
-/** `held` while its process lives; `stale` once it is gone. */
-function lockState(lock) {
-  const age = ageOf(lock);
-  if (age === null) return 'gone';
-  let pid = 0;
-  try {
-    pid = Number(readFileSync(lock, 'utf8'));
-  } catch {
-    // A directory, left by the earlier lock format: it names no process.
-  }
-  if (Number.isInteger(pid) && pid > 0) return processAlive(pid) ? 'held' : 'stale';
-  return age < STALE_LOCK_MS ? 'held' : 'stale';
-}
-
-/** Linking makes the lock appear already naming its process. */
-function tryLock(lock) {
-  const tmp = `${lock}.${process.pid}.tmp`;
-  writeFileSync(tmp, String(process.pid));
-  try {
-    linkSync(tmp, lock);
-    return true;
-  } catch (error) {
-    if (error.code === 'EEXIST') return false;
-    throw error;
-  } finally {
-    rmSync(tmp, { force: true });
-  }
-}
-
-const locked = (lock) =>
-  new ProtocolError(`run state is locked by another process (${lock}); try again`);
-
-/** Only one process at a time removes a stale lock, and it looks again before doing so. */
-function recover(lock) {
-  const guard = `${lock}.recover`;
-  try {
-    mkdirSync(guard);
-  } catch {
-    // Left by a process that died while recovering: clear it for the next attempt.
-    if (ageOf(guard) >= STALE_LOCK_MS) rmSync(guard, { recursive: true, force: true });
-    throw locked(lock);
-  }
-  try {
-    if (lockState(lock) === 'stale') rmSync(lock, { recursive: true, force: true });
-  } catch (error) {
-    throw new ProtocolError(`cannot remove the stale lock ${lock}: ${error.message}`);
-  } finally {
-    rmSync(guard, { recursive: true, force: true });
-  }
-}
-
 /** Serializes read-modify-write between processes (two sessions in one working copy). */
 export function withLock(dir, fn) {
   mkdirSync(join(dir, '.agent'), { recursive: true });
   const lock = join(dir, '.agent', 'lock');
-  if (!tryLock(lock)) {
-    if (lockState(lock) === 'held') throw locked(lock);
-    recover(lock);
-    if (!tryLock(lock)) throw locked(lock);
+  try {
+    mkdirSync(lock);
+  } catch {
+    if (Date.now() - statSync(lock).mtimeMs < STALE_LOCK_MS) {
+      throw new ProtocolError('run state is locked by another process; try again');
+    }
   }
   try {
     return fn();
   } finally {
-    rmSync(lock, { force: true });
+    rmSync(lock, { recursive: true, force: true });
   }
 }
 

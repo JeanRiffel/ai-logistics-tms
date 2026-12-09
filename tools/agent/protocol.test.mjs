@@ -29,7 +29,7 @@ let dir;
 let input;
 // Inherited GIT_DIR and friends would redirect these commands to another repository.
 for (const name of Object.keys(process.env)) {
-  if (/^(GIT_|AGENT_)/.test(name)) delete process.env[name];
+  if (name.startsWith('GIT_')) delete process.env[name];
 }
 const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' });
 const env = (session = 'session-a') => ({
@@ -264,24 +264,22 @@ describe('hooks', () => {
     const out = hook('SessionStart', { source: 'startup', session_id: 'session-b' });
     const text = out.hookSpecificOutput.additionalContext;
     assert.match(text, /does NOT own/);
-    assert.match(text, /Do not work on it unless the user asks/);
+    assert.match(text, /Automatic execution is disabled: do not continue/);
     assert.ok(text.length < 10_000);
   });
 
-  it('tells the owning session to continue after compaction', () => {
+  it('does not tell the owning session to continue after compaction', () => {
     init();
     assert.match(hook('PreCompact', { trigger: 'auto' }), /Keep in the summary/);
     const out = hook('SessionStart', { source: 'compact' });
-    assert.match(out.hookSpecificOutput.additionalContext, /continue where it stopped/);
+    assert.match(out.hookSpecificOutput.additionalContext, /do not continue the run/);
   });
 
-  it('nudges the owner once when it stops with work left', () => {
+  it('never keeps a session working', () => {
     init();
-    assert.equal(hook('Stop', { stop_hook_active: false }).decision, 'block');
-    assert.equal(hook('Stop', { stop_hook_active: true }), null);
-    assert.equal(hook('Stop', { session_id: 'session-b' }), null);
-    agent('pause --reason user');
-    assert.equal(hook('Stop'), null);
+    assert.equal(hook('Stop', { stop_hook_active: false }), null);
+    const settings = new URL('../../.claude/settings.json', import.meta.url);
+    assert.equal(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop, undefined);
   });
 
   it('denies actions reserved to the user while the run is active', () => {
