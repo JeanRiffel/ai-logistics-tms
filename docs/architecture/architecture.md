@@ -226,6 +226,12 @@ Each has a committed `.env.example`. The API has no default for `NODE_ENV` and r
 without it, because production-safe behavior (such as disabled API docs) depends on it; every
 deployment must set `NODE_ENV=production`.
 
+The API has no authentication yet. Two interim guards limit the exposure: `HOST` defaults to
+`127.0.0.1` in every environment, so the API is reachable only from the same machine unless
+`HOST=0.0.0.0` is set explicitly (containers must set it); and with `NODE_ENV=production` the API
+refuses to start unless `ALLOW_UNAUTHENTICATED_API=true` acknowledges that every caller can read and
+change all data.
+
 In production the API also refuses to start unless the database connection is encrypted, through
 `DATABASE_SSL=require|verify-full` or `sslmode` in `DATABASE_URL`. `require` does not verify the
 server certificate, so `verify-full` is recommended. Migrations (`drizzle-kit`) read only the URL. PostgreSQL is not owned by this repository: local development
