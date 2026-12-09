@@ -23,7 +23,17 @@ export default async function TrackingPage({ params }: { params: Promise<{ id: s
         Back to the shipment
       </Link>
       {result.ok ? (
-        <TrackingTimelineView timeline={result.data} />
+        <TrackingTimelineView
+          timeline={result.data}
+          eventAction={(event) => (
+            <Link
+              href={`/occurrences/new?shipmentId=${id.data}&trackingEventId=${event.id}`}
+              className="underline"
+            >
+              Report an occurrence from this event
+            </Link>
+          )}
+        />
       ) : (
         <ErrorState failure={result.failure} />
       )}

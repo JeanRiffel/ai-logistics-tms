@@ -41,6 +41,14 @@ export function ShipmentDetails({
         ·{' '}
         <Link href={`/shipments/${shipment.id}/tracking`} className="underline">
           Tracking timeline
+        </Link>{' '}
+        ·{' '}
+        <Link href={`/occurrences?shipmentId=${shipment.id}`} className="underline">
+          Occurrences
+        </Link>{' '}
+        ·{' '}
+        <Link href={`/occurrences/new?shipmentId=${shipment.id}`} className="underline">
+          Report an occurrence
         </Link>
       </p>
       {actions}
