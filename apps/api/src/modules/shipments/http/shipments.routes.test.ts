@@ -125,7 +125,7 @@ describe('shipments HTTP API', () => {
   describe('GET /shipments', () => {
     it('lists with filters and pagination', async () => {
       const { id } = await createOk();
-      await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
+      await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel`, payload: {} });
       await create();
 
       const all = ListShipmentsResponseSchema.parse(
@@ -262,7 +262,11 @@ describe('shipments HTTP API', () => {
   describe('POST /shipments/:id/cancel', () => {
     it('cancels a created shipment but not a dispatched one', async () => {
       const { id } = await createOk();
-      const cancelled = await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
+      const cancelled = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${id}/cancel`,
+        payload: {},
+      });
       expect(cancelled.statusCode).toBe(200);
       expect(cancelled.json()).toMatchObject({ status: 'cancelled' });
 
@@ -272,16 +276,39 @@ describe('shipments HTTP API', () => {
         url: `${BASE}/${next.id}/dispatch`,
         payload: { trackingCode: 'BR1' },
       });
-      const refused = await app.inject({ method: 'POST', url: `${BASE}/${next.id}/cancel` });
+      const refused = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${next.id}/cancel`,
+        payload: {},
+      });
       expect(refused.statusCode).toBe(422);
       expect(ApiErrorResponseSchema.parse(refused.json()).error.code).toBe(
         'SHIPMENT_INVALID_TRANSITION',
       );
     });
 
+    it('requires an empty JSON body', async () => {
+      const { id } = await createOk();
+
+      // This module-only app has no app-level hooks: the route's own body schema refuses it (the
+      // full app answers 415 first, see shared/http/require-json-content-type.test.ts).
+      const bodyless = await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
+      expect(bodyless.statusCode).toBe(400);
+      const extra = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${id}/cancel`,
+        payload: { reason: 'x' },
+      });
+      expect(extra.statusCode).toBe(400);
+
+      const shipment = await app.inject({ method: 'GET', url: `${BASE}/${id}` });
+      expect(shipment.json()).toMatchObject({ status: 'created' });
+    });
+
     it('returns 404 for an unknown shipment', async () => {
       expect(
-        (await app.inject({ method: 'POST', url: `${BASE}/${UNKNOWN}/cancel` })).statusCode,
+        (await app.inject({ method: 'POST', url: `${BASE}/${UNKNOWN}/cancel`, payload: {} }))
+          .statusCode,
       ).toBe(404);
     });
   });
@@ -291,7 +318,8 @@ describe('shipments HTTP API', () => {
     let cancelled = 0;
     // The cancel lands after dispatch has read the shipment and before it saves.
     fakes.duringFindOrder = async () => {
-      cancelled = (await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` })).statusCode;
+      cancelled = (await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel`, payload: {} }))
+        .statusCode;
     };
 
     const dispatch = await app.inject({

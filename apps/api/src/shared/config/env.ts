@@ -52,7 +52,8 @@ const EnvSchema = z.object({
     error: (issue) =>
       issue.input === undefined ? 'Required: set it to development, test or production' : undefined,
   }),
-  HOST: z.string().min(1).default('0.0.0.0'),
+  // Loopback by default: the API has no authentication yet. Containers must set HOST=0.0.0.0.
+  HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3333),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   LOG_PRETTY: z.stringbool().optional(),
@@ -75,6 +76,8 @@ const EnvSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
   RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
   TRUST_PROXY: TrustProxySchema,
+  // The API has no authentication yet; production must acknowledge that explicitly.
+  ALLOW_UNAUTHENTICATED_API: z.stringbool().default(false),
   APP_VERSION: z.string().optional(),
   npm_package_version: z.string().optional(),
 });
@@ -111,6 +114,13 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       'Invalid environment configuration:\n' +
         'Production requires TLS for the database: set DATABASE_SSL to "require" or ' +
         '"verify-full", or add sslmode=require to DATABASE_URL.',
+    );
+  }
+  if (env.NODE_ENV === 'production' && !env.ALLOW_UNAUTHENTICATED_API) {
+    throw new ConfigError(
+      'Invalid environment configuration:\n' +
+        'The API has no authentication yet: every caller can read and change all data. ' +
+        'Set ALLOW_UNAUTHENTICATED_API=true to run it in production anyway.',
     );
   }
 

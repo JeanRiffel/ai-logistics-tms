@@ -63,12 +63,12 @@ is personal data (LGPD): it is returned by the API but never logged.
 
 ## HTTP API (`/api/v1`, OpenAPI tag `Orders`)
 
-| Method and path            | Purpose                              | Success | Errors                                                                                                             |
-| -------------------------- | ------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| `POST /orders`             | Create an order                      | `201`   | `400 VALIDATION_FAILED`, `409 ORDER_ALREADY_EXISTS`                                                                |
-| `GET /orders`              | List, newest first                   | `200`   | `400 VALIDATION_FAILED`                                                                                            |
-| `GET /orders/{id}`         | Get one                              | `200`   | `400 VALIDATION_FAILED`, `404 NOT_FOUND`                                                                           |
-| `POST /orders/{id}/cancel` | Cancel an order that has not shipped | `200`   | `400`, `404 NOT_FOUND`, `409 ORDER_NOT_CANCELLABLE` / `CONCURRENT_MODIFICATION`, `422 SHIPMENT_INVALID_TRANSITION` |
+| Method and path            | Purpose                                          | Success | Errors                                                                                                             |
+| -------------------------- | ------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /orders`             | Create an order                                  | `201`   | `400 VALIDATION_FAILED`, `409 ORDER_ALREADY_EXISTS`                                                                |
+| `GET /orders`              | List, newest first                               | `200`   | `400 VALIDATION_FAILED`                                                                                            |
+| `GET /orders/{id}`         | Get one                                          | `200`   | `400 VALIDATION_FAILED`, `404 NOT_FOUND`                                                                           |
+| `POST /orders/{id}/cancel` | Cancel an order that has not shipped (body `{}`) | `200`   | `400`, `404 NOT_FOUND`, `409 ORDER_NOT_CANCELLABLE` / `CONCURRENT_MODIFICATION`, `422 SHIPMENT_INVALID_TRANSITION` |
 
 `GET /orders` takes `status`, `limit` (1–100, default 50) and `offset` (default 0) and answers
 `{ items, total, limit, offset }`, ordered by `receivedAt` descending.

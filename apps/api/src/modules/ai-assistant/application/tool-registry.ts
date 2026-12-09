@@ -11,6 +11,8 @@ import type {
 } from './tool.js';
 
 const TOOL_NAME = /^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$/;
+/** Longest tool name echoed to the model or recorded in the audit trail. */
+const MAX_TOOL_NAME_LENGTH = 64;
 
 const DEFAULT_CODES: Record<ApplicationError['kind'], string> = {
   validation: 'VALIDATION_FAILED',
@@ -75,13 +77,25 @@ export function createToolRegistry({ tools, audit, now }: ToolRegistryDeps): Too
     async execute(call, caller) {
       const startedAt = now();
       const tool = byName.get(call.name);
+      // The name comes from the model: echo it only when it looks like a tool name, record at most
+      // MAX_TOOL_NAME_LENGTH characters of it.
+      const wellFormedName =
+        typeof call.name === 'string' &&
+        call.name.length <= MAX_TOOL_NAME_LENGTH &&
+        TOOL_NAME.test(call.name);
+      const recordedName = String(call.name).slice(0, MAX_TOOL_NAME_LENGTH);
       let validArguments: unknown = null;
       let outcome: ToolInvocationOutcome;
       let result: ToolResult;
 
       if (!tool) {
         outcome = 'unknown_tool';
-        result = failure('UNKNOWN_TOOL', `There is no tool named '${call.name}'`);
+        result = failure(
+          'UNKNOWN_TOOL',
+          wellFormedName
+            ? `There is no tool named '${call.name}'`
+            : 'There is no tool with that name',
+        );
       } else {
         const parsed = tool.input.safeParse(call.arguments);
         if (!parsed.success) {
@@ -97,6 +111,11 @@ export function createToolRegistry({ tools, audit, now }: ToolRegistryDeps): Too
               })),
             },
           };
+        } else if (caller.kind === 'ai_assistant' && !caller.onBehalfOf?.trim()) {
+          // The assistant only ever acts for a human; without one it has no authority at all.
+          validArguments = parsed.data;
+          outcome = 'denied';
+          result = failure('FORBIDDEN', 'The assistant must act on behalf of a user');
         } else if (!caller.permissions.includes(tool.requires)) {
           validArguments = parsed.data;
           outcome = 'denied';
@@ -113,7 +132,7 @@ export function createToolRegistry({ tools, audit, now }: ToolRegistryDeps): Too
       async function record() {
         try {
           await audit.record({
-            tool: call.name,
+            tool: recordedName,
             callerId: caller.callerId,
             callerKind: caller.kind,
             onBehalfOf: caller.onBehalfOf ?? null,

@@ -296,7 +296,9 @@ from the modules' public APIs.
   named `area:read`). Authentication will only have to build this value.
 - `application/tool-registry.ts` — `createToolRegistry` checks registration at composition (name
   `area.verb_noun`, unique, description, permission, **effect `read` only**) and runs each call as
-  lookup → validate arguments (strict Zod) → authorize → execute → validate output. It never throws:
+  lookup → validate arguments (strict Zod) → authorize → execute → validate output. Authorization
+  refuses (`FORBIDDEN`, outcome `denied`) any `ai_assistant` caller without `onBehalfOf`, then checks
+  the tool's permission against `caller.permissions`. It never throws:
   it returns `{ ok, data, evidence }` or `{ ok: false, error: { code, message, details? } }`.
   Module errors keep their code; anything unexpected becomes a generic `TOOL_FAILED`.
   `describe()` returns provider-neutral descriptors with a JSON Schema.
@@ -325,3 +327,11 @@ from the modules' public APIs.
 - Who may approve which action (roles; Q5) and the manager cost threshold (Q1).
 - Retention and access rules for conversations and the audit trail (personal data).
 - Whether the assistant answers in the user's language only or follows a configured locale.
+- **Permission intersection (security review 2026-12-08, M3).** The registry checks the tool's
+  permission against `CallerContext.permissions` as given; nothing yet computes them as the
+  intersection of the human's permissions and the assistant's allowlist (§5). Whoever builds the
+  `CallerContext` for the assistant (with authentication) must do it, and a test must show the
+  assistant cannot exceed the human it acts for.
+- **Tenant scoping (security review 2026-12-08, M3).** Tools read any order, shipment or occurrence
+  by id. When the system gains tenants (shippers, sellers), tools must filter by the human's tenant
+  so the model cannot read another tenant's data by guessing or being fed an id.

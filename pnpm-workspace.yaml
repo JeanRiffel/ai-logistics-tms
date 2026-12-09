@@ -15,3 +15,10 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Security fixes for transitive dependencies (`pnpm audit`); drop each once its parent ships the fix.
+overrides:
+  # GHSA-67mh-4wv8-2f99, via drizzle-kit > @esbuild-kit/core-utils (deprecated, pins esbuild 0.18).
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  # GHSA-3924-r96c-gp9w, via typescript-eslint > @typescript-eslint/typescript-estree.
+  'minimatch@>=11.0.6 <11.0.10': ^11.0.10

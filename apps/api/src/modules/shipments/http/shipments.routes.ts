@@ -2,6 +2,7 @@ import {
   ApiErrorResponseSchema,
   CreateShipmentRequestSchema,
   DispatchShipmentRequestSchema,
+  EmptyRequestBodySchema,
   ListShipmentsQuerySchema,
   ListShipmentsResponseSchema,
   ShipmentParamsSchema,
@@ -133,8 +134,10 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
         summary: 'Cancel a shipment that was not dispatched',
         description:
           'Cancelling after dispatch needs a carrier request and an approval, which is not ' +
-          'supported yet (`422 SHIPMENT_INVALID_TRANSITION`). The order stays `ready_to_ship`.',
+          'supported yet (`422 SHIPMENT_INVALID_TRANSITION`). The order stays `ready_to_ship`. ' +
+          'Send `{}` as the body.',
         params: ShipmentParamsSchema,
+        body: EmptyRequestBodySchema,
         response: {
           200: ShipmentSchema,
           400: ApiErrorResponseSchema,

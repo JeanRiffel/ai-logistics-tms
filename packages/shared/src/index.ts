@@ -1,5 +1,6 @@
 export * from './health/health.contract.js';
 export * from './http/api-error.contract.js';
+export * from './http/empty-body.contract.js';
 export * from './http/uuid.contract.js';
 export * from './carriers/carriers.contract.js';
 export * from './orders/orders.contract.js';

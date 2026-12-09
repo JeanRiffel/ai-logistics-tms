@@ -25,6 +25,8 @@ function codeForStatus(status: number): ApiErrorCode {
       return ApiErrorCode.NotFound;
     case 409:
       return ApiErrorCode.Conflict;
+    case 415:
+      return ApiErrorCode.UnsupportedMediaType;
     case 429:
       return ApiErrorCode.RateLimited;
     default:
@@ -89,8 +91,10 @@ export function errorHandler(error: FastifyError, request: FastifyRequest, reply
 }
 
 export function notFoundHandler(request: FastifyRequest, reply: FastifyReply) {
+  // Path only: the query string may carry tokens or personal data.
+  const path = request.url.split('?', 1)[0] ?? '';
   return send(reply, request, 404, {
     code: ApiErrorCode.NotFound,
-    message: `Route ${request.method} ${request.url} not found`,
+    message: `Route ${request.method} ${path} not found`,
   });
 }

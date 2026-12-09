@@ -1,6 +1,7 @@
 import {
   ApiErrorResponseSchema,
   CreateOrderRequestSchema,
+  EmptyRequestBodySchema,
   ListOrdersQuerySchema,
   ListOrdersResponseSchema,
   OrderParamsSchema,
@@ -95,8 +96,9 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (
         summary: 'Cancel an order',
         description:
           'Allowed until the order ships. A shipped or cancelled order cannot be cancelled. ' +
-          'Its open shipment, if any, is cancelled with it.',
+          'Its open shipment, if any, is cancelled with it. Send `{}` as the body.',
         params: OrderParamsSchema,
+        body: EmptyRequestBodySchema,
         response: {
           200: OrderSchema,
           400: ApiErrorResponseSchema,

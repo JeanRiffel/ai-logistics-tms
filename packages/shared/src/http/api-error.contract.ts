@@ -12,6 +12,7 @@ export const ApiErrorCode = {
   NotFound: 'NOT_FOUND',
   Conflict: 'CONFLICT',
   BusinessRuleViolation: 'BUSINESS_RULE_VIOLATION',
+  UnsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   RateLimited: 'RATE_LIMITED',
   ServiceUnavailable: 'SERVICE_UNAVAILABLE',
   InternalError: 'INTERNAL_ERROR',

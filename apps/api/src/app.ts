@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from './shared/http/error-handler.js';
 import { registerOpenApi } from './shared/http/openapi.js';
 import { registerRateLimit } from './shared/http/rate-limit.js';
 import { rejectUnstorableText } from './shared/http/reject-unstorable-text.js';
+import { requireJsonContentType } from './shared/http/require-json-content-type.js';
 import { generateRequestId, REQUEST_ID_HEADER } from './shared/http/request-id.js';
 import type { AppInstance } from './shared/http/types.js';
 import { buildLoggerOptions } from './shared/logging/logger.js';
@@ -38,6 +39,7 @@ export async function buildApp(deps: AppDependencies): Promise<AppInstance> {
   app.addHook('onRequest', async (request, reply) => {
     reply.header(REQUEST_ID_HEADER, request.id);
   });
+  app.addHook('onRequest', requireJsonContentType);
   app.addHook('preValidation', rejectUnstorableText);
 
   await app.register(cors, {

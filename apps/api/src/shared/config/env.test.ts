@@ -11,7 +11,7 @@ describe('loadConfig', () => {
 
     expect(config).toMatchObject({
       env: 'development',
-      server: { host: '0.0.0.0', port: 3333 },
+      server: { host: '127.0.0.1', port: 3333 },
       log: { level: 'info', pretty: true },
       database: { url: DATABASE_URL, poolMax: 10 },
       cors: { origins: ['http://localhost:3000'] },
@@ -26,6 +26,7 @@ describe('loadConfig', () => {
       DATABASE_URL,
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
+      ALLOW_UNAUTHENTICATED_API: 'true',
       PORT: '8080',
       OPENAPI_ENABLED: 'false',
       CORS_ORIGINS: 'https://a.example, https://b.example',
@@ -42,12 +43,22 @@ describe('loadConfig', () => {
   });
 
   it('disables OpenAPI by default in production', () => {
-    const config = loadConfig({ DATABASE_URL, NODE_ENV: 'production', DATABASE_SSL: 'require' });
+    const config = loadConfig({
+      DATABASE_URL,
+      NODE_ENV: 'production',
+      DATABASE_SSL: 'require',
+      ALLOW_UNAUTHENTICATED_API: 'true',
+    });
     expect(config.openapi.enabled).toBe(false);
   });
 
   it('lets an explicit OPENAPI_ENABLED override the environment default', () => {
-    const production = { DATABASE_URL, NODE_ENV: 'production', DATABASE_SSL: 'require' } as const;
+    const production = {
+      DATABASE_URL,
+      NODE_ENV: 'production',
+      DATABASE_SSL: 'require',
+      ALLOW_UNAUTHENTICATED_API: 'true',
+    } as const;
 
     expect(loadConfig({ ...production, OPENAPI_ENABLED: 'true' }).openapi.enabled).toBe(true);
     expect(loadConfig({ ...BASE, OPENAPI_ENABLED: 'false' }).openapi.enabled).toBe(false);
@@ -93,11 +104,61 @@ describe('loadConfig', () => {
   });
 
   it.each(['development', 'test', 'production'])('keeps an explicit NODE_ENV=%s', (NODE_ENV) => {
-    expect(loadConfig({ DATABASE_URL, NODE_ENV, DATABASE_SSL: 'require' }).env).toBe(NODE_ENV);
+    const env = {
+      DATABASE_URL,
+      NODE_ENV,
+      DATABASE_SSL: 'require',
+      ALLOW_UNAUTHENTICATED_API: 'true',
+    };
+    expect(loadConfig(env).env).toBe(NODE_ENV);
+  });
+
+  describe('bind address', () => {
+    const production = {
+      DATABASE_URL,
+      NODE_ENV: 'production',
+      DATABASE_SSL: 'require',
+      ALLOW_UNAUTHENTICATED_API: 'true',
+    };
+
+    it.each([BASE, { ...BASE, NODE_ENV: 'test' }, production])(
+      'defaults HOST to loopback (%j)',
+      (source) => {
+        expect(loadConfig(source).server.host).toBe('127.0.0.1');
+      },
+    );
+
+    it('binds every interface only when HOST is set explicitly', () => {
+      expect(loadConfig({ ...BASE, HOST: '0.0.0.0' }).server.host).toBe('0.0.0.0');
+      expect(loadConfig({ ...production, HOST: '0.0.0.0' }).server.host).toBe('0.0.0.0');
+    });
+  });
+
+  describe('unauthenticated API in production', () => {
+    const production = { DATABASE_URL, NODE_ENV: 'production', DATABASE_SSL: 'require' };
+
+    it.each([{}, { ALLOW_UNAUTHENTICATED_API: 'false' }])(
+      'refuses to start without ALLOW_UNAUTHENTICATED_API=true (%j)',
+      (overrides) => {
+        expect(() => loadConfig({ ...production, ...overrides })).toThrow(ConfigError);
+        expect(() => loadConfig({ ...production, ...overrides })).toThrow(
+          /no authentication yet.*ALLOW_UNAUTHENTICATED_API=true/s,
+        );
+      },
+    );
+
+    it('starts when ALLOW_UNAUTHENTICATED_API=true', () => {
+      expect(() => loadConfig({ ...production, ALLOW_UNAUTHENTICATED_API: 'true' })).not.toThrow();
+    });
+
+    it('does not require the flag outside production', () => {
+      expect(() => loadConfig(BASE)).not.toThrow();
+      expect(() => loadConfig({ ...BASE, NODE_ENV: 'test' })).not.toThrow();
+    });
   });
 
   describe('database TLS', () => {
-    const production = { NODE_ENV: 'production', DATABASE_URL };
+    const production = { NODE_ENV: 'production', DATABASE_URL, ALLOW_UNAUTHENTICATED_API: 'true' };
 
     it('is optional outside production and leaves the URL in charge', () => {
       expect(loadConfig(BASE).database).not.toHaveProperty('ssl');
