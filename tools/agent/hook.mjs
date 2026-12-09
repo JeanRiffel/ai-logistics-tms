@@ -6,7 +6,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { RUNNER_MARK, runnerRefusal } from './policy.mjs';
 import { isUnfinished, nextAction } from './state.mjs';
 import * as store from './store.mjs';
 
@@ -60,57 +59,30 @@ export function forbiddenReason(toolName, toolInput = {}, run) {
   return null;
 }
 
-function describe(run, input, mine) {
+function describe(run, mine) {
   const next = nextAction(run);
   const lines = [
     `Execution run ${run.runId} is ${run.status} (docs/engineering/autonomous-execution-protocol.md).`,
     `State: ${JSON.stringify(next)}`,
   ];
-  const sameSession = mine && (input.source === 'compact' || input.source === 'resume');
-  if (sameSession && next.action === 'continue') {
+  lines.push(
+    mine ? 'This session owns the run.' : 'This session does NOT own the run.',
+    'Automatic execution is disabled: do not continue the run. Work only on what the user asks, ' +
+      'leave its branch alone and say that it exists.',
+  );
+  if (!mine && run.owner) {
     lines.push(
-      'This session owns the run. Re-read .claude/skills/run-ready-cards/SKILL.md, verify the state ' +
-        'against Git, GitHub and Trello, then continue where it stopped.',
+      `Last owner: session ${run.owner.sessionId}, last activity ${run.owner.heartbeatAt}; ` +
+        `\`${CLI} claim\` refuses while that lease is fresh.`,
     );
-  } else {
-    lines.push(
-      mine ? 'This session owns the run.' : 'This session does NOT own the run.',
-      'Do not work on it unless the user asks to continue it (/run-ready-cards resume). For any ' +
-        'other request, leave the run, its branch and HANDOFF.md alone and say that it exists.',
-    );
-    if (!mine && run.owner) {
-      lines.push(
-        `Last owner: session ${run.owner.sessionId}, last activity ${run.owner.heartbeatAt}; ` +
-          `\`${CLI} claim\` refuses while that lease is fresh.`,
-      );
-    }
   }
   lines.push(`Details: \`${CLI} status\` and HANDOFF.md.`);
   return lines.join('\n');
 }
 
-const deny = (reason) => ({
-  hookSpecificOutput: {
-    hookEventName: 'PreToolUse',
-    permissionDecision: 'deny',
-    permissionDecisionReason: reason,
-  },
-});
-
 export function handle(input, { env = process.env, now = new Date().toISOString() } = {}) {
   const dir = store.projectDir(env);
   const event = input.hook_event_name;
-  // A runner session is guarded before the run state is read: no state of the run lifts it.
-  if (event === 'PreToolUse' && env[RUNNER_MARK]) {
-    const config = store.loadConfig();
-    const reason = runnerRefusal(input.tool_name, input.tool_input, { dir, config });
-    return reason
-      ? deny(
-          `Runner session: ${reason}. Do not work around it; if the card needs it, block the card ` +
-            `with \`${CLI} block --kind external\`.`,
-        )
-      : null;
-  }
   const run = store.readRun(dir);
   const context = (text) => ({
     hookSpecificOutput: { hookEventName: event, additionalContext: text },
@@ -118,7 +90,7 @@ export function handle(input, { env = process.env, now = new Date().toISOString(
 
   if (event === 'SessionStart') {
     if (isUnfinished(run)) {
-      return context(describe(run, input, run.owner?.sessionId === input.session_id));
+      return context(describe(run, run.owner?.sessionId === input.session_id));
     }
     if (existsSync(join(dir, 'HANDOFF.md'))) {
       return context(
@@ -137,10 +109,15 @@ export function handle(input, { env = process.env, now = new Date().toISOString(
     if (run.status !== 'active') return null;
     const reason = forbiddenReason(input.tool_name, input.tool_input, run);
     if (!reason) return null;
-    return deny(
-      `An execution run is active: ${reason} needs the user. Record it with ` +
-        `\`${CLI} block\` or pause the run first if the user asked for it.`,
-    );
+    return {
+      hookSpecificOutput: {
+        hookEventName: event,
+        permissionDecision: 'deny',
+        permissionDecisionReason:
+          `An execution run is active: ${reason} needs the user. Record it with ` +
+          `\`${CLI} block\` or pause the run first if the user asked for it.`,
+      },
+    };
   }
 
   const persist = (change) =>
@@ -171,23 +148,6 @@ export function handle(input, { env = process.env, now = new Date().toISOString(
     return null;
   }
 
-  if (event === 'Stop') {
-    store.withLock(dir, () => {
-      const fresh = store.readRun(dir);
-      fresh.owner.heartbeatAt = now;
-      store.writeRun(dir, fresh);
-    });
-    const next = nextAction(run);
-    // One nudge per turn: never trap a session that has a reason to stop.
-    if (next.action !== 'continue' || input.stop_hook_active) return null;
-    return {
-      decision: 'block',
-      reason:
-        `The execution run still has work: card #${next.card} (${next.cardStatus}, step ` +
-        `${next.step ?? 'not started'}). Continue it. If you cannot, record why with ` +
-        `\`${CLI} block\`; if the user asked you to stop or do something else, \`${CLI} pause\`.`,
-    };
-  }
   return null;
 }
 
@@ -199,9 +159,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     }
   } catch (error) {
     process.stderr.write(`execution protocol hook failed: ${error.message}\n`);
-    // Unattended sessions fail closed. Every event gets this; only PreToolUse acts on it.
-    if (process.env[RUNNER_MARK]) {
-      process.stdout.write(JSON.stringify(deny('the guard of this runner session failed')));
-    }
   }
 }

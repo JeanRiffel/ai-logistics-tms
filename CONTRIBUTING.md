@@ -58,8 +58,6 @@ In addition to the rules above:
   If it is `main`, create a branch for the task first.
 - Only commit, push or open pull requests when the user asks. Never merge a pull request unless the
   user explicitly asks for it.
-- Starting an [autonomous execution run](docs/engineering/autonomous-execution-protocol.md) asks for
-  commits, pushes and pull requests for its cards only.
 
 ## Before opening a pull request
 

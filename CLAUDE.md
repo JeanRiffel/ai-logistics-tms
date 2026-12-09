@@ -16,7 +16,7 @@ the linked docs — read them before structural changes.
 - AI assistant design: [docs/architecture/ai-assistant-architecture.md](docs/architecture/ai-assistant-architecture.md)
 - Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
 - Session handoff between agents: [docs/engineering/session-handoff-protocol.md](docs/engineering/session-handoff-protocol.md)
-- Autonomous execution of Trello cards: [docs/engineering/autonomous-execution-protocol.md](docs/engineering/autonomous-execution-protocol.md)
+- Execution state tool (automatic execution disabled): [docs/engineering/autonomous-execution-protocol.md](docs/engineering/autonomous-execution-protocol.md)
 
 ## Product
 
@@ -146,12 +146,11 @@ work; skip it for trivial one-off tasks.
 - Writing a handoff does **not** authorize committing, pushing, merging or opening a pull request.
   Never force-add `HANDOFF.md` (`git add -f`).
 
-## Autonomous execution (see [protocol](docs/engineering/autonomous-execution-protocol.md))
+## No autonomous execution
 
-- Only the user starts a run (`/run-ready-cards`). It authorizes commit, push and pull request for the
-  selected cards only; merging and moving cards to Done always need the user.
-- Change `.agent/` only through `node tools/agent/cli.mjs`. Do not work on a run owned by another
-  session, and do not resume one unless asked.
+- Do not add scripts, hooks, CI steps or scheduled tasks that start AI sessions, call paid AI
+  services or keep an agent working. Work is started and followed by the user.
+- Change `.agent/` only through `node tools/agent/cli.mjs`, and do not continue a run found there.
 
 ## Git (mandatory — see [CONTRIBUTING.md](CONTRIBUTING.md))
 
@@ -162,6 +161,5 @@ work; skip it for trivial one-off tasks.
   the task's branch first (`git switch -c <type>/<name>`).
 - `.githooks/` (enabled by `pnpm install`) rejects commits on `main` and pushes to `main`. Never
   bypass it with `--no-verify`, and never force-push to `main`.
-- Do not commit, push or open pull requests unless asked (starting an execution run counts as asking,
-  within its limits); never merge a pull request unless asked.
+- Do not commit, push or open pull requests unless asked; never merge a pull request unless asked.
   Conventional Commit messages. Never commit `.env` files.

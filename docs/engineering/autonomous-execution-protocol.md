@@ -1,55 +1,37 @@
 # Autonomous Task Execution Protocol
 
-How an AI agent executes authorized Trello cards one after another, keeps the state of that work on
-disk, and recovers it in a later session. Decision:
+> **Automatic execution is disabled (2026-12-08).** The `/run-ready-cards` skill, the Stop hook and
+> the Execution Runner were removed: the project does not want agents that act without supervision.
+> What remains is the state tool and the hooks that record and protect state. Nothing starts or
+> continues work.
+
+Rules to keep the state of work on Trello cards on disk. Decision:
 [ADR-007](../architecture/decisions/ADR-007-autonomous-task-execution.md). It extends the
 [session handoff protocol](session-handoff-protocol.md); it does not replace it.
 
 ## 1. Parts
 
-| Part                                                                                                          | Job                                                                                        |
-| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [`.claude/skills/run-ready-cards`](../../.claude/skills/run-ready-cards/SKILL.md)                             | The procedure the agent follows (select, execute, update Trello and GitHub, block, resume) |
-| [`.claude/skills/handoff`](../../.claude/skills/handoff/SKILL.md)                                             | Writing HANDOFF.md, with or without a run                                                  |
-| [`tools/agent/cli.mjs`](../../tools/agent/cli.mjs)                                                            | Deterministic rules: selection, order, transitions, evidence gates, ownership              |
-| [`tools/agent/hook.mjs`](../../tools/agent/hook.mjs) + [`.claude/settings.json`](../../.claude/settings.json) | Claude Code hooks: recover state, snapshot it, protect user-only actions                   |
-| [`tools/agent/config.json`](../../tools/agent/config.json)                                                    | Board and list names, authorization label, limits, required checks                         |
-| `.agent/run.json`, `.agent/journal.jsonl` (Git-ignored)                                                       | State of the current run and its history                                                   |
-| `HANDOFF.md` (Git-ignored)                                                                                    | Generated run table plus the narrative written by the agent                                |
+| Part                                                                                                          | Job                                                                           |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [`.claude/skills/handoff`](../../.claude/skills/handoff/SKILL.md)                                             | Writing HANDOFF.md, with or without a run                                     |
+| [`tools/agent/cli.mjs`](../../tools/agent/cli.mjs)                                                            | Deterministic rules: selection, order, transitions, evidence gates, ownership |
+| [`tools/agent/hook.mjs`](../../tools/agent/hook.mjs) + [`.claude/settings.json`](../../.claude/settings.json) | Claude Code hooks: recover state, snapshot it, protect user-only actions      |
+| [`tools/agent/config.json`](../../tools/agent/config.json)                                                    | Board and list names, authorization label, limits, required checks            |
+| `.agent/run.json`, `.agent/journal.jsonl` (Git-ignored)                                                       | State of the current run and its history                                      |
+| `HANDOFF.md` (Git-ignored)                                                                                    | Generated run table plus the narrative written by the agent                   |
 
 The tool and the state are plain Node (no dependencies) and files, so another agent can use them. The
 skills and hooks are Claude Code adapters.
 
 ## 2. Usage
 
-Prepare the cards in **📋 Ready**:
-
-- Describe each with at least `## Objective` and `## Acceptance Criteria`.
-- Authorize it with the **green label**, or name it when starting the run.
-- Order the list: top runs first. State dependencies in the description.
-
-Then, in Claude Code, from a clean working copy:
-
-```text
-/run-ready-cards            # green-labelled cards, up to 3
-/run-ready-cards 72 73      # only these (naming them authorizes them)
-/run-ready-cards status     # report only
-/run-ready-cards resume     # continue an unfinished run in this session
-```
-
-Only the user can start the skill (`disable-model-invocation`). Answer a blocker in plain language in
-any session after `resume`. To give up a run: `node tools/agent/cli.mjs abort --reason "..."` from the
-owning session (`claim` first).
+There is no command that executes cards. Ask for one task at a time and follow it. The state tool can
+still be called by hand: `node tools/agent/cli.mjs help`.
 
 ## 3. Authorization
 
-Invoking the skill is the explicit request that CLAUDE.md requires for committing, pushing and
-opening pull requests, **limited to the cards selected into that run**. A card is selected only if it
-is in Ready, is labelled or named, has the required sections and fits the limit.
-
-Reserved to the user: merging, moving to Done, archiving, force-pushing, pushing to `main`, bypassing
-Git hooks, anything outside this repository, secrets and permissions. A run ends with cards in
-**👀 Review**, never in Done.
+Nothing here authorizes commits, pushes or pull requests: each needs the user's request. Merging,
+moving to Done, archiving, force-pushing and pushing to `main` always need the user.
 
 ## 4. State model
 
@@ -92,21 +74,14 @@ blocker stops it. When only blocked cards remain, the run is `waiting_human`.
 
 ## 7. Continuity: what each mechanism really does
 
-| Mechanism                 | What it does here                                                                                                                  | What it does **not** do                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Compaction                | Same session continues with a summary. PreCompact snapshots the state; SessionStart (`compact`) re-injects it and says to continue | Start a session                                         |
-| `--resume` / `--continue` | Reopens an earlier conversation                                                                                                    | Happen by itself                                        |
-| SessionStart hook         | Tells any new session that a run exists, its state and who owns it                                                                 | Start a session, or make it work on the run             |
-| Stop hook                 | One reminder per turn if the owner stops with work left                                                                            | Keep a session alive after errors, limits or interrupts |
-| SessionEnd hook           | Releases ownership, snapshots state                                                                                                | Start the next session                                  |
-| Execution Runner          | Starts the next session when the user runs it ([details](autonomous-execution-runner-proposal.md))                                 | Start by itself; not yet tried with real sessions       |
+| Mechanism                 | What it does here                                                                                                                  | What it does **not** do                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Compaction                | Same session continues with a summary. PreCompact snapshots the state; SessionStart (`compact`) re-injects it and says to continue | Start a session                             |
+| `--resume` / `--continue` | Reopens an earlier conversation                                                                                                    | Happen by itself                            |
+| SessionStart hook         | Tells any new session that a run exists, its state and who owns it                                                                 | Start a session, or make it work on the run |
+| SessionEnd hook           | Releases ownership, snapshots state                                                                                                | Start the next session                      |
 
-**Recovery is automatic; starting is not.** A new session receives the state without anyone running
-`/clear` or `/compact`, but somebody (the user, or the runner the user started) has to open it and ask
-it to continue. Automatic compaction needs no action from the user.
-
-A session that did not start the run is told not to work on it unless asked, so an unrelated question
-never resumes autonomous work.
+**State is recovered; work is not.** A new session is told that a run exists and not to continue it.
 
 ### Ownership
 
@@ -117,14 +92,14 @@ the user confirms the session is gone, `claim --force`.
 ## 8. What runs automatically in a clone
 
 [`.claude/settings.json`](../../.claude/settings.json) registers one command,
-`node tools/agent/hook.mjs`, for SessionStart, PreCompact, SessionEnd, Stop and PreToolUse (Bash and
+`node tools/agent/hook.mjs`, for SessionStart, PreCompact, SessionEnd and PreToolUse (Bash and
 Trello card writes), each limited to 15 seconds. It grants no permission and uses no network.
 
-| Situation                                | What the hook does                                                                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No run and no HANDOFF.md (a fresh clone) | Reads whether those files exist; no output, no writes                                                                                                               |
-| HANDOFF.md present                       | SessionStart adds a one-line reminder to read it                                                                                                                    |
-| Unfinished run                           | SessionStart describes it. Only for the owning session: writes `.agent/` and the HANDOFF.md block, runs `git status`, `git branch` and `git log`, reminds or denies |
+| Situation                                | What the hook does                                                                                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No run and no HANDOFF.md (a fresh clone) | Reads whether those files exist; no output, no writes                                                                                                    |
+| HANDOFF.md present                       | SessionStart adds a one-line reminder to read it                                                                                                         |
+| Unfinished run                           | SessionStart describes it. Only for the owning session: writes `.agent/` and the HANDOFF.md block, runs `git status`, `git branch` and `git log`, denies |
 
 **Risk to understand:** project hooks execute code from the working copy with your user's rights.
 Claude Code asks for trust once per folder in interactive use, and `claude -p` runs them without
@@ -141,8 +116,7 @@ Checked once with real headless sessions (Claude Code 2.1.337, Haiku, throwaway 
 2026-12-07):
 
 - a new session received the run state through SessionStart;
-- PreToolUse denied `git push -f`; the Stop hook reminded the session; SessionEnd released ownership;
-- `/run-ready-cards status` worked in a later session;
+- PreToolUse denied `git push -f`; SessionEnd released ownership;
 - a manual compaction ran PreCompact and SessionStart (`compact`);
 - the claude.ai Trello connector answered a read call in `-p` mode.
 
@@ -154,10 +128,7 @@ compaction; the hooks inside the VS Code extension UI; Trello writes in headless
 
 ## 10. Limitations
 
-- **Unattended continuation is untried.** The [Execution Runner](autonomous-execution-runner-proposal.md)
-  has only been tested with fake sessions.
-- **Runner sessions are guarded separately**
-  ([details](autonomous-execution-runner-proposal.md)); the rules above are for interactive runs.
+- **No unattended execution,** by decision ([removed runner](autonomous-execution-runner-proposal.md)).
 - **Permissions are unchanged.** An interactive run still shows the permission prompts of the chosen
   permission mode; each one pauses the work until answered.
 - **Evidence is self-reported.** The tool checks that results were recorded, not that the commands ran

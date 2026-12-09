@@ -7,11 +7,7 @@
       "review": "👀 Review",
       "done": "✅ Done"
     },
-    "authorizationLabel": "green",
-    "listIds": {
-      "inProgress": "ari:cloud:trello::list/workspace/6a73dfc7e15733d84623fec1/6b0b3b58a86febaabc4f7784",
-      "review": "ari:cloud:trello::list/workspace/6a73dfc7e15733d84623fec1/6b0b3b591941cbea70ede59a"
-    }
+    "authorizationLabel": "green"
   },
   "run": {
     "maxCards": 3,
@@ -25,79 +21,5 @@
   "git": {
     "baseBranch": "main",
     "ignoredUntracked": ["apps/web/AGENTS.md"]
-  },
-  "runner": {
-    "model": "sonnet",
-    "maxSessions": 6,
-    "maxBudgetUsdPerSession": 5,
-    "maxBudgetUsdPerRun": 15,
-    "sessionTimeoutMinutes": 60,
-    "permissionMode": "dontAsk",
-    "allowedTools": [
-      "Read",
-      "Glob",
-      "Grep",
-      "Edit",
-      "Write",
-      "Skill",
-      "ToolSearch",
-      "Bash(git status *)",
-      "Bash(git diff *)",
-      "Bash(git log *)",
-      "Bash(git show *)",
-      "Bash(git branch *)",
-      "Bash(git switch *)",
-      "Bash(git pull --ff-only *)",
-      "Bash(git fetch *)",
-      "Bash(git add *)",
-      "Bash(git commit *)",
-      "Bash(git push -u origin *)",
-      "Bash(gh pr create *)",
-      "Bash(gh pr view *)",
-      "Bash(gh pr list *)",
-      "Bash(gh pr checks *)",
-      "Bash(pnpm lint *)",
-      "Bash(pnpm typecheck *)",
-      "Bash(pnpm test *)",
-      "Bash(pnpm build *)",
-      "Bash(pnpm format *)",
-      "Bash(pnpm format:check *)",
-      "Bash(pnpm test:agent *)",
-      "Bash(pnpm db:generate *)",
-      "Bash(pnpm install *)",
-      "Bash(pnpm run *)",
-      "Bash(pnpm --filter *)",
-      "Bash(node tools/agent/cli.mjs *)",
-      "Bash(docker run -d --rm --name tms-e2e-pg *)",
-      "Bash(docker exec tms-e2e-pg *)",
-      "Bash(docker stop tms-e2e-pg *)",
-      "mcp__claude_ai_Trello__trelloReadBoard",
-      "mcp__claude_ai_Trello__trelloReadList",
-      "mcp__claude_ai_Trello__trelloReadCard",
-      "mcp__claude_ai_Trello__trelloReadChecklist",
-      "mcp__claude_ai_Trello__trelloWriteCard"
-    ],
-    "disallowedTools": [
-      "Bash(gh pr merge *)",
-      "Bash(git push --force *)",
-      "Bash(git push -f *)",
-      "Bash(git push --no-verify *)",
-      "Bash(git commit --no-verify *)",
-      "Bash(git push -u origin main *)",
-      "Bash(pnpm dlx *)",
-      "Bash(pnpm exec *)",
-      "Monitor",
-      "CronCreate",
-      "RemoteTrigger",
-      "SendMessage",
-      "Edit(./.git/**)",
-      "Edit(./.claude/**)",
-      "Edit(./tools/agent/**)",
-      "Edit(./.agent/run.json)",
-      "Edit(./.agent/journal.jsonl)",
-      "Edit(./.githooks/**)",
-      "Edit(./.agent/runner.jsonl)",
-      "Edit(./.agent/runner.pid)"
-    ]
   }
 }
