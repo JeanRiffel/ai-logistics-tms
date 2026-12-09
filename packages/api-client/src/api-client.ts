@@ -4,19 +4,28 @@ import {
   ListCarriersResponseSchema,
   ListOrdersResponseSchema,
   ListQuotationsResponseSchema,
+  ListOccurrencesResponseSchema,
   ListShipmentsResponseSchema,
+  OccurrenceSchema,
   OrderSchema,
   QuotationSchema,
   ShipmentSchema,
   TrackingTimelineSchema,
+  type AddOccurrenceNoteRequest,
+  type AssignOccurrenceRequest,
+  type CloseOccurrenceRequest,
   type CreateCarrierRequest,
   type CreateOrderRequest,
   type CreateQuotationRequest,
   type CreateShipmentRequest,
   type DispatchShipmentRequest,
+  type OccurrenceSummary,
+  type OpenOccurrenceRequest,
   type Order,
   type Quotation,
   type QuoteRanking,
+  type ReopenOccurrenceRequest,
+  type ResolveOccurrenceRequest,
   type SelectQuoteRequest,
   type Shipment,
   type UpdateCarrierRequest,
@@ -56,10 +65,22 @@ export interface ListShipmentsParams {
   offset?: number | undefined;
 }
 
+/** Query of `GET /api/v1/occurrences`. `assignee` matches the whole name exactly. */
+export interface ListOccurrencesParams {
+  shipmentId?: string | undefined;
+  status?: OccurrenceSummary['status'] | undefined;
+  type?: OccurrenceSummary['type'] | undefined;
+  severity?: OccurrenceSummary['severity'] | undefined;
+  assignee?: string | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
+}
+
 const CARRIERS = '/api/v1/carriers';
 const ORDERS = '/api/v1/orders';
 const QUOTATIONS = '/api/v1/quotations';
 const SHIPMENTS = '/api/v1/shipments';
+const OCCURRENCES = '/api/v1/occurrences';
 
 /**
  * Entry point for consumers. Resources are grouped by API module (e.g. `client.carriers.list()`);
@@ -68,6 +89,12 @@ const SHIPMENTS = '/api/v1/shipments';
 export function createApiClient(options: ApiClientOptions) {
   const http = createHttpClient(options);
   const withSignal = (signal: AbortSignal | undefined) => (signal ? { signal } : {});
+  /** `POST /occurrences/:id/<step>`: every handling step answers with the whole occurrence. */
+  const occurrenceStep = (id: string, step: string, body: object, signal?: AbortSignal) =>
+    http.request('POST', `${OCCURRENCES}/${pathSegment(id)}/${step}`, OccurrenceSchema, {
+      body,
+      ...withSignal(signal),
+    });
 
   return {
     orders: {
@@ -141,6 +168,36 @@ export function createApiClient(options: ApiClientOptions) {
           TrackingTimelineSchema,
           withSignal(signal),
         ),
+    },
+    occurrences: {
+      list: (
+        { shipmentId, status, type, severity, assignee, limit, offset }: ListOccurrencesParams = {},
+        signal?: AbortSignal,
+      ) =>
+        http.request('GET', OCCURRENCES, ListOccurrencesResponseSchema, {
+          query: { shipmentId, status, type, severity, assignee, limit, offset },
+          ...withSignal(signal),
+        }),
+      /** With the handling history, oldest first. */
+      get: (id: string, signal?: AbortSignal) =>
+        http.request(
+          'GET',
+          `${OCCURRENCES}/${pathSegment(id)}`,
+          OccurrenceSchema,
+          withSignal(signal),
+        ),
+      open: (body: OpenOccurrenceRequest, signal?: AbortSignal) =>
+        http.request('POST', OCCURRENCES, OccurrenceSchema, { body, ...withSignal(signal) }),
+      assign: (id: string, body: AssignOccurrenceRequest, signal?: AbortSignal) =>
+        occurrenceStep(id, 'assign', body, signal),
+      addNote: (id: string, body: AddOccurrenceNoteRequest, signal?: AbortSignal) =>
+        occurrenceStep(id, 'notes', body, signal),
+      resolve: (id: string, body: ResolveOccurrenceRequest, signal?: AbortSignal) =>
+        occurrenceStep(id, 'resolve', body, signal),
+      close: (id: string, body: CloseOccurrenceRequest, signal?: AbortSignal) =>
+        occurrenceStep(id, 'close', body, signal),
+      reopen: (id: string, body: ReopenOccurrenceRequest, signal?: AbortSignal) =>
+        occurrenceStep(id, 'reopen', body, signal),
     },
     health: {
       /** Returns the health report. A degraded API answers `503` but still returns the report. */

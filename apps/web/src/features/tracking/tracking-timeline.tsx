@@ -1,4 +1,4 @@
-import type { TrackingTimeline } from '@tms/shared';
+import type { TrackingEvent, TrackingTimeline } from '@tms/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { LocalDateTime } from '@/components/local-date-time';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,7 +10,14 @@ import { NormalizedStatusBadge } from './status';
  * status is the one Shipments holds: an event is a report, and the API does not say which events
  * changed the status, so none is shown as having changed it.
  */
-export function TrackingTimelineView({ timeline }: { timeline: TrackingTimeline }) {
+export function TrackingTimelineView({
+  timeline,
+  eventAction,
+}: {
+  timeline: TrackingTimeline;
+  /** What can be done with one event, provided by the page (another module). */
+  eventAction?: (event: TrackingEvent) => React.ReactNode;
+}) {
   const { events } = timeline;
 
   return (
@@ -43,7 +50,12 @@ export function TrackingTimelineView({ timeline }: { timeline: TrackingTimeline 
           ) : (
             <ol aria-label="Carrier events, oldest first" className="flex flex-col gap-4">
               {events.map((event) => (
-                <li key={event.id} className="rounded-lg border p-4">
+                // The anchor lets an occurrence link to the event that is its evidence.
+                <li
+                  key={event.id}
+                  id={`event-${event.id}`}
+                  className="scroll-mt-4 rounded-lg border p-4 target:border-primary target:ring-2 target:ring-primary/30"
+                >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{event.carrierStatus}</span>
                     <NormalizedStatusBadge status={event.normalizedStatus} />
@@ -58,6 +70,7 @@ export function TrackingTimelineView({ timeline }: { timeline: TrackingTimeline 
                     <Item label="Location">{event.location ?? 'Not informed'}</Item>
                     <Item label="Source">{event.source}</Item>
                   </dl>
+                  {eventAction && <div className="mt-3 text-sm">{eventAction(event)}</div>}
                 </li>
               ))}
             </ol>
