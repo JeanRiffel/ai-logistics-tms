@@ -175,6 +175,34 @@ Today every occurrence request body (open, assign, note, resolve, close, reopen 
 5. Tests: the body cannot set the actor (an `actor` field is rejected as unknown), and the recorded
    actor equals the caller.
 
+### 7.2 Cross-site requests to a local API (L1)
+
+A browser on the operator's machine can be made, by any web page, to send a "simple" cross-site
+request (no preflight: `POST` with `text/plain`, `application/x-www-form-urlencoded` or
+`multipart/form-data`) to the API on `127.0.0.1`. CORS hides the response but the request runs.
+Routes with a JSON body are safe today by accident: a `text/plain` body fails Zod validation and
+form encodings have no parser (`415`). The **body-less** state-changing routes are not:
+`POST /api/v1/orders/:id/cancel` and `POST /api/v1/shipments/:id/cancel` run on an empty
+`text/plain` request.
+
+Plan, in two steps:
+
+1. **Now, if approved (small, independent of authentication).** A `preValidation` hook in
+   `shared/http` refuses with `415` (`UNSUPPORTED_MEDIA_TYPE`) any `POST`, `PUT`, `PATCH` or
+   `DELETE` under `/api/v1` whose `content-type` is not `application/json`. `application/json` is not
+   a simple content type, so a cross-site request then needs a preflight, which CORS denies for
+   unknown origins. The two cancel routes declare an empty body (`z.strictObject({})`) and callers
+   send `{}`; Fastify refuses an empty body under `application/json`, which is why `{}` is needed.
+   No client change is required today: neither `@tms/api-client` nor the web app calls a cancel
+   route yet, and the client already sends `content-type: application/json` with every body. When
+   cancel methods are added to the client they send `{}`. Swagger UI sends the declared body.
+   Tests: each state-changing route refuses `text/plain` and form content types, and the cancel
+   routes accept `{}`.
+2. **With authentication.** Bearer tokens sent in the `Authorization` header (never cookies) by the
+   web app's server side (§3.4). A browser never attaches them to cross-site requests, so the
+   content-type rule becomes defense in depth. If cookies are ever chosen instead, they need
+   `SameSite=Strict` and a CSRF token, decided in the authentication ADR.
+
 ## 8. Non-goals of this document
 
 - Selecting an identity provider, protocol, token format or session strategy.
