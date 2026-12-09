@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, DEVELOPMENT_API_URL, loadServerEnv } from './env';
+import {
+  ConfigError,
+  DEFAULT_DEMO_OPERATOR,
+  DEVELOPMENT_API_URL,
+  loadDemoOperator,
+  loadServerEnv,
+} from './env';
 
 describe('loadServerEnv', () => {
   describe('in production', () => {
@@ -49,5 +55,32 @@ describe('loadServerEnv', () => {
     expect(() =>
       loadServerEnv({ NODE_ENV: 'development', API_URL: 'ftp://api.example.com' }),
     ).toThrow(/must use http or https/);
+  });
+});
+
+describe('loadDemoOperator', () => {
+  it('defaults to the demo name when unset or blank', () => {
+    expect(loadDemoOperator({ NODE_ENV: 'production' })).toBe(DEFAULT_DEMO_OPERATOR);
+    expect(loadDemoOperator({ NODE_ENV: 'development', DEMO_OPERATOR: '   ' })).toBe(
+      DEFAULT_DEMO_OPERATOR,
+    );
+  });
+
+  it('uses the configured name, trimmed', () => {
+    expect(loadDemoOperator({ NODE_ENV: 'development', DEMO_OPERATOR: '  Ana Souza ' })).toBe(
+      'Ana Souza',
+    );
+  });
+
+  it('refuses a name the API would reject', () => {
+    expect(() =>
+      loadDemoOperator({ NODE_ENV: 'development', DEMO_OPERATOR: 'x'.repeat(101) }),
+    ).toThrow(ConfigError);
+  });
+
+  it('refuses to act as the AI assistant', () => {
+    expect(() => loadDemoOperator({ NODE_ENV: 'development', DEMO_OPERATOR: 'Assistant' })).toThrow(
+      /cannot be "assistant"/,
+    );
   });
 });

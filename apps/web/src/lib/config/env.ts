@@ -46,3 +46,29 @@ function parseHttpUrl(value: string): string {
   }
   return value;
 }
+
+/** Recorded as the actor of occurrence steps when `DEMO_OPERATOR` is unset. */
+export const DEFAULT_DEMO_OPERATOR = 'demo-operator';
+
+/**
+ * The name the web app declares as `actor` in occurrence requests. There is no sign-in yet, so this
+ * one server-side setting stands for every person using the web app: it is a demo identity, not an
+ * authenticated user, and the API records it without verifying it. It disappears when the actor is
+ * derived from the caller (authentication readiness §7.1).
+ *
+ * `assistant` is refused: in the history it marks the AI assistant's own actions.
+ */
+export function loadDemoOperator(source: NodeJS.ProcessEnv = process.env): string {
+  const name = source.DEMO_OPERATOR?.trim() || DEFAULT_DEMO_OPERATOR;
+  if (name.length > 100) {
+    throw new ConfigError(
+      'Invalid environment configuration: DEMO_OPERATOR must have at most 100 characters.',
+    );
+  }
+  if (name.toLowerCase() === 'assistant') {
+    throw new ConfigError(
+      'Invalid environment configuration: DEMO_OPERATOR cannot be "assistant", which marks the AI assistant.',
+    );
+  }
+  return name;
+}
