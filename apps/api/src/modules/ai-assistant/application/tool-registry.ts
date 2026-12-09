@@ -97,6 +97,11 @@ export function createToolRegistry({ tools, audit, now }: ToolRegistryDeps): Too
               })),
             },
           };
+        } else if (caller.kind === 'ai_assistant' && !caller.onBehalfOf?.trim()) {
+          // The assistant only ever acts for a human; without one it has no authority at all.
+          validArguments = parsed.data;
+          outcome = 'denied';
+          result = failure('FORBIDDEN', 'The assistant must act on behalf of a user');
         } else if (!caller.permissions.includes(tool.requires)) {
           validArguments = parsed.data;
           outcome = 'denied';
