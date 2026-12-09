@@ -150,7 +150,32 @@ tool that changes state is enabled.
 - [ ] `docs/architecture/architecture.md` and `CLAUDE.md` are updated to describe the implemented
       mechanism.
 
-## 7. Non-goals of this document
+## 7. Planned changes tied to authentication
+
+Findings of the 2026-12-08 security review whose fix needs authentication. They are plans, not
+code; each is implemented with the authentication work (or earlier, where noted, once approved).
+
+### 7.1 Occurrence `actor` comes from the caller (M1)
+
+Today every occurrence request body (open, assign, note, resolve, close, reopen in
+`packages/shared/src/occurrences/occurrences.contract.ts`) carries a client-declared `actor`
+(1–100 characters), and the history records it as given. Anyone can act as anyone, including as
+`assistant`. Plan:
+
+1. Occurrence use cases take a `CallerContext` parameter (§4.1) instead of an `actor` field in their
+   input, and record `caller.callerId` (and `onBehalfOf` for the assistant) in the action history.
+2. The request schemas drop `actor`; the route builds the `CallerContext` from the authenticated
+   request (§3.3). This is a breaking contract change: `@tms/api-client` and the web forms stop
+   sending it in the same change.
+3. The response keeps `actor` on actions, now as a display value derived from the verified identity;
+   existing history rows keep the declared names, marked as unverified (for example a
+   `verified: false` column defaulting to `false` for old rows).
+4. The AI assistant's write tools (§5) pass their `CallerContext` through the same use cases, so its
+   actions show as `ai_assistant` on behalf of the user (§5.7).
+5. Tests: the body cannot set the actor (an `actor` field is rejected as unknown), and the recorded
+   actor equals the caller.
+
+## 8. Non-goals of this document
 
 - Selecting an identity provider, protocol, token format or session strategy.
 - Defining the concrete role and permission catalog (it follows the business modules).
