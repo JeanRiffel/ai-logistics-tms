@@ -91,7 +91,7 @@ ORDER_NOT_SHIPPABLE`), e.g. not after the order was cancelled; the shipment stay
 | `GET /shipments`                | List, newest first                   | `200`   | `400`                                                                                                                                                             |
 | `GET /shipments/{id}`           | Get one                              | `200`   | `400`, `404 NOT_FOUND`                                                                                                                                            |
 | `POST /shipments/{id}/dispatch` | Record dispatch (`{ trackingCode }`) | `200`   | `400`, `404`, `409 TRACKING_CODE_ALREADY_USED` / `CONCURRENT_MODIFICATION`, `422 SHIPMENT_INVALID_TRANSITION` / `ORDER_NOT_SHIPPABLE` / `ORDER_NOT_READY_TO_SHIP` |
-| `POST /shipments/{id}/cancel`   | Cancel before dispatch               | `200`   | `400`, `404`, `422 SHIPMENT_INVALID_TRANSITION`                                                                                                                   |
+| `POST /shipments/{id}/cancel`   | Cancel before dispatch (body `{}`)   | `200`   | `400`, `404`, `422 SHIPMENT_INVALID_TRANSITION`                                                                                                                   |
 
 `GET /shipments` takes `orderId`, `status`, `limit` (1–100, default 50) and `offset`.
 

@@ -74,7 +74,7 @@ export async function seedDemoData(app: AppInstance): Promise<SeedSummary> {
 
     if (stage === 'pending_data' || stage === 'ready') return;
     if (stage === 'order_cancelled') {
-      await call('POST', `/orders/${order.id}/cancel`);
+      await call('POST', `/orders/${order.id}/cancel`, {});
       return;
     }
 
@@ -90,7 +90,7 @@ export async function seedDemoData(app: AppInstance): Promise<SeedSummary> {
     summary.shipments += 1;
     if (stage === 'shipment_created') return;
     if (stage === 'shipment_cancelled') {
-      await call('POST', `/shipments/${shipment.id}/cancel`);
+      await call('POST', `/shipments/${shipment.id}/cancel`, {});
       return;
     }
 

@@ -138,7 +138,7 @@ describeWithDatabase('order and shipment consistency (PostgreSQL)', () => {
     expect(await statuses(target)).toEqual({ shipment: 'created', order: 'cancelled' });
   });
 
-  const cancelOrder = (orderId: string) => inject(`/orders/${orderId}/cancel`);
+  const cancelOrder = (orderId: string) => inject(`/orders/${orderId}/cancel`, {});
 
   /** Makes every update of `table` fail while `work` runs. */
   async function refusingUpdates<T>(table: string, work: () => Promise<T>): Promise<T> {
@@ -236,9 +236,7 @@ describeWithDatabase('order and shipment consistency (PostgreSQL)', () => {
       const dispatched = await dispatch({ shipmentId, trackingCode: 'TRK-SINGLE' }, singleApp);
       expect(dispatched.statusCode).toBe(200);
       const other = await createdShipment();
-      expect(
-        (await inject(`/orders/${other.orderId}/cancel`, undefined, singleApp)).statusCode,
-      ).toBe(200);
+      expect((await inject(`/orders/${other.orderId}/cancel`, {}, singleApp)).statusCode).toBe(200);
     } finally {
       await singleApp.close();
       await single.close();

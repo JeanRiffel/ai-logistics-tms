@@ -25,6 +25,8 @@ function codeForStatus(status: number): ApiErrorCode {
       return ApiErrorCode.NotFound;
     case 409:
       return ApiErrorCode.Conflict;
+    case 415:
+      return ApiErrorCode.UnsupportedMediaType;
     case 429:
       return ApiErrorCode.RateLimited;
     default:

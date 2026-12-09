@@ -137,7 +137,7 @@ describe('orders HTTP API', () => {
       await create();
       await create({ externalReference: 'PED-2' });
       const cancelled = (await create({ externalReference: 'PED-3' })).json<{ id: string }>();
-      await app.inject({ method: 'POST', url: `${BASE}/${cancelled.id}/cancel` });
+      await app.inject({ method: 'POST', url: `${BASE}/${cancelled.id}/cancel`, payload: {} });
 
       const page = ListOrdersResponseSchema.parse(
         (await app.inject({ method: 'GET', url: `${BASE}?limit=2` })).json(),
@@ -184,7 +184,11 @@ describe('orders HTTP API', () => {
   describe('POST /api/v1/orders/:id/cancel', () => {
     it('cancels an order', async () => {
       const { id } = (await create()).json<{ id: string }>();
-      const response = await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
+      const response = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${id}/cancel`,
+        payload: {},
+      });
 
       expect(response.statusCode).toBe(200);
       expect(response.json()).toMatchObject({ id, status: 'cancelled' });
@@ -195,28 +199,54 @@ describe('orders HTTP API', () => {
       const { id } = (await create()).json<{ id: string }>();
       findOpenShipment.mockRejectedValueOnce(new Error('shipments down'));
 
-      const response = await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
+      const response = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${id}/cancel`,
+        payload: {},
+      });
 
       expect(response.statusCode).toBe(500);
     });
 
     it('returns 409 ORDER_NOT_CANCELLABLE when cancelled twice or after shipping', async () => {
       const { id } = (await create()).json<{ id: string }>();
-      await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
-      const again = await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
+      await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel`, payload: {} });
+      const again = await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel`, payload: {} });
       expect(again.statusCode).toBe(409);
       expect(ApiErrorResponseSchema.parse(again.json()).error.code).toBe('ORDER_NOT_CANCELLABLE');
 
       const shipped = (await create({ externalReference: 'PED-9' })).json<{ id: string }>();
       await createOrdersApi({ db: {} as never, repository }).markShipped(shipped.id);
-      const late = await app.inject({ method: 'POST', url: `${BASE}/${shipped.id}/cancel` });
+      const late = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${shipped.id}/cancel`,
+        payload: {},
+      });
       expect(late.statusCode).toBe(409);
+    });
+
+    it('requires an empty JSON body', async () => {
+      const { id } = (await create()).json<{ id: string }>();
+
+      const bodyless = await app.inject({ method: 'POST', url: `${BASE}/${id}/cancel` });
+      expect(bodyless.statusCode).toBe(415);
+      const extra = await app.inject({
+        method: 'POST',
+        url: `${BASE}/${id}/cancel`,
+        payload: { reason: 'x' },
+      });
+      expect(extra.statusCode).toBe(400);
+      expect(ApiErrorResponseSchema.parse(extra.json()).error.code).toBe('VALIDATION_FAILED');
+
+      const order = await app.inject({ method: 'GET', url: `${BASE}/${id}` });
+      expect(order.json()).toMatchObject({ status: 'ready_to_ship' });
     });
 
     it('returns 404 for an unknown order', async () => {
       const response = await app.inject({
         method: 'POST',
         url: `${BASE}/6f1c1d4e-0000-4000-8000-0000000000ff/cancel`,
+        payload: {},
       });
       expect(response.statusCode).toBe(404);
     });
