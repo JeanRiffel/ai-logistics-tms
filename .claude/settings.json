@@ -5,42 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent/hook.mjs\"",
-            "timeout": 15
-          }
-        ]
-      }
-    ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent/hook.mjs\"",
-            "timeout": 15
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent/hook.mjs\"",
-            "timeout": 15
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash|mcp__.*trelloWriteCard",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent/hook.mjs\"",
-            "timeout": 15
+            "command": "if [ -f \"$CLAUDE_PROJECT_DIR/HANDOFF.md\" ]; then echo 'A local HANDOFF.md exists. If this task continues earlier work, read it and verify it against the repository before acting (CLAUDE.md, \"Session handoff\").'; fi",
+            "timeout": 5
           }
         ]
       }

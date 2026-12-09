@@ -55,8 +55,6 @@ jobs:
 
       - run: pnpm test
 
-      - run: pnpm test:agent
-
       - run: pnpm build
 
       - name: Check migrations are consistent with module schemas
