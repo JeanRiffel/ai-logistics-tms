@@ -3,6 +3,7 @@ export {
   type ApiClient,
   type ApiClientOptions,
   type ListCarriersParams,
+  type ListOccurrencesParams,
   type ListOrdersParams,
   type ListQuotationsParams,
   type ListShipmentsParams,
