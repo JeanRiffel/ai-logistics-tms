@@ -4,27 +4,69 @@
 
 An **AI-native Transportation Management System** for e-commerce logistics operations in Brazil.
 
-> **Status:** the API implements the six business modules below. The web app has the dashboard shell, order
-> screens (list, details and creation) and a first carriers screen (list and registration); no other
-> module screens or live metrics yet, and the AI assistant is limited to a read-only tool registry that is
-> not exposed.
+> **Status — Phase 1 (frontend completion):** the API implements the six business modules below and the
+> web app has screens for all of them, plus an operational dashboard. The AI assistant is limited to a
+> read-only tool registry that is not exposed; there is no AI or LLM integration in this phase. See
+> [Known limitations](#known-limitations) before demonstrating it.
 
 ## Product overview
 
 The platform manages the operational flow from order to delivery:
 
-| Capability            | Description                                                              |
-| --------------------- | ------------------------------------------------------------------------ |
-| **Orders**            | E-commerce orders that need to be shipped.                               |
-| **Carriers**          | Transportation companies, their service levels and coverage.             |
-| **Freight quotation** | Price and lead-time quotes across carriers for a given shipment.         |
-| **Shipments**         | Dispatch of orders through a selected carrier.                           |
-| **Delivery tracking** | Tracking events from pickup to proof of delivery.                        |
-| **Occurrences**       | Operational problems: delays, failed delivery attempts, damage, returns. |
+| Capability            | Description                                                              | In the web app                                                                          |
+| --------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| **Orders**            | E-commerce orders that need to be shipped.                               | List (status filter), details, creation                                                 |
+| **Carriers**          | Transportation companies, their service levels and coverage.             | List, registration, details, editing, activation                                        |
+| **Freight quotation** | Price and lead-time quotes across carriers for a given shipment.         | Request from an order, compare (ranking), select a quote                                |
+| **Shipments**         | Dispatch of orders through a selected carrier.                           | Create from a selected quote, list, details, record the dispatch                        |
+| **Delivery tracking** | Tracking events from pickup to proof of delivery.                        | Timeline per shipment (read-only)                                                       |
+| **Occurrences**       | Operational problems: delays, failed delivery attempts, damage, returns. | List with filters, details and history; open, assign, note, resolve, close and reopen   |
+| **Dashboard**         | Current workload and platform health.                                    | Exact counts of waiting orders, active shipments and unresolved occurrences; API health |
 
 On top of these, an **AI Operations Assistant** will let logistics managers investigate operational
 problems, analyze data, receive recommendations and execute authorized operations in natural
 language.
+
+## Demo walkthrough
+
+With the API and web app running (see [Development setup](#development-setup)) and, optionally, the
+demo data from `pnpm db:seed`:
+
+1. **Carriers** → register a carrier (legal name and a valid CNPJ).
+2. **Orders** → **New order**: recipient, address and items.
+3. On the order, **Request quotation**: the active carriers are asked for prices (mock provider) and
+   the quotes are ranked.
+4. **Select** a valid quote.
+5. **Create shipment** from the quotation.
+6. **Record dispatch** with a tracking code. This records the code; it does not contact a carrier.
+7. **Tracking timeline** on the shipment. It stays empty until an event is ingested: there is no
+   carrier integration, so post one to `POST /api/v1/tracking/events` (Swagger UI at `/docs`) with the
+   shipment's carrier id and tracking code, for example `carrierStatus: "Objeto em trânsito"`,
+   `source: "manual"`.
+8. **Report an occurrence** from the shipment, or from a tracking event (kept as evidence).
+9. On the occurrence, **Assign** an owner and **Add note**.
+10. **Resolve** with an outcome and summary, then **Close** (both ask for confirmation).
+11. **Dashboard**: the counts move with the steps above, and each number opens the matching list.
+
+## Known limitations
+
+- **No authentication or authorization.** Anyone who reaches the API or the web app can read and
+  write. Occurrence steps record a declared actor: the web app sends one demo identity from its
+  `DEMO_OPERATOR` setting and says so on screen. See
+  [authentication readiness](docs/architecture/authentication-authorization-readiness.md).
+- **No real carrier integration.** Quotes come from a deterministic mock provider; recording a
+  dispatch does not contact the carrier; tracking events arrive only through the unauthenticated
+  ingestion endpoint (signed carrier events are proposed in ADR-008). The web app cannot post events.
+- **Dispatch is an internal demonstration step**: it stores the tracking code and marks the order as
+  shipped.
+- **No AI or LLM integration** in this phase; the assistant entries in the sidebar are marked "Soon".
+- **Dashboard gaps:** orders received today and on-time delivery are not shown, because the API has
+  no date filter or delivery aggregate yet
+  ([Dashboard 001](docs/specifications/dashboard-001-operational-metrics.md)). A dashboard load makes
+  16 small API calls, and all web users share the API's per-IP rate limit.
+- There is no tracking screen across shipments (the Tracking sidebar entry is "Soon"); each
+  shipment has its own timeline.
+- Details of the web integration: [frontend integration §9](docs/architecture/frontend-integration.md).
 
 ## Architecture decisions
 
@@ -75,7 +117,8 @@ ai-logistics-tms/
 │   └── web/                    # Next.js frontend
 │       └── src/
 │           ├── app/            # App Router routes; `(app)` holds the application shell
-│           ├── components/     # `ui/` (shadcn), `layout/`, feature components
+│           ├── components/     # `ui/` (shadcn), `layout/`, shared building blocks
+│           ├── features/       # One folder per module: views, forms and their logic
 │           └── lib/            # API client instance, utilities
 ├── packages/
 │   ├── shared/                 # HTTP contracts (Zod schemas + types) shared by API and clients
@@ -196,7 +239,7 @@ pnpm --filter @tms/web start   # next start
 | File            | Used by | Purpose                                                                            |
 | --------------- | ------- | ---------------------------------------------------------------------------------- |
 | `apps/api/.env` | API     | `DATABASE_URL`, server, logging, CORS, OpenAPI toggle, rate limit, trusted proxies |
-| `apps/web/.env` | Next.js | `API_URL` (server-side only)                                                       |
+| `apps/web/.env` | Next.js | `API_URL` (server-side only); `DEMO_OPERATOR`, the demo actor of occurrence steps  |
 
 The API validates its environment at startup and exits with a descriptive message if anything is
 missing or invalid.

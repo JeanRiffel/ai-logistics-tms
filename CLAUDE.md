@@ -22,7 +22,7 @@ the linked docs — read them before structural changes.
 AI-native Transportation Management System for e-commerce logistics in Brazil. Planned modules:
 Orders, Carriers, Freight (quotations), Shipments, Tracking, Occurrences, and an AI Operations
 Assistant that investigates problems and executes **authorized** operations through the same use
-cases as the HTTP API. Status: foundation plus the Carriers, Orders, Freight (quotation), Shipments, Tracking and Occurrences modules plus the AI assistant's tool registry (read-only tools, not exposed); the others are not built yet. Business terms may
+cases as the HTTP API. Status: foundation plus the Carriers, Orders, Freight (quotation), Shipments, Tracking and Occurrences modules, web screens for each and an operational dashboard, plus the AI assistant's tool registry (read-only tools, not exposed); the assistant itself is not built yet. Business terms may
 be Brazilian (NF-e, CT-e, CEP, CNPJ); code and docs are in English.
 
 ## Architecture in one paragraph
