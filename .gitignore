@@ -24,6 +24,5 @@ coverage/
 *.log
 .DS_Store
 
-# Local execution-run state (see docs/engineering/autonomous-execution-protocol.md)
-/.agent/
+# Local Claude Code settings
 /.claude/settings.local.json

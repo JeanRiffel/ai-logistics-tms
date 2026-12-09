@@ -10,13 +10,12 @@ the linked docs — read them before structural changes.
   [ADR-004 AI assistant as orchestrator](docs/architecture/decisions/ADR-004-ai-assistant-as-application-orchestrator.md),
   [ADR-005 Atomic shipment dispatch](docs/architecture/decisions/ADR-005-atomic-shipment-dispatch.md),
   [ADR-006 Cancel open shipment with order](docs/architecture/decisions/ADR-006-cancel-open-shipment-with-order.md),
-  [ADR-007 Autonomous task execution](docs/architecture/decisions/ADR-007-autonomous-task-execution.md)
+  [ADR-007 Autonomous task execution (rejected)](docs/architecture/decisions/ADR-007-autonomous-task-execution.md)
 - Frontend data, errors, forms and lists:
   [docs/architecture/frontend-integration.md](docs/architecture/frontend-integration.md)
 - AI assistant design: [docs/architecture/ai-assistant-architecture.md](docs/architecture/ai-assistant-architecture.md)
 - Module conventions: [apps/api/src/modules/README.md](apps/api/src/modules/README.md)
 - Session handoff between agents: [docs/engineering/session-handoff-protocol.md](docs/engineering/session-handoff-protocol.md)
-- Execution state tool (automatic execution disabled): [docs/engineering/autonomous-execution-protocol.md](docs/engineering/autonomous-execution-protocol.md)
 
 ## Product
 
@@ -48,8 +47,7 @@ apps/web/src/                   Next.js App Router; lib/api/server.ts = API clie
 packages/shared                 HTTP contracts only
 packages/api-client             typed client
 packages/config                 tsconfig + ESLint presets
-tools/agent/                    execution protocol: run state CLI and Claude Code hooks
-.claude/                        project skills and hook registration
+.claude/                        handoff skill and session-start reminder
 ```
 
 ## Module boundaries (lint-enforced — do not disable rules to get around them)
@@ -107,7 +105,6 @@ pnpm db:provision                              # create tms role/database in the
 pnpm db:generate                               # migration from module schema changes (commit it)
 pnpm db:migrate                                # apply migrations
 pnpm db:seed                                   # demo data into an empty database (apps/api/src/seed)
-pnpm test:agent                                # tests of tools/agent (execution protocol)
 pnpm --filter @tms/api test:watch              # single workspace
 ```
 
@@ -150,7 +147,7 @@ work; skip it for trivial one-off tasks.
 
 - Do not add scripts, hooks, CI steps or scheduled tasks that start AI sessions, call paid AI
   services or keep an agent working. Work is started and followed by the user.
-- Change `.agent/` only through `node tools/agent/cli.mjs`, and do not continue a run found there.
+- Why: [ADR-007](docs/architecture/decisions/ADR-007-autonomous-task-execution.md).
 
 ## Git (mandatory — see [CONTRIBUTING.md](CONTRIBUTING.md))
 

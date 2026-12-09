@@ -42,7 +42,7 @@ Design choices:
 - **Pointers, not copies.** The handoff links to specs, ADRs, Trello cards and code instead of repeating them, so it cannot contradict them for long.
 - **AGENTS.md is a pointer to CLAUDE.md.** Codex and several other tools read AGENTS.md; Claude Code reads CLAUDE.md. A single source of rules avoids drift.
 - **Evidence tags.** Every claim is `[verified]`, `[assumed]` or `[needs human]`. A handoff is a claim by a previous session; the tags tell the next one what to re-check.
-- **Narrative by hand.** The agent writes the sections deliberately, which keeps them short and meaningful. During an [execution run](autonomous-execution-protocol.md), a script and hooks maintain only a delimited generated block (run state and Git snapshot) and never touch the narrative.
+- **Narrative by hand.** The agent writes the sections deliberately, which keeps them short and meaningful. A session-start hook only reminds Claude Code that the file exists.
 
 ## 4. Responsibilities
 
@@ -89,8 +89,8 @@ The protocol relies only on files and plain-text instructions:
 | OpenAI Codex | Loads AGENTS.md automatically, which points to CLAUDE.md                          |
 | Others       | Any agent told to "follow the repository instructions" reaches the same two files |
 
-The handoff must be enough on its own: private memory is not relied on, and the Claude Code skills and
-hooks of the [execution protocol](autonomous-execution-protocol.md) only help to read and keep it. Tool-specific memory may hold extra hints but never replaces it.
+The handoff must be enough on its own: private memory is not relied on, and the Claude Code skill and
+hook only help to write and notice it. Tool-specific memory may hold extra hints but never replaces it.
 
 ## 7. Limitations and risks
 
