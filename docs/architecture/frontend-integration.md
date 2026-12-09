@@ -32,7 +32,7 @@ client, and no API URL outside `lib/config/env.ts`.
 
 ## 2. Adding a resource to the API client
 
-The client has `health`, `carriers`, `orders`, `quotations`, `shipments` and `tracking` (the timeline only). A module adds its resource with its first screen, in
+The client has `health`, `carriers`, `orders`, `quotations`, `shipments`, `tracking` (the timeline only) and `occurrences`. A module adds its resource with its first screen, in
 `packages/api-client/src/api-client.ts`, with a test:
 
 ```ts
@@ -109,6 +109,20 @@ that shows the screen was out of date.
 A button without fields (dispatch, cancel) follows the same pattern: a form with hidden inputs.
 Values from hidden inputs are user input like any other.
 
+A record with several steps (`features/occurrences/occurrence-actions.tsx`) offers only the forms its
+status allows, as the API's transition table says; the API still decides, and its refusal is shown
+and followed by `refresh()`. One action state serves every form, with field names prefixed by the
+step (`resolve.summary`) so each form shows only its own errors. Steps that only another step can
+undo (resolve, close, reopen) are confirmed in an `AlertDialog` (`components/ui/alert-dialog.tsx`)
+before the action runs; input that is already incomplete skips the dialog and gets its field errors.
+
+**Actor without authentication.** Occurrence requests carry a declared `actor`. The web app takes it
+from one server setting, `DEMO_OPERATOR` (`lib/config/env.ts` → `loadDemoOperator()`), added by the
+Server Actions — never from a form field — and every occurrence page says, with
+`DemoOperatorNotice`, that steps are recorded under that unverified demo identity. It goes away when
+the actor comes from the caller ([authentication readiness](authentication-authorization-readiness.md)
+§7.1).
+
 ## 5. Errors
 
 `toApiFailure()` is the only place where API errors become text. Branch on `failure.kind` or
@@ -141,7 +155,9 @@ query contract, ignoring invalid values; `FilterLinks` and `Pagination` build li
 
 ## 7. Configuration
 
-`API_URL` is the only setting. It is private: never rename it to `NEXT_PUBLIC_*`.
+`API_URL` is the main setting. It is private: never rename it to `NEXT_PUBLIC_*`.
+`DEMO_OPERATOR` (default `demo-operator`, at most 100 characters, never `assistant`) is the demo
+identity recorded as the actor of occurrence steps until there is sign-in (§4).
 
 | Environment       | Value                                                                   |
 | ----------------- | ----------------------------------------------------------------------- |
@@ -170,5 +186,10 @@ that has not been exercised.
 - **Shared rate limit.** The API limits by client IP, and all web users reach it from the web
   server's: they share one quota (default 100 requests per minute). Solving it needs the web app to
   forward the user's address and the API to trust it (`TRUST_PROXY`).
+- **Domain validation details are not placed on fields.** The API sends field errors raised by
+  route schemas as `body.<field>`, but those raised inside a use case or entity (for example an
+  occurrence opened without a shipment, or a false positive without a reason) as `<field>`, which
+  `toApiFailure` does not map. The occurrence forms collect those two documented required fields
+  themselves; the general fix belongs in the API.
 - **No stale-screen detection.** The record `version` is not part of the API, so the UI cannot
   tell that a user acted on outdated data (see architecture §4.4).
