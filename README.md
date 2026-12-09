@@ -40,13 +40,31 @@ demo data from `pnpm db:seed`:
 5. **Create shipment** from the quotation.
 6. **Record dispatch** with a tracking code. This records the code; it does not contact a carrier.
 7. **Tracking timeline** on the shipment. It stays empty until an event is ingested: there is no
-   carrier integration, so post one to `POST /api/v1/tracking/events` (Swagger UI at `/docs`) with the
-   shipment's carrier id and tracking code, for example `carrierStatus: "Objeto em trânsito"`,
-   `source: "manual"`.
+   carrier integration, so post one to `POST /api/v1/tracking/events` (Swagger UI at
+   `http://localhost:3333/docs` → _Try it out_), **replacing the whole prefilled body**, for example:
+
+   ```json
+   {
+     "carrierId": "<the id in the address of the shipment's carrier page>",
+     "trackingCode": "<the code recorded in step 6>",
+     "carrierStatus": "Objeto em trânsito",
+     "occurredAt": "<now, in UTC, e.g. 2026-01-15T14:30:00.000Z>",
+     "source": "manual"
+   }
+   ```
+
+   `occurredAt` must be after the dispatch of step 6: an older event is listed but does not move the
+   shipment status.
+
 8. **Report an occurrence** from the shipment, or from a tracking event (kept as evidence).
 9. On the occurrence, **Assign** an owner and **Add note**.
 10. **Resolve** with an outcome and summary, then **Close** (both ask for confirmation).
 11. **Dashboard**: the counts move with the steps above, and each number opens the matching list.
+
+**Request limit.** The API accepts 100 requests per minute per address by default, all web users
+share the web server's, and one dashboard load makes 16: opening it about seven times within a minute
+(fewer with other pages in between) shows "Too many requests". For a demo, set
+`RATE_LIMIT_MAX=1000` in `apps/api/.env` and restart the API.
 
 ## Known limitations
 
