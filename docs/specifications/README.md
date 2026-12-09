@@ -11,3 +11,4 @@ contracts and acceptance criteria. One file per feature, e.g. `orders-001-import
 | [Shipments 001 — Shipment creation and lifecycle](shipments-001-shipment-lifecycle.md)    | Implemented (first slice)   |
 | [Tracking 001 — Tracking event ingestion and timeline](tracking-001-tracking-timeline.md) | Implemented (first slice)   |
 | [Occurrences 001 — Occurrence handling](occurrences-001-occurrence-handling.md)           | Implemented (first slice)   |
+| [Dashboard 001 — Operational metrics](dashboard-001-operational-metrics.md)               | Implemented (web, counts)   |

@@ -1,80 +1,109 @@
-import { Bot, Clock, Package, TriangleAlert, Truck } from 'lucide-react';
+import { Package, TriangleAlert, Truck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { ApiStatusCard, ApiStatusCardSkeleton } from '@/components/dashboard/api-status-card';
-import { KpiCard, type KpiCardProps } from '@/components/dashboard/kpi-card';
-import { Badge } from '@/components/ui/badge';
+import { LocalDateTime } from '@/components/local-date-time';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  ActiveShipmentsCard,
+  MetricErrorCard,
+  MetricSkeleton,
+  UnresolvedOccurrencesCard,
+  WaitingOrdersCard,
+} from '@/features/dashboard/metric-cards';
+import {
+  countActiveShipments,
+  countUnresolvedOccurrences,
+  countWaitingOrders,
+} from '@/features/dashboard/metrics';
+import { getApiClient } from '@/lib/api/server';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-// Placeholders until the corresponding modules expose real metrics.
-const kpis: KpiCardProps[] = [
-  { title: 'Orders today', value: '—', hint: 'Available with the Orders module', icon: Package },
-  {
-    title: 'Shipments in transit',
-    value: '—',
-    hint: 'Available with the Shipments module',
-    icon: Truck,
-  },
-  {
-    title: 'On-time delivery',
-    value: '—',
-    hint: 'Available with the Tracking module',
-    icon: Clock,
-  },
-  {
-    title: 'Open occurrences',
-    value: '—',
-    hint: 'Available with the Occurrences module',
-    icon: TriangleAlert,
-  },
-];
-
 export default async function DashboardPage() {
-  // Health data is per-request; opt out of static prerendering.
+  // Counts and health are per request; opt out of static prerendering.
   await connection();
+  const now = new Date().toISOString();
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Operations overview</h1>
         <p className="text-sm text-muted-foreground">
-          A consolidated view of orders, shipments and delivery performance.
+          Current workload across orders, shipments and occurrences, counted when the page was
+          loaded (<LocalDateTime value={now} />
+          ). Select a number to see those records.
         </p>
       </div>
 
-      <section aria-label="Key indicators" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((kpi) => (
-          <KpiCard key={kpi.title} {...kpi} />
-        ))}
+      {/* Each metric loads and fails on its own, so one API failure does not hide the others. */}
+      <section aria-label="Business indicators" className="grid items-start gap-4 lg:grid-cols-3">
+        <Suspense fallback={<MetricSkeleton metric="orders" icon={Package} />}>
+          <WaitingOrders />
+        </Suspense>
+        <Suspense fallback={<MetricSkeleton metric="shipments" icon={Truck} />}>
+          <ActiveShipments />
+        </Suspense>
+        <Suspense fallback={<MetricSkeleton metric="occurrences" icon={TriangleAlert} />}>
+          <UnresolvedOccurrences />
+        </Suspense>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-3">
+      <section aria-label="Platform and data" className="grid items-start gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <Bot className="size-5" aria-hidden />
-              <CardTitle>AI Operations Assistant</CardTitle>
-              <Badge variant="outline">Coming soon</Badge>
-            </div>
+            <CardTitle>About these numbers</CardTitle>
             <CardDescription>
-              Investigate delivery problems, analyze carrier performance and execute authorized
-              operations using natural language.
+              Every figure is a count the API makes over all matching records, not a sample.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="flex h-40 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-              The assistant will be available once the core logistics modules are in place.
-            </div>
+          <CardContent className="space-y-2 text-sm text-muted-foreground">
+            <p>
+              They describe the current state, so they have no time window: an order counts while it
+              is waiting, a shipment while it is under way, an occurrence until it is resolved.
+            </p>
+            <p>
+              Orders received today and on-time delivery are not shown: the API has no date filter
+              or delivery aggregate yet, and estimating them from pages of records would mislead.
+            </p>
           </CardContent>
         </Card>
 
+        {/* Platform health stays apart from business indicators. */}
         <Suspense fallback={<ApiStatusCardSkeleton />}>
           <ApiStatusCard />
         </Suspense>
       </section>
     </div>
+  );
+}
+
+// Outside `callApi` (inside the count functions): a configuration error must fail the request.
+
+async function WaitingOrders() {
+  const result = await countWaitingOrders(getApiClient());
+  return result.ok ? (
+    <WaitingOrdersCard counts={result.data} icon={Package} />
+  ) : (
+    <MetricErrorCard metric="orders" icon={Package} failure={result.failure} />
+  );
+}
+
+async function ActiveShipments() {
+  const result = await countActiveShipments(getApiClient());
+  return result.ok ? (
+    <ActiveShipmentsCard counts={result.data} icon={Truck} />
+  ) : (
+    <MetricErrorCard metric="shipments" icon={Truck} failure={result.failure} />
+  );
+}
+
+async function UnresolvedOccurrences() {
+  const result = await countUnresolvedOccurrences(getApiClient());
+  return result.ok ? (
+    <UnresolvedOccurrencesCard counts={result.data} icon={TriangleAlert} />
+  ) : (
+    <MetricErrorCard metric="occurrences" icon={TriangleAlert} failure={result.failure} />
   );
 }
