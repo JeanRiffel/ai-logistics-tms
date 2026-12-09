@@ -76,4 +76,14 @@ describe('error handling', () => {
     expect(response.headers['x-request-id']).toBe('trace-123');
     expect(response.json()).toMatchObject({ error: { code: 'NOT_FOUND', requestId: 'trace-123' } });
   });
+
+  it('names the unknown route without its query string', async () => {
+    const response = await app.inject({ method: 'GET', url: '/does-not-exist?token=abc&x=1' });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({
+      error: { code: 'NOT_FOUND', message: 'Route GET /does-not-exist not found' },
+    });
+    expect(response.body).not.toContain('abc');
+  });
 });
