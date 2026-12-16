@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation';
 import { mainNavigation } from '@/config/navigation';
 import { cn } from '@/lib/utils';
 
-export function SidebarNav() {
+/** `onNavigate` runs when a link is followed, so a panel holding the list can close. */
+export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
@@ -25,6 +26,7 @@ export function SidebarNav() {
                   : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
               )}
               aria-current={active ? 'page' : undefined}
+              onClick={onNavigate}
             >
               <Icon className="size-4" aria-hidden />
               {item.title}
