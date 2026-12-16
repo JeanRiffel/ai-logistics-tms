@@ -13,6 +13,7 @@ change a decision, write a new ADR that supersedes the old one and update the ol
 | [ADR-006](ADR-006-cancel-open-shipment-with-order.md)          | Cancel the open shipment with its order  | Accepted |
 | [ADR-007](ADR-007-autonomous-task-execution.md)                | Autonomous task execution protocol       | Rejected |
 | [ADR-008](ADR-008-authenticated-carrier-tracking-events.md)    | Authenticated carrier tracking events    | Accepted |
+| [ADR-009](ADR-009-user-authentication-and-authorization.md)    | User authentication and authorization    | Accepted |
 
 ## Template
 
