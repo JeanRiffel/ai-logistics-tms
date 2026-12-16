@@ -5,8 +5,11 @@ import {
   EmptyRequestBodySchema,
   ListShipmentsQuerySchema,
   ListShipmentsResponseSchema,
+  SHIPMENT_STATUSES,
   ShipmentParamsSchema,
   ShipmentSchema,
+  ShipmentsSummaryQuerySchema,
+  ShipmentsSummarySchema,
   type Shipment as ShipmentDto,
 } from '@tms/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -85,6 +88,36 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
       const { orderId, status, limit, offset } = request.query;
       const page = await useCases.listShipments({ orderId, status, limit, offset });
       return { items: page.items.map(toDto), total: page.total, limit, offset };
+    },
+  );
+
+  app.get(
+    '/shipments/summary',
+    {
+      schema: {
+        tags: ['Shipments'],
+        summary: 'Count shipments',
+        description:
+          'Shipments in each status now, over all shipments, and shipments delivered in the ' +
+          'period `[from, to)`, with how many of them arrived at or before `promisedBy`. Send ' +
+          '`from` and `to` as instants with an offset; the API applies no time zone.',
+        querystring: ShipmentsSummaryQuerySchema,
+        response: { 200: ShipmentsSummarySchema, 400: ApiErrorResponseSchema },
+      },
+    },
+    async (request) => {
+      const from = new Date(request.query.from);
+      const to = new Date(request.query.to);
+      const counts = await useCases.summarizeShipments({ from, to });
+      return {
+        byStatus: Object.fromEntries(
+          SHIPMENT_STATUSES.map((status) => [status, counts.byStatus[status] ?? 0]),
+        ) as Record<(typeof SHIPMENT_STATUSES)[number], number>,
+        delivered: {
+          period: { from: from.toISOString(), to: to.toISOString() },
+          ...counts.delivered,
+        },
+      };
     },
   );
 

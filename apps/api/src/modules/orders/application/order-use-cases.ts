@@ -1,3 +1,4 @@
+import type { Period } from '../../../shared/application/period.js';
 import type {
   TransactionContext,
   TransactionRunner,
@@ -5,7 +6,12 @@ import type {
 import { NotFoundError } from '../../../shared/errors/application-error.js';
 import { duplicateOrder } from '../domain/order-errors.js';
 import { Order, type DeliveryAddress, type OrderItem, type Recipient } from '../domain/order.js';
-import type { ListOrdersCriteria, OrderPage, OrderRepository } from '../domain/order.repository.js';
+import type {
+  ListOrdersCriteria,
+  OrderCounts,
+  OrderPage,
+  OrderRepository,
+} from '../domain/order.repository.js';
 
 /**
  * What else has to be cancelled with an order, in the same transaction (ADR-006). Orders only
@@ -54,6 +60,11 @@ export function makeListOrders({ orders }: OrderUseCaseDeps) {
   return (criteria: ListOrdersCriteria): Promise<OrderPage> => orders.list(criteria);
 }
 
+/** Orders by status now, and how many were received in the period. */
+export function makeSummarizeOrders({ orders }: Pick<OrderUseCaseDeps, 'orders'>) {
+  return (received: Period): Promise<OrderCounts> => orders.summarize(received);
+}
+
 /**
  * Cancels the order and whatever depends on it, or nothing. The order is written first, which locks
  * its row: no shipment can be created or dispatched for it until the transaction ends.
@@ -97,6 +108,7 @@ export type OrderUseCases = {
   createOrder: ReturnType<typeof makeCreateOrder>;
   getOrder: ReturnType<typeof makeGetOrder>;
   listOrders: ReturnType<typeof makeListOrders>;
+  summarizeOrders: ReturnType<typeof makeSummarizeOrders>;
   cancelOrder: ReturnType<typeof makeCancelOrder>;
   markOrderShipped: ReturnType<typeof makeMarkOrderShipped>;
 };
@@ -106,6 +118,7 @@ export function makeOrderUseCases(deps: OrderUseCaseDeps): OrderUseCases {
     createOrder: makeCreateOrder(deps),
     getOrder: makeGetOrder(deps),
     listOrders: makeListOrders(deps),
+    summarizeOrders: makeSummarizeOrders(deps),
     cancelOrder: makeCancelOrder(deps),
     markOrderShipped: makeMarkOrderShipped(deps),
   };

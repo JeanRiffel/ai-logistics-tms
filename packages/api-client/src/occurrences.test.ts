@@ -130,3 +130,16 @@ describe('occurrences resource', () => {
     await expect(client.occurrences.get(ID)).rejects.toThrow();
   });
 });
+
+describe('occurrences summary', () => {
+  it('returns the counts by status and severity', async () => {
+    const none = { low: 0, medium: 0, high: 0, critical: 0 };
+    const summary = {
+      byStatus: { open: { ...none, high: 2 }, in_progress: none, resolved: none, closed: none },
+    };
+    const { fetch, client } = respond(summary);
+
+    await expect(client.occurrences.summary()).resolves.toEqual(summary);
+    expect(fetch.mock.calls[0]?.[0]).toBe('http://api.test/api/v1/occurrences/summary');
+  });
+});

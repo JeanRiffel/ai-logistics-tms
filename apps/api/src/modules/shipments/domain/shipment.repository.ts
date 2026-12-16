@@ -1,3 +1,4 @@
+import type { Period } from '../../../shared/application/period.js';
 import type { TransactionContext } from '../../../shared/application/transaction.js';
 import type { Shipment, ShipmentStatus } from './shipment.js';
 
@@ -11,6 +12,13 @@ export interface ListShipmentsCriteria {
 export interface ShipmentPage {
   items: Shipment[];
   total: number;
+}
+
+/** Counts over all shipments; a status with no shipment is absent from `byStatus`. */
+export interface ShipmentCounts {
+  byStatus: Partial<Record<ShipmentStatus, number>>;
+  /** Shipments delivered in the period, and of those, delivered at or before `promisedBy`. */
+  delivered: { count: number; onTime: number };
 }
 
 /** Port implemented by the persistence adapter. */
@@ -29,4 +37,6 @@ export interface ShipmentRepository {
   /** Resolves a shipment by the carrier-issued tracking code (unique per carrier). */
   findByTrackingCode(carrierId: string, trackingCode: string): Promise<Shipment | null>;
   list(criteria: ListShipmentsCriteria): Promise<ShipmentPage>;
+  /** Counted in the database over every shipment, not from a page. */
+  summarize(delivered: Period): Promise<ShipmentCounts>;
 }

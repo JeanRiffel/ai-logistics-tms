@@ -27,7 +27,10 @@ export interface ShipmentsFakes {
  * Mounts only the Shipments module, with fakes for the public APIs of Orders, Carriers and
  * Freight, so its HTTP tests do not depend on the internals of other modules.
  */
-export async function buildShipmentsApp(fakes: ShipmentsFakes): Promise<AppInstance> {
+export async function buildShipmentsApp(
+  fakes: ShipmentsFakes,
+  repository = new InMemoryShipmentRepository(),
+): Promise<AppInstance> {
   const app = Fastify().withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -36,7 +39,7 @@ export async function buildShipmentsApp(fakes: ShipmentsFakes): Promise<AppInsta
 
   await app.register(shipmentsModule, {
     db: {} as never,
-    repository: new InMemoryShipmentRepository(),
+    repository,
     runInTransaction: runImmediately,
     orders: {
       findOrder: async (id) => {

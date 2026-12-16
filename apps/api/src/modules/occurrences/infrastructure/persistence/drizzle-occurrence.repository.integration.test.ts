@@ -138,4 +138,25 @@ describeWithDatabase('Drizzle occurrence repository (PostgreSQL)', () => {
     // The loser's history entry was rolled back with its change.
     expect((await repository.findById(ID_A))?.snapshot().actions).toHaveLength(2);
   });
+  it('summarizes over every occurrence by status and severity', async () => {
+    expect(await repository.summarize()).toEqual({});
+
+    await repository.add(occurrence(ID_A, { severity: 'high', cause: 'a' }));
+    const assigned = occurrence(ID_B, { severity: 'high', cause: 'b' });
+    await repository.add(assigned);
+    assigned.assign('bruno', step());
+    await repository.save(assigned);
+    await repository.add(
+      occurrence('6f1c1d4e-0000-4000-8000-00000000000c', {
+        severity: 'critical',
+        cause: 'c',
+        shipmentId: OTHER_SHIPMENT_ID,
+      }),
+    );
+
+    expect(await repository.summarize()).toEqual({
+      open: { high: 1, critical: 1 },
+      in_progress: { high: 1 },
+    });
+  });
 });

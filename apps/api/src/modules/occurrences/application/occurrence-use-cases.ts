@@ -14,6 +14,7 @@ import {
 } from '../domain/occurrence.js';
 import type {
   ListOccurrencesCriteria,
+  OccurrenceCounts,
   OccurrencePage,
   OccurrenceRepository,
 } from '../domain/occurrence.repository.js';
@@ -98,6 +99,13 @@ export function makeListOccurrences({ occurrences }: OccurrenceUseCaseDeps) {
   return (criteria: ListOccurrencesCriteria): Promise<OccurrencePage> => occurrences.list(criteria);
 }
 
+/** Occurrences by status and severity now. */
+export function makeSummarizeOccurrences({
+  occurrences,
+}: Pick<OccurrenceUseCaseDeps, 'occurrences'>) {
+  return (): Promise<OccurrenceCounts> => occurrences.summarize();
+}
+
 /** Loads, applies one handling step, saves. Each step appends to the occurrence's history. */
 function makeStep<Command extends { id: string; actor: string }>(
   { occurrences, newId, now }: OccurrenceUseCaseDeps,
@@ -121,6 +129,7 @@ export function makeOccurrenceUseCases(deps: OccurrenceUseCaseDeps) {
     openOccurrence: makeOpenOccurrence(deps),
     getOccurrence: makeGetOccurrence(deps),
     listOccurrences: makeListOccurrences(deps),
+    summarizeOccurrences: makeSummarizeOccurrences(deps),
     assignOccurrence: makeStep<{
       id: string;
       actor: string;

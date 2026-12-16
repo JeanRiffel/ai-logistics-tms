@@ -1,4 +1,5 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, gte, lt } from 'drizzle-orm';
+import type { Period } from '../../../../shared/application/period.js';
 import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
 import { executorFor } from '../../../../shared/database/transaction.js';
@@ -6,6 +7,7 @@ import { duplicateOrder } from '../../domain/order-errors.js';
 import { Order } from '../../domain/order.js';
 import type {
   ListOrdersCriteria,
+  OrderCounts,
   OrderPage,
   OrderRepository,
 } from '../../domain/order.repository.js';
@@ -74,6 +76,20 @@ export function createDrizzleOrderRepository(db: Database): OrderRepository {
         db.select({ total: count() }).from(orders).where(where),
       ]);
       return { items: rows.map((row) => Order.restore(row)), total: totals?.total ?? 0 };
+    },
+
+    async summarize({ from, to }: Period): Promise<OrderCounts> {
+      const [byStatus, [received]] = await Promise.all([
+        db.select({ status: orders.status, total: count() }).from(orders).groupBy(orders.status),
+        db
+          .select({ total: count() })
+          .from(orders)
+          .where(and(gte(orders.receivedAt, from), lt(orders.receivedAt, to))),
+      ]);
+      return {
+        byStatus: Object.fromEntries(byStatus.map((row) => [row.status, row.total])),
+        received: received?.total ?? 0,
+      };
     },
   };
 }

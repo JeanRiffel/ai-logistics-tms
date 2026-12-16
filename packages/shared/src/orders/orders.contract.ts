@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countsOf, PeriodQuerySchema, PeriodSchema } from '../http/period.contract.js';
 import { UuidSchema } from '../http/uuid.contract.js';
 
 export const BRAZILIAN_STATES = [
@@ -145,6 +146,18 @@ export const ListOrdersResponseSchema = z.object({
   offset: z.number().int(),
 });
 
+/** Period of `received` in `GET /orders/summary`. */
+export const OrdersSummaryQuerySchema = PeriodQuerySchema;
+
+export const OrdersSummarySchema = z.object({
+  /** Orders currently in each status, over all orders. */
+  byStatus: countsOf(ORDER_STATUSES),
+  /** Orders whose `receivedAt` falls in the requested period. */
+  received: z.object({ period: PeriodSchema, count: z.number().int().nonnegative() }),
+});
+
 export type Order = z.infer<typeof OrderSchema>;
 export type CreateOrderRequest = z.infer<typeof CreateOrderRequestSchema>;
 export type ListOrdersResponse = z.infer<typeof ListOrdersResponseSchema>;
+export type OrdersSummary = z.infer<typeof OrdersSummarySchema>;
+export type OrdersSummaryQuery = z.infer<typeof OrdersSummaryQuerySchema>;

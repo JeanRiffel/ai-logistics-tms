@@ -5,7 +5,10 @@ import {
   CloseOccurrenceRequestSchema,
   ListOccurrencesQuerySchema,
   ListOccurrencesResponseSchema,
+  OCCURRENCE_SEVERITIES,
+  OCCURRENCE_STATUSES,
   OccurrenceParamsSchema,
+  OccurrencesSummarySchema,
   OccurrenceSchema,
   OpenOccurrenceRequestSchema,
   ReopenOccurrenceRequestSchema,
@@ -93,6 +96,30 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
       const { limit, offset } = request.query;
       const page = await useCases.listOccurrences(request.query);
       return { items: page.items.map(toSummary), total: page.total, limit, offset };
+    },
+  );
+
+  app.get(
+    '/occurrences/summary',
+    {
+      schema: {
+        tags: ['Occurrences'],
+        summary: 'Count occurrences',
+        description: 'Occurrences in each status now, by severity, over all occurrences.',
+        response: { 200: OccurrencesSummarySchema },
+      },
+    },
+    async () => {
+      const counts = await useCases.summarizeOccurrences();
+      const bySeverity = (status: (typeof OCCURRENCE_STATUSES)[number]) =>
+        Object.fromEntries(
+          OCCURRENCE_SEVERITIES.map((severity) => [severity, counts[status]?.[severity] ?? 0]),
+        ) as Record<(typeof OCCURRENCE_SEVERITIES)[number], number>;
+      return {
+        byStatus: Object.fromEntries(
+          OCCURRENCE_STATUSES.map((status) => [status, bySeverity(status)]),
+        ) as Record<(typeof OCCURRENCE_STATUSES)[number], ReturnType<typeof bySeverity>>,
+      };
     },
   );
 

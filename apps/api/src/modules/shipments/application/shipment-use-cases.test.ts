@@ -15,7 +15,9 @@ import {
   quotationSummary,
   T0,
 } from '../testing/shipment-fixtures.js';
-import { makeShipmentUseCases } from './shipment-use-cases.js';
+import { Shipment } from '../domain/shipment.js';
+import { shipmentInput } from '../testing/shipment-fixtures.js';
+import { makeShipmentUseCases, makeSummarizeShipments } from './shipment-use-cases.js';
 
 describe('shipment use cases', () => {
   let repository: InMemoryShipmentRepository;
@@ -402,5 +404,36 @@ describe('shipment use cases', () => {
       });
       expect(save).toHaveBeenCalledTimes(5);
     });
+  });
+});
+
+describe('summarize shipments', () => {
+  it('counts shipments by status and the deliveries in [from, to), on time or late', async () => {
+    const repository = new InMemoryShipmentRepository();
+    const delivered = async (n: number, at: string) => {
+      const id = `6f1c1d4e-0000-4000-8000-00000000020${n}`;
+      const shipment = Shipment.create(
+        shipmentInput({
+          id,
+          orderId: id.replace('8000', '9000'),
+          promisedBy: new Date('2026-12-04T10:00:00.000Z'),
+        }),
+      );
+      shipment.dispatch(`BR${n}`, new Date('2026-12-01T10:00:00.000Z'));
+      shipment.advance('delivered', new Date(at), new Date(at));
+      await repository.add(shipment);
+    };
+    await delivered(1, '2026-12-04T10:00:00.000Z'); // on time, at the promised instant
+    await delivered(2, '2026-12-04T10:00:00.001Z'); // late
+    await delivered(3, '2026-12-05T00:00:00.000Z'); // outside the period
+
+    const summarize = makeSummarizeShipments({ shipments: repository });
+
+    expect(
+      await summarize({
+        from: new Date('2026-12-04T00:00:00.000Z'),
+        to: new Date('2026-12-05T00:00:00.000Z'),
+      }),
+    ).toEqual({ byStatus: { delivered: 3 }, delivered: { count: 2, onTime: 1 } });
   });
 });

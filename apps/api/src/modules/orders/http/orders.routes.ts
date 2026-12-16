@@ -5,7 +5,10 @@ import {
   ListOrdersQuerySchema,
   ListOrdersResponseSchema,
   OrderParamsSchema,
+  ORDER_STATUSES,
   OrderSchema,
+  OrdersSummaryQuerySchema,
+  OrdersSummarySchema,
   type Order as OrderDto,
 } from '@tms/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -72,6 +75,36 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (
       const { status, limit, offset } = request.query;
       const page = await useCases.listOrders({ status, limit, offset });
       return { items: page.items.map(toDto), total: page.total, limit, offset };
+    },
+  );
+
+  app.get(
+    '/orders/summary',
+    {
+      schema: {
+        tags: ['Orders'],
+        summary: 'Count orders',
+        description:
+          'Orders in each status now, over all orders, and orders received in the period ' +
+          '`[from, to)`. Send `from` and `to` as instants with an offset; the API applies no time ' +
+          'zone, so the caller decides where its day starts.',
+        querystring: OrdersSummaryQuerySchema,
+        response: { 200: OrdersSummarySchema, 400: ApiErrorResponseSchema },
+      },
+    },
+    async (request) => {
+      const from = new Date(request.query.from);
+      const to = new Date(request.query.to);
+      const counts = await useCases.summarizeOrders({ from, to });
+      return {
+        byStatus: Object.fromEntries(
+          ORDER_STATUSES.map((status) => [status, counts.byStatus[status] ?? 0]),
+        ) as Record<(typeof ORDER_STATUSES)[number], number>,
+        received: {
+          period: { from: from.toISOString(), to: to.toISOString() },
+          count: counts.received,
+        },
+      };
     },
   );
 

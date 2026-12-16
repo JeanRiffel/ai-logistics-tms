@@ -1,7 +1,6 @@
 import 'server-only';
 import { createApiClient, type ApiClient } from '@tms/api-client';
 import { loadServerEnv } from '@/lib/config/env';
-import { clearingCacheOnWrite } from './read-cache';
 
 let client: ApiClient | undefined;
 
@@ -22,7 +21,7 @@ export function getApiClient(): ApiClient {
   client ??= createApiClient({
     baseUrl: loadServerEnv().apiUrl,
     timeoutMs: 10_000,
-    fetch: clearingCacheOnWrite((input, init) => fetch(input, { ...init, cache: 'no-store' })),
+    fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }),
   });
   return client;
 }

@@ -72,6 +72,7 @@ Anything else is refused with `422 OCCURRENCE_INVALID_TRANSITION`.
 | ------------------------------- | ---------------------------------------------------------- | ------- | ------------------ |
 | `POST /occurrences`             | Open (manual or from a tracking event)                     | `201`   | 400, 404, 409, 422 |
 | `GET /occurrences`              | List; filter by shipment, status, type, severity, assignee | `200`   | 400                |
+| `GET /occurrences/summary`      | Counts by status and severity                              | `200`   | —                  |
 | `GET /occurrences/:id`          | Get with the handling history                              | `200`   | 400, 404           |
 | `POST /occurrences/:id/assign`  | Assign an owner                                            | `200`   | 400, 404, 422      |
 | `POST /occurrences/:id/notes`   | Add an investigation note                                  | `200`   | 400, 404, 422      |
