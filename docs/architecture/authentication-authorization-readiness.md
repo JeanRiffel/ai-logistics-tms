@@ -1,8 +1,8 @@
 # Authentication and Authorization Readiness
 
 > Status: requirements, not an implementation. Nothing described here exists in the code yet.
-> The choice of identity provider, token format and permission model is **deliberately open** and
-> will be recorded as an ADR when authentication work starts.
+> The approach, caller identity and permission model are decided in
+> [ADR-009](decisions/ADR-009-user-authentication-and-authorization.md), not yet implemented.
 
 ## 1. Purpose and current state
 
