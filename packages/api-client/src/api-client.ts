@@ -13,6 +13,8 @@ import {
   QuotationSchema,
   ShipmentSchema,
   ShipmentsSummarySchema,
+  SignInResponseSchema,
+  SignOutResponseSchema,
   TrackingTimelineSchema,
   type AddOccurrenceNoteRequest,
   type AssignOccurrenceRequest,
@@ -32,6 +34,7 @@ import {
   type ResolveOccurrenceRequest,
   type SelectQuoteRequest,
   type Shipment,
+  type SignInRequest,
   type UpdateCarrierRequest,
 } from '@tms/shared';
 import { createHttpClient, type HttpClientOptions } from './http-client.js';
@@ -81,6 +84,7 @@ export interface ListOccurrencesParams {
 }
 
 const CARRIERS = '/api/v1/carriers';
+const AUTH = '/api/v1/auth';
 const ORDERS = '/api/v1/orders';
 const QUOTATIONS = '/api/v1/quotations';
 const SHIPMENTS = '/api/v1/shipments';
@@ -101,6 +105,19 @@ export function createApiClient(options: ApiClientOptions) {
     });
 
   return {
+    auth: {
+      signIn: (body: SignInRequest, signal?: AbortSignal) =>
+        http.request('POST', `${AUTH}/sessions`, SignInResponseSchema, {
+          body,
+          ...withSignal(signal),
+        }),
+      /** Ends the session of the `Authorization` header this client sends. */
+      signOut: (signal?: AbortSignal) =>
+        http.request('POST', `${AUTH}/sessions/end`, SignOutResponseSchema, {
+          body: {},
+          ...withSignal(signal),
+        }),
+    },
     orders: {
       list: ({ status, limit, offset }: ListOrdersParams = {}, signal?: AbortSignal) =>
         http.request('GET', ORDERS, ListOrdersResponseSchema, {

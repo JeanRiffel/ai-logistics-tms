@@ -1,4 +1,5 @@
 import { Route } from 'lucide-react';
+import { SignOutButton } from '@/features/auth/sign-out-button';
 import { MobileNav } from './mobile-nav';
 
 export function AppHeader() {
@@ -11,6 +12,7 @@ export function AppHeader() {
       </span>
       <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
         <span className="hidden sm:inline">Operations workspace</span>
+        <SignOutButton />
       </div>
     </header>
   );

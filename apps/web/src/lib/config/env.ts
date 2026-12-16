@@ -72,3 +72,8 @@ export function loadDemoOperator(source: NodeJS.ProcessEnv = process.env): strin
   }
   return name;
 }
+
+/** Decides what only production requires, such as cookies sent over TLS alone. */
+export function isProduction(source: NodeJS.ProcessEnv = process.env): boolean {
+  return source.NODE_ENV === 'production';
+}
