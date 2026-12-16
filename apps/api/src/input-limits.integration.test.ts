@@ -3,6 +3,8 @@ import type { Carrier, Order } from '@tms/shared';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createTrackingSecretIssuer } from './modules/carriers/index.js';
+import { signTrackingRequest } from './modules/tracking/index.js';
 import { CARRIERS, ORDERS } from './seed/demo-data.js';
 import { createDatabaseConnection, type DatabaseConnection } from './shared/database/database.js';
 import type { AppInstance } from './shared/http/types.js';
@@ -16,6 +18,7 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
   let database: DatabaseConnection;
   let app: AppInstance;
   let carrierId: string;
+  let secret: string;
   let seq = 0;
 
   async function onServer(statement: string) {
@@ -37,6 +40,10 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
     app = await buildTestApp(database, { RATE_LIMIT_ENABLED: 'false' });
     const { active: _active, ...carrier } = CARRIERS[0]!;
     carrierId = (await post('/carriers', carrier)).json<Carrier>().id;
+    secret = await createTrackingSecretIssuer({
+      db: database.db,
+      trackingSecretKey: '11'.repeat(32), // as `buildTestApp` configures
+    })(carrierId);
   });
 
   afterAll(async () => {
@@ -47,6 +54,15 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
 
   const post = (path: string, body: object) =>
     app.inject({ method: 'POST', url: `/api/v1${path}`, payload: body });
+  const report = (body: object) => {
+    const rawBody = JSON.stringify(body);
+    return app.inject({
+      method: 'POST',
+      url: '/api/v1/tracking/events',
+      headers: signTrackingRequest({ carrierId, secret, rawBody }),
+      payload: rawBody,
+    });
+  };
   const get = (path: string) => app.inject({ url: `/api/v1${path}` });
 
   const base = ORDERS[1]!.request;
@@ -62,7 +78,6 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
     trackingCode: 'NOPE',
     carrierStatus: 'In transit',
     occurredAt: '2026-12-01T10:00:00.000Z',
-    source: 'manual',
     ...overrides,
   });
 
@@ -112,7 +127,7 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
     ['a far future year', { occurredAt: '9999-01-01T00:00:00Z' }, 'body.occurredAt'],
     ['NUL in the status', { carrierStatus: 'a\u0000' }, 'body.carrierStatus'],
   ])('refuses a tracking event with %s', async (_label, overrides, path) => {
-    await expectRefused(post('/tracking/events', event(overrides)), path);
+    await expectRefused(report(event(overrides)), path);
   });
 
   it('refuses NUL in occurrence texts and in query strings', async () => {

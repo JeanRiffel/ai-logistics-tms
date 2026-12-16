@@ -6,7 +6,10 @@ export interface AddEventResult {
   duplicate: boolean;
 }
 
-/** Port implemented by the persistence adapter. Events are append-only. */
+/**
+ * Port implemented by the persistence adapter. Events are append-only; the one exception is the
+ * retention of unmatched events (ADR-008).
+ */
 export interface TrackingEventRepository {
   /**
    * Stores the event unless one with the same (`carrierId`, `trackingCode`, `carrierStatus`,
@@ -16,4 +19,10 @@ export interface TrackingEventRepository {
   findById(id: string): Promise<TrackingEvent | null>;
   /** The shipment's events in timeline order (carrier time, arrival time, id). */
   listByShipment(shipmentId: string): Promise<TrackingEvent[]>;
+  /** Whether this carrier report is already stored (the identity `add` uses). */
+  isRecorded(event: TrackingEvent): Promise<boolean>;
+  /** Unmatched events of the carrier recorded at or after `since`. */
+  countUnmatchedSince(carrierId: string, since: Date): Promise<number>;
+  /** Removes unmatched events recorded before `instant`; returns how many. */
+  deleteUnmatchedBefore(instant: Date): Promise<number>;
 }

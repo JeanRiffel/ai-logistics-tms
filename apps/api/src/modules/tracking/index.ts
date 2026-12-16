@@ -16,7 +16,11 @@ export interface TrackingModuleOptions {
   db: Database;
   /** Other modules, consumed only through their public APIs. */
   shipments: Pick<ShipmentsApi, 'findShipment' | 'findShipmentByTrackingCode' | 'advanceShipment'>;
-  carriers: Pick<CarriersApi, 'findCarrier'>;
+  carriers: Pick<CarriersApi, 'findCarrier' | 'verifyTrackingSignature'>;
+  unmatchedLimit: number;
+  unmatchedRetentionDays: number;
+  /** Purges old unmatched events on start and hourly. Off in tests. */
+  schedulePurge?: boolean;
   /** Replaces the PostgreSQL adapter. Used by tests to avoid I/O. */
   repository?: TrackingEventRepository;
 }
@@ -74,15 +78,37 @@ function buildDeps(options: TrackingModuleOptions): TrackingUseCaseDeps {
     carriers: options.carriers,
     newId: randomUUID,
     now: () => new Date(),
+    unmatchedLimit: options.unmatchedLimit,
+    unmatchedRetentionDays: options.unmatchedRetentionDays,
   };
 }
+
+const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
 /** Module entry point: wires the module's dependencies and mounts its HTTP adapter. */
 export const trackingModule: FastifyPluginAsyncZod<TrackingModuleOptions> = async (
   app,
   options,
 ) => {
-  await app.register(trackingRoutes, { useCases: makeTrackingUseCases(buildDeps(options)) });
+  const useCases = makeTrackingUseCases(buildDeps(options));
+  await app.register(trackingRoutes, { useCases, carriers: options.carriers });
+
+  if (options.schedulePurge) {
+    const purge = () =>
+      useCases
+        .purgeUnmatchedEvents()
+        .catch((error: unknown) =>
+          app.log.error({ err: error }, 'Could not purge old unmatched tracking events'),
+        );
+    let timer: NodeJS.Timeout | undefined;
+    app.addHook('onReady', async () => {
+      void purge();
+      timer = setInterval(() => void purge(), PURGE_INTERVAL_MS);
+      timer.unref();
+    });
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
 };
 
 export type { TrackingEventRepository } from './domain/tracking-event.repository.js';
+export { signTrackingRequest } from './http/carrier-signature.js';

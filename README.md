@@ -39,22 +39,18 @@ demo data from `pnpm db:seed`:
 4. **Select** a valid quote.
 5. **Create shipment** from the quotation.
 6. **Record dispatch** with a tracking code. This records the code; it does not contact a carrier.
-7. **Tracking timeline** on the shipment. It stays empty until an event is ingested: there is no
-   carrier integration, so post one to `POST /api/v1/tracking/events` (Swagger UI at
-   `http://localhost:3333/docs` → _Try it out_), **replacing the whole prefilled body**, for example:
+7. **Tracking timeline** on the shipment. It stays empty until the carrier reports an event. There
+   is no carrier integration, so play the carrier from a terminal. Events must be signed with the
+   carrier's secret; issue it once (the carrier id is in the address of its carrier page):
 
-   ```json
-   {
-     "carrierId": "<the id in the address of the shipment's carrier page>",
-     "trackingCode": "<the code recorded in step 6>",
-     "carrierStatus": "Objeto em trânsito",
-     "occurredAt": "<now, in UTC, e.g. 2026-01-15T14:30:00.000Z>",
-     "source": "manual"
-   }
+   ```bash
+   pnpm tracking:secret <carrierId>
+   CARRIER_SECRET=<printed secret> pnpm tracking:send --carrier <carrierId> \
+     --code <code recorded in step 6> --status "Objeto em trânsito"
    ```
 
-   `occurredAt` must be after the dispatch of step 6: an older event is listed but does not move the
-   shipment status.
+   The command posts the event to the running API (`--url` to change it). Reload the timeline: the
+   event is there and the shipment is in transit.
 
 8. **Report an occurrence** from the shipment, or from a tracking event (kept as evidence).
 9. On the occurrence, **Assign** an owner and **Add note**.
@@ -71,8 +67,8 @@ users share the web server's. A dashboard load costs 3 of them (one summary per 
   `DEMO_OPERATOR` setting and says so on screen. See
   [authentication readiness](docs/architecture/authentication-authorization-readiness.md).
 - **No real carrier integration.** Quotes come from a deterministic mock provider; recording a
-  dispatch does not contact the carrier; tracking events arrive only through the unauthenticated
-  ingestion endpoint (signed carrier events are proposed in ADR-008). The web app cannot post events.
+  dispatch does not contact the carrier; tracking events arrive only through the ingestion endpoint,
+  signed with the carrier's secret (ADR-008). The web app cannot post events.
 - **Dispatch is an internal demonstration step**: it stores the tracking code and marks the order as
   shipped.
 - **No AI or LLM integration** in this phase, and no assistant screen.

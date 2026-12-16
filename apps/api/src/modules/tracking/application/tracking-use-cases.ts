@@ -1,6 +1,7 @@
 import {
   BusinessRuleViolationError,
   NotFoundError,
+  RateLimitedError,
 } from '../../../shared/errors/application-error.js';
 import type { CarriersApi } from '../../carriers/index.js';
 import type { ProgressStatus, ShipmentsApi } from '../../shipments/index.js';
@@ -14,7 +15,12 @@ export interface TrackingUseCaseDeps {
   carriers: Pick<CarriersApi, 'findCarrier'>;
   newId: () => string;
   now: () => Date;
+  /** Unmatched events accepted per carrier in any 24 hours (ADR-008). */
+  unmatchedLimit: number;
+  unmatchedRetentionDays: number;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Normalized statuses that move a shipment; the others are recorded but change nothing. */
 const PROGRESS: Partial<Record<NormalizedStatus, ProgressStatus>> = {
@@ -46,6 +52,7 @@ export function makeIngestTrackingEvent({
   carriers,
   newId,
   now,
+  unmatchedLimit,
 }: TrackingUseCaseDeps) {
   return async (input: TrackingEventInput): Promise<IngestResult> => {
     if (!(await carriers.findCarrier(input.carrierId))) {
@@ -62,6 +69,16 @@ export function makeIngestTrackingEvent({
       shipmentId: shipment?.id ?? null,
       now: now(),
     });
+    // Resends of a stored event are always accepted; only new unmatched ones count. Concurrent
+    // requests may pass the check together, which only lets the cap be exceeded slightly.
+    if (!shipment && !(await events.isRecorded(candidate))) {
+      const since = new Date(now().getTime() - DAY_MS);
+      if ((await events.countUnmatchedSince(input.carrierId, since)) >= unmatchedLimit) {
+        throw new RateLimitedError('Too many events with unknown tracking codes', {
+          code: 'TRACKING_UNMATCHED_LIMIT',
+        });
+      }
+    }
     const { event, duplicate } = await events.add(candidate);
     // A stored event only ever moves the shipment it was recorded on; unmatched ones move none.
     if (!shipment || event.shipmentId !== shipment.id) {
@@ -100,14 +117,26 @@ export function makeGetShipmentTimeline({ events, shipments }: TrackingUseCaseDe
   };
 }
 
+/** Deletes unmatched events past the retention period; matched events are never deleted. */
+export function makePurgeUnmatchedEvents({
+  events,
+  now,
+  unmatchedRetentionDays,
+}: TrackingUseCaseDeps) {
+  return (): Promise<number> =>
+    events.deleteUnmatchedBefore(new Date(now().getTime() - unmatchedRetentionDays * DAY_MS));
+}
+
 export type TrackingUseCases = {
   ingestTrackingEvent: ReturnType<typeof makeIngestTrackingEvent>;
   getShipmentTimeline: ReturnType<typeof makeGetShipmentTimeline>;
+  purgeUnmatchedEvents: ReturnType<typeof makePurgeUnmatchedEvents>;
 };
 
 export function makeTrackingUseCases(deps: TrackingUseCaseDeps): TrackingUseCases {
   return {
     ingestTrackingEvent: makeIngestTrackingEvent(deps),
     getShipmentTimeline: makeGetShipmentTimeline(deps),
+    purgeUnmatchedEvents: makePurgeUnmatchedEvents(deps),
   };
 }

@@ -1,6 +1,6 @@
 # ADR-008: Authenticated carrier tracking events
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-16), with the amendment below
 - **Date:** 2026-12-08
 
 ## Context
@@ -52,6 +52,19 @@ Security review of 2026-12-08, finding H2.
 Implementation also updates Tracking 001 (authentication, `source`, unmatched cap and retention),
 Carriers 001 (secret lifecycle), `.env.example`, the architecture document and the seed (a demo
 secret for the mock carrier).
+
+## Amendment at implementation (2026-12-16)
+
+Decided by the user when the work started:
+
+- **No HTTP endpoint issues secrets yet** (replaces the endpoint of decision 1). Until users are
+  authenticated, anyone could have called it, obtained a fresh secret and forged events. A secret is
+  issued or rotated with `pnpm tracking:secret <carrierId>`, which needs database access. An
+  endpoint can follow user authentication.
+- The demo plays the carrier with `pnpm tracking:send`, because Swagger UI cannot sign a request.
+- The demo seed posts signed events through the route, so they are recorded as `webhook` (this
+  replaces `mock` for the seed in decision 3).
+- A rotated secret keeps working for **24 hours**. Retention runs when the API starts and hourly.
 
 ## Alternatives considered
 

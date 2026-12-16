@@ -32,7 +32,9 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
   });
   const carriersApi = createCarriersApi({
     db,
+    trackingSecretKey: deps.config.tracking.secretKey,
     ...(overrides?.carriers && { repository: overrides.carriers }),
+    ...(overrides?.trackingSecrets && { secretRepository: overrides.trackingSecrets }),
   });
   const freightApi = createFreightApi({
     db,
@@ -83,6 +85,9 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
         db,
         shipments: shipmentsApi,
         carriers: carriersApi,
+        unmatchedLimit: deps.config.tracking.unmatchedLimit,
+        unmatchedRetentionDays: deps.config.tracking.unmatchedRetentionDays,
+        schedulePurge: deps.config.env !== 'test',
         ...(overrides?.tracking && { repository: overrides.tracking }),
       });
       await api.register(occurrencesModule, {

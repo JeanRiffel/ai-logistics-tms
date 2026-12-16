@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNull, lt } from 'drizzle-orm';
 import type { Database } from '../../../../shared/database/database.js';
 import { TrackingEvent } from '../../domain/tracking-event.js';
 import type { TrackingEventRepository } from '../../domain/tracking-event.repository.js';
@@ -27,7 +27,7 @@ export function createDrizzleTrackingEventRepository(db: Database): TrackingEven
           ),
         )
         .limit(1);
-      // The conflicting row exists (events are never deleted), so `existing` is always found.
+      // The conflicting row exists (only old unmatched events are deleted), so it is found.
       return { event: TrackingEvent.restore(existing as typeof values), duplicate: true };
     },
 
@@ -51,6 +51,45 @@ export function createDrizzleTrackingEventRepository(db: Database): TrackingEven
           asc(trackingEvents.id),
         );
       return rows.map((row) => TrackingEvent.restore(row));
+    },
+
+    async isRecorded(event) {
+      const { carrierId, trackingCode, carrierStatus, occurredAt } = event.snapshot();
+      const [row] = await db
+        .select({ id: trackingEvents.id })
+        .from(trackingEvents)
+        .where(
+          and(
+            eq(trackingEvents.carrierId, carrierId),
+            eq(trackingEvents.trackingCode, trackingCode),
+            eq(trackingEvents.carrierStatus, carrierStatus),
+            eq(trackingEvents.occurredAt, occurredAt),
+          ),
+        )
+        .limit(1);
+      return row !== undefined;
+    },
+
+    async countUnmatchedSince(carrierId, since) {
+      const [row] = await db
+        .select({ total: count() })
+        .from(trackingEvents)
+        .where(
+          and(
+            eq(trackingEvents.carrierId, carrierId),
+            isNull(trackingEvents.shipmentId),
+            gte(trackingEvents.recordedAt, since),
+          ),
+        );
+      return row?.total ?? 0;
+    },
+
+    async deleteUnmatchedBefore(instant) {
+      const removed = await db
+        .delete(trackingEvents)
+        .where(and(isNull(trackingEvents.shipmentId), lt(trackingEvents.recordedAt, instant)))
+        .returning({ id: trackingEvents.id });
+      return removed.length;
     },
   };
 }

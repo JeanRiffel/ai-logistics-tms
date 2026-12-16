@@ -25,6 +25,8 @@ describe('tracking use cases', () => {
     shipments = new FakeShipments();
     seq = 0;
     useCases = makeTrackingUseCases({
+      unmatchedLimit: 1000,
+      unmatchedRetentionDays: 30,
       events: new InMemoryTrackingEventRepository(),
       shipments,
       carriers: {
@@ -85,9 +87,13 @@ describe('tracking use cases', () => {
       const events = new InMemoryTrackingEventRepository();
       const ingestWith = (known: FakeShipments) =>
         makeTrackingUseCases({
+          unmatchedLimit: 1000,
+          unmatchedRetentionDays: 30,
           events,
           shipments: known,
-          carriers: { findCarrier: () => Promise.resolve(carrierSummary()) },
+          carriers: {
+            findCarrier: () => Promise.resolve(carrierSummary()),
+          },
           newId: () => crypto.randomUUID(),
           now: () => new Date(T0.getTime() + 24 * HOUR),
         }).ingestTrackingEvent(eventInput());
@@ -200,9 +206,13 @@ describe('tracking use cases', () => {
       // A shipment on its way back cannot be delivered.
       shipments = new FakeShipments([shipmentSummary({ status: 'returning' })]);
       useCases = makeTrackingUseCases({
+        unmatchedLimit: 1000,
+        unmatchedRetentionDays: 30,
         events: new InMemoryTrackingEventRepository(),
         shipments,
-        carriers: { findCarrier: () => Promise.resolve(carrierSummary()) },
+        carriers: {
+          findCarrier: () => Promise.resolve(carrierSummary()),
+        },
         newId: () => crypto.randomUUID(),
         now: () => new Date(T0.getTime() + 24 * HOUR),
       });
@@ -276,9 +286,13 @@ describe('tracking use cases', () => {
     it('does not re-apply a status the shipment already has', async () => {
       shipments = new FakeShipments([shipmentSummary({ status: 'in_transit' })]);
       useCases = makeTrackingUseCases({
+        unmatchedLimit: 1000,
+        unmatchedRetentionDays: 30,
         events: new InMemoryTrackingEventRepository(),
         shipments,
-        carriers: { findCarrier: () => Promise.resolve(carrierSummary()) },
+        carriers: {
+          findCarrier: () => Promise.resolve(carrierSummary()),
+        },
         newId: () => crypto.randomUUID(),
         now: () => new Date(T0.getTime() + 24 * HOUR),
       });
@@ -310,5 +324,38 @@ describe('tracking use cases', () => {
         useCases.getShipmentTimeline('6f1c1d4e-0000-4000-8000-0000000000ff'),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
+  });
+});
+describe('purge of unmatched events', () => {
+  it('deletes only unmatched events older than the retention period', async () => {
+    const events = new InMemoryTrackingEventRepository();
+    const at = (now: Date, known: FakeShipments) =>
+      makeTrackingUseCases({
+        events,
+        shipments: known,
+        carriers: {
+          findCarrier: () => Promise.resolve(carrierSummary()),
+        },
+        newId: () => crypto.randomUUID(),
+        now: () => now,
+        unmatchedLimit: 1000,
+        unmatchedRetentionDays: 30,
+      });
+    const today = new Date('2026-12-16T12:00:00.000Z');
+    const old = new Date('2026-11-15T12:00:00.000Z');
+    const unknown = new FakeShipments([]);
+    const stale = await at(old, unknown).ingestTrackingEvent(eventInput({ carrierStatus: 'Old' }));
+    const recent = await at(today, unknown).ingestTrackingEvent(
+      eventInput({ carrierStatus: 'Recent' }),
+    );
+    const matched = await at(old, new FakeShipments()).ingestTrackingEvent(
+      eventInput({ carrierStatus: 'Matched' }),
+    );
+
+    expect(await at(today, unknown).purgeUnmatchedEvents()).toBe(1);
+
+    expect(await events.findById(stale.event.id)).toBeNull();
+    expect(await events.findById(recent.event.id)).not.toBeNull();
+    expect(await events.findById(matched.event.id)).not.toBeNull();
   });
 });

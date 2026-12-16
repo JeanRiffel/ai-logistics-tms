@@ -11,6 +11,7 @@ import { describeWithDatabase, testDatabaseUrl } from '../../../../testing/test-
 import { Carrier } from '../../domain/carrier.js';
 import type { Cnpj } from '../../domain/cnpj.js';
 import { createDrizzleCarrierRepository } from './drizzle-carrier.repository.js';
+import { createDrizzleTrackingSecretRepository } from './drizzle-tracking-secret.repository.js';
 
 const T0 = new Date('2026-12-01T10:00:00.123Z');
 const T1 = new Date('2026-12-02T10:00:00.456Z');
@@ -35,7 +36,7 @@ describeWithDatabase('Drizzle carrier repository (PostgreSQL)', () => {
   });
 
   beforeEach(async () => {
-    await connection.db.execute(sql`truncate table carriers.carriers`);
+    await connection.db.execute(sql`truncate table carriers.carriers cascade`);
   });
 
   afterAll(async () => {
@@ -163,5 +164,26 @@ describeWithDatabase('Drizzle carrier repository (PostgreSQL)', () => {
     });
     const winner = results[0].status === 'fulfilled' ? first : second;
     expect((await repository.findById(ID_A))?.snapshot()).toEqual(winner.snapshot());
+  });
+
+  it('rotates tracking secrets, keeping at most the current and the previous one', async () => {
+    const ID = '6f1c1d4e-0000-4000-8000-00000000000a';
+    await repository.add(carrier(ID, '11222333000181', 'Rapido Transportes'));
+    const secrets = createDrizzleTrackingSecretRepository(connection.db);
+    const at = (hour: number) => new Date(Date.UTC(2026, 11, 16, hour));
+    const secret = (n: number) => ({
+      id: `6f1c1d4e-0000-4000-8000-00000000010${n}`,
+      carrierId: ID,
+      sealed: `sealed-${n}`,
+      createdAt: at(n),
+      expiresAt: null,
+    });
+
+    for (const n of [1, 2, 3]) await secrets.rotate(secret(n), at(n + 1));
+
+    const sealed = async (hour: number) =>
+      (await secrets.listValid(ID, at(hour))).map((s) => s.sealed).sort();
+    expect(await sealed(3)).toEqual(['sealed-2', 'sealed-3']);
+    expect(await sealed(4)).toEqual(['sealed-3']);
   });
 });

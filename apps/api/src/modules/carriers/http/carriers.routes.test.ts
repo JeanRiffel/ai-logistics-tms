@@ -191,7 +191,11 @@ describe('carriers HTTP API', () => {
   describe('public module API', () => {
     it('resolves a carrier summary without exposing the entity', async () => {
       const { id } = CarrierSchema.parse((await register()).json());
-      const api = createCarriersApi({ db: {} as never, repository });
+      const api = createCarriersApi({
+        db: {} as never,
+        repository,
+        trackingSecretKey: '00'.repeat(32),
+      });
 
       await expect(api.findCarrier(id)).resolves.toEqual({
         id,
@@ -216,7 +220,11 @@ describe('carriers HTTP API', () => {
         url: `${BASE}/${inactive.id}`,
         payload: { active: false },
       });
-      const api = createCarriersApi({ db: {} as never, repository });
+      const api = createCarriersApi({
+        db: {} as never,
+        repository,
+        trackingSecretKey: '00'.repeat(32),
+      });
 
       const active = await api.listActiveCarriers();
       expect(active.map((carrier) => carrier.id)).toEqual([rapido.id, veloz.id]);

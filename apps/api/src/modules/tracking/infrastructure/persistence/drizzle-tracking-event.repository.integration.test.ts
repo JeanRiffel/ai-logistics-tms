@@ -94,4 +94,29 @@ describeWithDatabase('Drizzle tracking event repository (PostgreSQL)', () => {
 
     expect(await repository.listByShipment(SHIPMENT_ID)).toEqual([]);
   });
+
+  it('counts and purges unmatched events only, and recognizes a stored report', async () => {
+    const at = (hours: number) => new Date(T0.getTime() + hours * HOUR);
+    const recordedAt = (hours: number, carrierStatus: string, shipmentId: string | null = null) =>
+      TrackingEvent.record({
+        ...eventInput({ carrierStatus }),
+        id: `6f1c1d4e-0000-4000-8000-${String(++counter).padStart(12, '0')}`,
+        shipmentId,
+        now: at(hours),
+      });
+    const unmatched = recordedAt(1, 'U1');
+    await repository.add(unmatched);
+    await repository.add(recordedAt(5, 'U2'));
+    await repository.add(recordedAt(1, 'M', SHIPMENT_ID));
+    const { carrierId } = unmatched.snapshot();
+
+    expect(await repository.isRecorded(unmatched)).toBe(true);
+    expect(await repository.isRecorded(recordedAt(1, 'never'))).toBe(false);
+    expect(await repository.countUnmatchedSince(carrierId, at(1))).toBe(2);
+    expect(await repository.countUnmatchedSince(carrierId, at(2))).toBe(1);
+
+    expect(await repository.deleteUnmatchedBefore(at(5))).toBe(1);
+    expect(await repository.findById(unmatched.id)).toBeNull();
+    expect(await repository.listByShipment(SHIPMENT_ID)).toHaveLength(1);
+  });
 });

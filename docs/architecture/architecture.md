@@ -237,6 +237,10 @@ The API has no authentication yet. Two interim guards limit the exposure: `HOST`
 refuses to start unless `ALLOW_UNAUTHENTICATED_API=true` acknowledges that every caller can read and
 change all data.
 
+One endpoint is authenticated: tracking ingestion is signed per carrier
+([ADR-008](decisions/ADR-008-authenticated-carrier-tracking-events.md)). Carriers owns the secrets
+(encrypted with `TRACKING_SECRET_KEY`); Tracking checks each request through `CarriersApi`.
+
 In production the API also refuses to start unless the database connection is encrypted, through
 `DATABASE_SSL=require|verify-full` or `sslmode` in `DATABASE_URL`. `require` does not verify the
 server certificate, so `verify-full` is recommended. Migrations (`drizzle-kit`) read only the URL. PostgreSQL is not owned by this repository: local development
