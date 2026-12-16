@@ -21,6 +21,9 @@
     "db:seed": "pnpm --filter @tms/api db:seed",
     "tracking:secret": "pnpm --filter @tms/api tracking:secret",
     "tracking:send": "pnpm --filter @tms/api tracking:send",
+    "users:create": "pnpm --filter @tms/api users:create",
+    "users:set-password": "pnpm --filter @tms/api users:set-password",
+    "users:deactivate": "pnpm --filter @tms/api users:deactivate",
     "db:studio": "pnpm --filter @tms/api db:studio"
   },
   "devDependencies": {

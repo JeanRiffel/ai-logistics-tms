@@ -17,6 +17,9 @@
     "db:seed": "tsx --env-file-if-exists=.env src/seed/main.ts",
     "tracking:secret": "tsx --env-file-if-exists=.env src/cli/tracking-secret.ts",
     "tracking:send": "tsx src/cli/tracking-send.ts",
+    "users:create": "tsx --env-file-if-exists=.env src/cli/users.ts create",
+    "users:set-password": "tsx --env-file-if-exists=.env src/cli/users.ts set-password",
+    "users:deactivate": "tsx --env-file-if-exists=.env src/cli/users.ts deactivate",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

@@ -2,6 +2,7 @@ import type { AppDependencies } from '../app-dependencies.js';
 import type { AppInstance } from '../shared/http/types.js';
 import { carriersModule, createCarriersApi } from './carriers/index.js';
 import { createFreightApi, freightModule } from './freight/index.js';
+import { identityModule } from './identity/index.js';
 import { healthModule } from './health/index.js';
 import { createOrdersApi, ordersModule } from './orders/index.js';
 import { occurrencesModule } from './occurrences/index.js';
@@ -56,6 +57,10 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
   await app.register(
     async (api) => {
       // Business modules are mounted here as they are implemented.
+      await api.register(identityModule, {
+        db,
+        ...(overrides?.identity && { repository: overrides.identity }),
+      });
       await api.register(ordersModule, {
         db,
         // Shipments depends on Orders, never the reverse: the registry connects the two (ADR-006).

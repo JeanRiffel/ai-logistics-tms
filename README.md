@@ -65,7 +65,9 @@ users share the web server's. A dashboard load costs 3 of them (one summary per 
 - **No authentication or authorization.** Anyone who reaches the API or the web app can read and
   write. Occurrence steps record a declared actor: the web app sends one demo identity from its
   `DEMO_OPERATOR` setting and says so on screen. See
-  [authentication readiness](docs/architecture/authentication-authorization-readiness.md).
+  [authentication readiness](docs/architecture/authentication-authorization-readiness.md). Users
+  and sessions exist in the API ([Identity 001](docs/specifications/identity-001-users-and-sessions.md))
+  but nothing requires them yet.
 - **No real carrier integration.** Quotes come from a deterministic mock provider; recording a
   dispatch does not contact the carrier; tracking events arrive only through the ingestion endpoint,
   signed with the carrier's secret (ADR-008). The web app cannot post events.
