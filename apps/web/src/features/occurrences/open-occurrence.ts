@@ -38,15 +38,10 @@ export async function openOccurrence(
     if (value.trim() !== '') input[field] = field.endsWith('Id') ? value.trim() : value;
   }
 
+  // Without a tracking event the shipment is required: the API refuses it on `body.shipmentId`.
   const parsed = validateForm(OpenOccurrenceRequestSchema, input);
-  // The contract documents that the shipment is required without a tracking event. The API checks
-  // it too, but its answer names the field without the `body.` prefix, so it would not land on it.
-  const shipmentMissing = input.shipmentId === undefined && input.trackingEventId === undefined;
-  if (!parsed.ok || shipmentMissing) {
-    const fieldErrors = parsed.ok ? {} : parsed.fieldErrors;
-    if (shipmentMissing) fieldErrors.shipmentId ??= 'This field is required.';
-    const formError = parsed.ok ? undefined : parsed.formError;
-    return { ok: false, state: invalidForm(fieldErrors, values, formError) };
+  if (!parsed.ok) {
+    return { ok: false, state: invalidForm(parsed.fieldErrors, values, parsed.formError) };
   }
 
   const result = await callApi(

@@ -80,7 +80,8 @@ export function OccurrenceActions({
       event.preventDefault();
       const form = event.currentTarget;
       const formData = new FormData(form);
-      // Incomplete input is refused before reaching the API, so it needs no confirmation.
+      // Incomplete input is refused (by the form schema or the API) without changing anything, so
+      // it needs no confirmation.
       if (CONFIRMATIONS[step] && form.checkValidity()) setConfirming({ step, formData });
       else startTransition(() => action(formData));
     };

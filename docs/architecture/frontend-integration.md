@@ -190,10 +190,5 @@ that has not been exercised.
   server's: they share one quota (default 100 requests per minute). The dashboard reuses its counts
   for 15 seconds so that it does not use up that quota on its own (Dashboard 001). Solving it needs
   the web app to forward the user's address and the API to trust it (`TRUST_PROXY`).
-- **Domain validation details are not placed on fields.** The API sends field errors raised by
-  route schemas as `body.<field>`, but those raised inside a use case or entity (for example an
-  occurrence opened without a shipment, or a false positive without a reason) as `<field>`, which
-  `toApiFailure` does not map. The occurrence forms collect those two documented required fields
-  themselves; the general fix belongs in the API.
 - **No stale-screen detection.** The record `version` is not part of the API, so the UI cannot
   tell that a user acted on outdated data (see architecture §4.4).

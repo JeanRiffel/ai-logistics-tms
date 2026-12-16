@@ -47,7 +47,7 @@ describe('TrackingEvent', () => {
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(ApplicationError);
-      expect((error as ApplicationError).details?.[0]?.path).toBe(path);
+      expect((error as ApplicationError).details?.[0]?.path).toBe(`body.${path}`);
     }
   });
 

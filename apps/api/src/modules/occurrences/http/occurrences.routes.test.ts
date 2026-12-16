@@ -66,7 +66,15 @@ describe('occurrences HTTP API', () => {
       expect(invalid.statusCode).toBe(400);
       expect(ApiErrorResponseSchema.parse(invalid.json()).error.code).toBe('VALIDATION_FAILED');
 
-      expect((await open({ shipmentId: undefined })).statusCode).toBe(400);
+      // Checked by the use case, not the schema: the detail still names the body field.
+      const missing = await open({ shipmentId: undefined });
+      expect(missing.statusCode).toBe(400);
+      expect(ApiErrorResponseSchema.parse(missing.json()).error).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: [
+          { path: 'body.shipmentId', message: 'Required when there is no trackingEventId' },
+        ],
+      });
     });
 
     it('returns 404 for an unknown shipment or event, 409 for a duplicate, 422 for an unmatched event', async () => {
@@ -183,9 +191,13 @@ describe('occurrences HTTP API', () => {
     it('needs a reason note to close as a false positive', async () => {
       const { id } = await openOk();
 
-      expect((await post(id, 'close', { reason: 'false_positive', actor: 'ana' })).statusCode).toBe(
-        400,
-      );
+      // Checked by the entity, not the schema: the detail still names the body field.
+      const missing = await post(id, 'close', { reason: 'false_positive', actor: 'ana' });
+      expect(missing.statusCode).toBe(400);
+      expect(ApiErrorResponseSchema.parse(missing.json()).error).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: [{ path: 'body.note' }],
+      });
       const ok = await post(id, 'close', {
         reason: 'false_positive',
         note: 'Misfired',

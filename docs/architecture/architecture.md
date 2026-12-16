@@ -185,6 +185,11 @@ version is not part of the API). New updatable tables must follow the same rule.
 
 - Business endpoints are versioned under `/api/v1`; operational endpoints (`/health`, `/docs`) are not.
 - Errors always use `{ error: { code, message, details?, requestId } }`. Clients branch on `code`.
+- A validation detail about a field the client sent names it by its request location
+  (`body.<field>`, `querystring.<field>`), whether the route schema, a use case or an entity found
+  it, so a client can show it next to that field. Use cases and entities write the `body.` prefix
+  themselves. Checks on data the client did not send (copied from a quotation, or reported by a
+  freight provider) keep the entity's own path.
 - Status mapping: `validation → 400`, `unauthorized → 401`, `forbidden → 403`, `not_found → 404`,
   `conflict → 409`, `business_rule → 422`.
 - UUIDs are accepted in any letter case and normalized to lowercase while parsing: contracts use
