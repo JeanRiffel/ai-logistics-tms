@@ -9,13 +9,18 @@ import { ORDER_STATUS_LABELS } from '@/features/orders/status';
 import { SHIPMENT_STATUS_LABELS } from '@/features/shipments/status';
 import type { ApiFailure } from '@/lib/api/public-error';
 import { formatInteger } from '@/lib/format';
+import { describePeriod, OPERATIONS_TIME_ZONE } from '@/lib/time/operations-period';
 import {
   ACTIVE_SHIPMENT_STATUSES,
+  onTimePercent,
   UNRESOLVED_OCCURRENCE_STATUSES,
   WAITING_ORDER_STATUSES,
   sum,
   type Counts,
   type OccurrenceCountKey,
+  type OrdersMetric,
+  type ShipmentsMetric,
+  type WindowedCount,
 } from './metrics';
 
 /** What each metric counts, shown under its title. Kept in step with the specification. */
@@ -44,11 +49,14 @@ function MetricCard({
   icon: Icon,
   total,
   children,
+  footer,
 }: {
   metric: MetricKey;
   icon: LucideIcon;
   total?: number | undefined;
   children: React.ReactNode;
+  /** A figure over a time window, shown even when nothing is in the state counted above it. */
+  footer?: React.ReactNode;
 }) {
   const { title, description, empty } = METRIC_DEFINITIONS[metric];
   return (
@@ -65,8 +73,9 @@ function MetricCard({
           </p>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
         {total === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : children}
+        {footer}
       </CardContent>
     </Card>
   );
@@ -87,15 +96,50 @@ function Row({ label, count, href }: { label: string; count: number; href: strin
   );
 }
 
-export function WaitingOrdersCard({
-  counts,
-  icon,
+/** A figure over a time window, with its days and time zone spelled out. */
+function WindowedFigure({
+  label,
+  value,
+  period,
+  detail,
 }: {
-  counts: Counts<(typeof WAITING_ORDER_STATUSES)[number]>;
-  icon: LucideIcon;
+  label: string;
+  value: string;
+  period: WindowedCount['period'];
+  detail?: string | undefined;
 }) {
   return (
-    <MetricCard metric="orders" icon={icon} total={sum(counts)}>
+    <div className="border-t pt-3 text-sm">
+      <p className="flex items-baseline justify-between gap-4">
+        <span>{label}</span>
+        <span className="text-lg font-semibold tabular-nums">{value}</span>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {detail && `${detail} · `}
+        {describePeriod(period)}, {OPERATIONS_TIME_ZONE} time
+      </p>
+    </div>
+  );
+}
+
+export function WaitingOrdersCard({
+  waiting: counts,
+  received,
+  icon,
+}: OrdersMetric & { icon: LucideIcon }) {
+  return (
+    <MetricCard
+      metric="orders"
+      icon={icon}
+      total={sum(counts)}
+      footer={
+        <WindowedFigure
+          label="Received today"
+          value={formatInteger(received.count)}
+          period={received.period}
+        />
+      }
+    >
       <ul aria-label="Orders by status" className="flex flex-col">
         {WAITING_ORDER_STATUSES.map((status) => (
           <Row
@@ -111,14 +155,29 @@ export function WaitingOrdersCard({
 }
 
 export function ActiveShipmentsCard({
-  counts,
+  active: counts,
+  delivered,
   icon,
-}: {
-  counts: Counts<(typeof ACTIVE_SHIPMENT_STATUSES)[number]>;
-  icon: LucideIcon;
-}) {
+}: ShipmentsMetric & { icon: LucideIcon }) {
+  const percent = onTimePercent(delivered);
   return (
-    <MetricCard metric="shipments" icon={icon} total={sum(counts)}>
+    <MetricCard
+      metric="shipments"
+      icon={icon}
+      total={sum(counts)}
+      footer={
+        <WindowedFigure
+          label="Delivered on time, last 7 days"
+          value={percent === null ? '—' : `${percent}%`}
+          period={delivered.period}
+          detail={
+            delivered.count === 0
+              ? 'No shipment delivered'
+              : `${formatInteger(delivered.onTime)} of ${formatInteger(delivered.count)} delivered by the promised date`
+          }
+        />
+      }
+    >
       <ul aria-label="Active shipments by status" className="flex flex-col">
         {ACTIVE_SHIPMENT_STATUSES.map((status) => (
           <Row
