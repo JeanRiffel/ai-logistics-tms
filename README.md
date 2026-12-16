@@ -77,13 +77,12 @@ share the web server's, and one dashboard load makes 16: opening it about seven 
   ingestion endpoint (signed carrier events are proposed in ADR-008). The web app cannot post events.
 - **Dispatch is an internal demonstration step**: it stores the tracking code and marks the order as
   shipped.
-- **No AI or LLM integration** in this phase; the assistant entries in the sidebar are marked "Soon".
+- **No AI or LLM integration** in this phase, and no assistant screen.
 - **Dashboard gaps:** orders received today and on-time delivery are not shown, because the API has
   no date filter or delivery aggregate yet
   ([Dashboard 001](docs/specifications/dashboard-001-operational-metrics.md)). A dashboard load makes
   16 small API calls, and all web users share the API's per-IP rate limit.
-- There is no tracking screen across shipments (the Tracking sidebar entry is "Soon"); each
-  shipment has its own timeline.
+- There is no tracking screen across shipments; each shipment has its own timeline.
 - Details of the web integration: [frontend integration §9](docs/architecture/frontend-integration.md).
 
 ## Architecture decisions

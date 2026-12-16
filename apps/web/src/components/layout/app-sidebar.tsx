@@ -13,14 +13,8 @@ export function AppSidebar() {
         AI Logistics TMS
       </Link>
       <Separator />
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-6 p-3">
-        <SidebarNav group="main" />
-        <div className="mt-auto">
-          <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Intelligence
-          </p>
-          <SidebarNav group="assistant" />
-        </div>
+      <nav aria-label="Main" className="flex flex-1 flex-col p-3">
+        <SidebarNav />
       </nav>
     </aside>
   );

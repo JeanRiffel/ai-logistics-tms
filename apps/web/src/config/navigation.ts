@@ -1,9 +1,7 @@
 import {
-  Bot,
   Building2,
   Calculator,
   LayoutDashboard,
-  MapPinned,
   Package,
   TriangleAlert,
   Truck,
@@ -14,23 +12,14 @@ export interface NavItem {
   title: string;
   href: string;
   icon: LucideIcon;
-  /** Modules not implemented yet are shown but disabled, to communicate the product roadmap. */
-  available: boolean;
 }
 
+/** Only sections that exist: modules not built yet are left out rather than shown disabled. */
 export const mainNavigation: NavItem[] = [
-  { title: 'Dashboard', href: '/', icon: LayoutDashboard, available: true },
-  { title: 'Orders', href: '/orders', icon: Package, available: true },
-  { title: 'Freight quotes', href: '/freight', icon: Calculator, available: true },
-  { title: 'Shipments', href: '/shipments', icon: Truck, available: true },
-  { title: 'Tracking', href: '/tracking', icon: MapPinned, available: false },
-  { title: 'Occurrences', href: '/occurrences', icon: TriangleAlert, available: true },
-  { title: 'Carriers', href: '/carriers', icon: Building2, available: true },
+  { title: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { title: 'Orders', href: '/orders', icon: Package },
+  { title: 'Freight quotes', href: '/freight', icon: Calculator },
+  { title: 'Shipments', href: '/shipments', icon: Truck },
+  { title: 'Occurrences', href: '/occurrences', icon: TriangleAlert },
+  { title: 'Carriers', href: '/carriers', icon: Building2 },
 ];
-
-export const assistantNavigation: NavItem = {
-  title: 'AI Assistant',
-  href: '/assistant',
-  icon: Bot,
-  available: false,
-};
