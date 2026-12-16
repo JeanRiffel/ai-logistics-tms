@@ -19,6 +19,8 @@
     "db:generate": "pnpm --filter @tms/api db:generate",
     "db:migrate": "pnpm --filter @tms/api db:migrate",
     "db:seed": "pnpm --filter @tms/api db:seed",
+    "tracking:secret": "pnpm --filter @tms/api tracking:secret",
+    "tracking:send": "pnpm --filter @tms/api tracking:send",
     "db:studio": "pnpm --filter @tms/api db:studio"
   },
   "devDependencies": {

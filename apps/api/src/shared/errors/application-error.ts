@@ -3,7 +3,13 @@
  * only the HTTP layer knows how a category maps to a status code.
  */
 export type ApplicationErrorKind =
-  'validation' | 'not_found' | 'conflict' | 'business_rule' | 'unauthorized' | 'forbidden';
+  | 'validation'
+  | 'not_found'
+  | 'conflict'
+  | 'business_rule'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'rate_limited';
 
 export interface ApplicationErrorOptions {
   /** Specific machine-readable code, e.g. `SHIPMENT_ALREADY_DISPATCHED`. Defaults per kind. */
@@ -43,6 +49,24 @@ export class ConflictError extends ApplicationError {
 export class BusinessRuleViolationError extends ApplicationError {
   constructor(message: string, options?: ApplicationErrorOptions) {
     super('business_rule', message, options);
+  }
+}
+
+export class UnauthorizedError extends ApplicationError {
+  constructor(message: string, options?: ApplicationErrorOptions) {
+    super('unauthorized', message, options);
+  }
+}
+
+export class ForbiddenError extends ApplicationError {
+  constructor(message: string, options?: ApplicationErrorOptions) {
+    super('forbidden', message, options);
+  }
+}
+
+export class RateLimitedError extends ApplicationError {
+  constructor(message: string, options?: ApplicationErrorOptions) {
+    super('rate_limited', message, options);
   }
 }
 

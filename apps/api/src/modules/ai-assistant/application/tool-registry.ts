@@ -21,6 +21,7 @@ const DEFAULT_CODES: Record<ApplicationError['kind'], string> = {
   not_found: 'NOT_FOUND',
   conflict: 'CONFLICT',
   business_rule: 'BUSINESS_RULE_VIOLATION',
+  rate_limited: 'RATE_LIMITED',
 };
 
 export interface ToolCall {

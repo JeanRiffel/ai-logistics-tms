@@ -13,6 +13,7 @@ const KIND_TO_HTTP: Record<ApplicationErrorKind, { status: number; code: ApiErro
   not_found: { status: 404, code: ApiErrorCode.NotFound },
   conflict: { status: 409, code: ApiErrorCode.Conflict },
   business_rule: { status: 422, code: ApiErrorCode.BusinessRuleViolation },
+  rate_limited: { status: 429, code: ApiErrorCode.RateLimited },
 };
 
 function codeForStatus(status: number): ApiErrorCode {

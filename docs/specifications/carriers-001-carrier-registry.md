@@ -43,6 +43,14 @@ carrier services, CEP coverage, operating limits, tracking-code patterns, integr
 3. Deactivating a carrier does not affect existing references; whether inactive carriers can be
    selected is decided by the modules that consume the carrier (Freight excludes them).
 
+## Tracking signing secrets
+
+Each carrier can have a 256-bit secret that signs its tracking events (ADR-008, Tracking 001). It is
+stored encrypted (AES-256-GCM, key `TRACKING_SECRET_KEY`) in `carriers.tracking_secrets`, issued or
+rotated only by `pnpm tracking:secret <carrierId>`, and never leaves the module: others call
+`verifyTrackingSignature`. After a rotation the previous secret works for 24 hours. Losing the key
+means issuing every secret again.
+
 ## Public module API (for other modules)
 
 `createCarriersApi(...)` from `modules/carriers/index.ts` returns `CarriersApi`:

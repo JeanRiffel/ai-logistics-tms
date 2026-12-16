@@ -1,4 +1,4 @@
-import type { CarrierRepository } from './modules/carriers/index.js';
+import type { CarrierRepository, TrackingSecretRepository } from './modules/carriers/index.js';
 import type { QuotationRepository } from './modules/freight/index.js';
 import type { ShipmentRepository } from './modules/shipments/index.js';
 import type { OccurrenceRepository } from './modules/occurrences/index.js';
@@ -18,6 +18,7 @@ export interface AppDependencies {
   /** Replaces persistence adapters so tests can run a module without a database. */
   adapterOverrides?: {
     carriers?: CarrierRepository;
+    trackingSecrets?: TrackingSecretRepository;
     orders?: OrderRepository;
     freight?: QuotationRepository;
     shipments?: ShipmentRepository;

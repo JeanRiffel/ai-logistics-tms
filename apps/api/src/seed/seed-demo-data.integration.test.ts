@@ -7,6 +7,7 @@ import type { AppInstance } from '../shared/http/types.js';
 import { createDatabaseConnection, type DatabaseConnection } from '../shared/database/database.js';
 import { buildTestApp } from '../testing/build-test-app.js';
 import { describeWithDatabase, testDatabaseUrl } from '../testing/test-database.js';
+import { createTrackingSecretIssuer } from '../modules/carriers/index.js';
 import { seedDemoData } from './seed-demo-data.js';
 
 // The seed needs an empty database while other integration tests share the test one, so it gets
@@ -41,8 +42,12 @@ describeWithDatabase('demo data seed', () => {
     await onServer(`drop database if exists ${name} with (force)`);
   });
 
+  // The key `buildTestApp` configures, so the app can open what is issued here.
+  const issueSecret = () =>
+    createTrackingSecretIssuer({ db: database.db, trackingSecretKey: '11'.repeat(32) });
+
   it('loads every scenario into an empty database and refuses to run twice', async () => {
-    await expect(seedDemoData(app)).resolves.toEqual({
+    await expect(seedDemoData(app, issueSecret())).resolves.toEqual({
       carriers: 4,
       orders: 17,
       quotations: 13,
@@ -50,7 +55,7 @@ describeWithDatabase('demo data seed', () => {
       trackingEvents: 25,
       occurrences: 5,
     });
-    await expect(seedDemoData(app)).rejects.toThrow('already has data');
+    await expect(seedDemoData(app, issueSecret())).rejects.toThrow('already has data');
 
     // Every scenario ends in the status it stands for, with a timeline that starts after dispatch.
     const get = async <T>(url: string) => (await app.inject({ url: `/api/v1${url}` })).json<T>();

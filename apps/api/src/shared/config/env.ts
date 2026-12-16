@@ -78,6 +78,13 @@ const EnvSchema = z.object({
   TRUST_PROXY: TrustProxySchema,
   // The API has no authentication yet; production must acknowledge that explicitly.
   ALLOW_UNAUTHENTICATED_API: z.stringbool().default(false),
+  // Encrypts the carriers' tracking signing secrets (ADR-008): 32 bytes as 64 hex characters.
+  TRACKING_SECRET_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'Must be 64 hexadecimal characters (32 bytes)')
+    .optional(),
+  TRACKING_UNMATCHED_LIMIT: z.coerce.number().int().positive().default(1000),
+  TRACKING_UNMATCHED_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
   APP_VERSION: z.string().optional(),
   npm_package_version: z.string().optional(),
 });
@@ -95,9 +102,19 @@ export interface AppConfig {
   cors: { origins: string[] };
   openapi: { enabled: boolean };
   rateLimit: { enabled: boolean; max: number; windowSeconds: number };
+  tracking: {
+    /** Hex key that encrypts the carriers' signing secrets. */
+    secretKey: string;
+    /** Unmatched events accepted per carrier in 24 hours. */
+    unmatchedLimit: number;
+    unmatchedRetentionDays: number;
+  };
   /** Passed to Fastify's `trustProxy`: false, a hop count, or trusted proxy IPs/CIDRs. */
   trustProxy: boolean | number | string[];
 }
+
+/** Public, so it protects nothing: for development and tests only. Production requires its own. */
+const DEVELOPMENT_TRACKING_SECRET_KEY = '00'.repeat(32);
 
 export class ConfigError extends Error {
   override readonly name = 'ConfigError';
@@ -124,6 +141,13 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     );
   }
 
+  if (env.NODE_ENV === 'production' && !env.TRACKING_SECRET_KEY) {
+    throw new ConfigError(
+      'Invalid environment configuration:\n' +
+        'Production requires TRACKING_SECRET_KEY (for example `openssl rand -hex 32`).',
+    );
+  }
+
   return {
     env: env.NODE_ENV,
     version: env.APP_VERSION ?? env.npm_package_version ?? '0.0.0',
@@ -142,5 +166,15 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       windowSeconds: env.RATE_LIMIT_WINDOW_SECONDS,
     },
     trustProxy: env.TRUST_PROXY,
+    tracking: {
+      secretKey: env.TRACKING_SECRET_KEY ?? DEVELOPMENT_TRACKING_SECRET_KEY,
+      unmatchedLimit: env.TRACKING_UNMATCHED_LIMIT,
+      unmatchedRetentionDays: env.TRACKING_UNMATCHED_RETENTION_DAYS,
+    },
   };
+}
+
+/** The secret `pnpm tracking:send` signs with, when it plays a carrier (ADR-008). */
+export function loadCarrierSecret(source: NodeJS.ProcessEnv = process.env): string | undefined {
+  return source.CARRIER_SECRET;
 }

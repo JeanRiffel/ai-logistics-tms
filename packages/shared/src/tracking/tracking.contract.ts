@@ -29,8 +29,6 @@ export const IngestTrackingEventRequestSchema = z.object({
       'Must be between the years 2000 and 2099',
     ),
   location: z.string().trim().max(200).nullish(),
-  /** Channel that delivered the event, for example `mock`, `webhook` or `manual`. */
-  source: z.string().trim().min(1).max(50),
   /** Opaque pointer to the original provider payload. */
   rawReference: z.string().trim().max(500).nullish(),
 });

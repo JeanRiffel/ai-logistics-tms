@@ -6,12 +6,19 @@ import {
   TrackingTimelineSchema,
   type TrackingEvent as TrackingEventDto,
 } from '@tms/shared';
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { TrackingUseCases } from '../application/tracking-use-cases.js';
 import type { TrackingEvent } from '../domain/tracking-event.js';
+import type { CarriersApi } from '../../carriers/index.js';
+import {
+  keepRawBody,
+  requireSignatureHeaders,
+  verifyCarrierSignature,
+} from './carrier-signature.js';
 
 export interface TrackingRoutesOptions {
   useCases: TrackingUseCases;
+  carriers: Pick<CarriersApi, 'verifyTrackingSignature'>;
 }
 
 function toDto(event: TrackingEvent): TrackingEventDto {
@@ -22,42 +29,55 @@ function toDto(event: TrackingEvent): TrackingEventDto {
 /** Thin HTTP adapter: translate HTTP <-> use cases, no logic of its own. */
 export const trackingRoutes: FastifyPluginAsyncZod<TrackingRoutesOptions> = async (
   app,
-  { useCases },
+  { useCases, carriers },
 ) => {
-  app.post(
-    '/tracking/events',
-    {
-      schema: {
-        tags: ['Tracking'],
-        summary: 'Ingest a carrier tracking event',
-        description:
-          'Provider-neutral ingestion. Idempotent: the same carrier, tracking code, status and ' +
-          'time is recorded once (`200` with `duplicate: true` afterwards). An unknown tracking ' +
-          'code is kept as an unmatched event. The shipment follows the event only when it is the ' +
-          'latest progress report of the timeline (informational events do not count) and the ' +
-          'transition is valid; otherwise it is just recorded. An event dated before the dispatch, ' +
-          'or more than 5 minutes after its arrival, is recorded but never applied.',
-        body: IngestTrackingEventRequestSchema,
-        response: {
-          200: IngestTrackingEventResponseSchema,
-          201: IngestTrackingEventResponseSchema,
-          400: ApiErrorResponseSchema,
-          404: ApiErrorResponseSchema,
+  const now = () => new Date();
+  // Its own scope: keeping the raw body changes the JSON parser.
+  await app.register(async (signed) => {
+    keepRawBody(signed);
+    signed.withTypeProvider<ZodTypeProvider>().post(
+      '/tracking/events',
+      {
+        onRequest: requireSignatureHeaders(now),
+        preValidation: verifyCarrierSignature(carriers, now),
+        schema: {
+          tags: ['Tracking'],
+          summary: 'Ingest a carrier tracking event',
+          description:
+            'Signed by the carrier (ADR-008): send `X-Tms-Carrier-Id`, `X-Tms-Timestamp` (Unix ' +
+            'seconds) and `X-Tms-Signature: v1=<HMAC-SHA256 hex of "<timestamp>.<raw body>">`. ' +
+            'Idempotent: the same carrier, tracking code, status and ' +
+            'time is recorded once (`200` with `duplicate: true` afterwards). An unknown tracking ' +
+            'code is kept as an unmatched event. The shipment follows the event only when it is the ' +
+            'latest progress report of the timeline (informational events do not count) and the ' +
+            'transition is valid; otherwise it is just recorded. An event dated before the dispatch, ' +
+            'or more than 5 minutes after its arrival, is recorded but never applied.',
+          body: IngestTrackingEventRequestSchema,
+          response: {
+            200: IngestTrackingEventResponseSchema,
+            201: IngestTrackingEventResponseSchema,
+            400: ApiErrorResponseSchema,
+            401: ApiErrorResponseSchema,
+            403: ApiErrorResponseSchema,
+            404: ApiErrorResponseSchema,
+            429: ApiErrorResponseSchema,
+          },
         },
       },
-    },
-    async (request, reply) => {
-      const result = await useCases.ingestTrackingEvent({
-        ...request.body,
-        occurredAt: new Date(request.body.occurredAt),
-      });
-      return reply.status(result.duplicate ? 200 : 201).send({
-        event: toDto(result.event),
-        duplicate: result.duplicate,
-        statusApplied: result.statusApplied,
-      });
-    },
-  );
+      async (request, reply) => {
+        const result = await useCases.ingestTrackingEvent({
+          ...request.body,
+          source: 'webhook',
+          occurredAt: new Date(request.body.occurredAt),
+        });
+        return reply.status(result.duplicate ? 200 : 201).send({
+          event: toDto(result.event),
+          duplicate: result.duplicate,
+          statusApplied: result.statusApplied,
+        });
+      },
+    );
+  });
 
   app.get(
     '/shipments/:shipmentId/tracking',

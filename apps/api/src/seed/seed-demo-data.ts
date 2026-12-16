@@ -1,11 +1,13 @@
 import type {
   Carrier,
   CreateOrderRequest,
+  IngestTrackingEventRequest,
   IngestTrackingEventResponse,
   Order,
   Quotation,
   Shipment,
 } from '@tms/shared';
+import { signTrackingRequest } from '../modules/tracking/index.js';
 import type { AppInstance } from '../shared/http/types.js';
 import { CARRIERS, ORDERS, type DemoOrder, type DemoStage } from './demo-data.js';
 
@@ -33,7 +35,11 @@ const TRACKING_PATHS: Partial<Record<DemoStage, readonly string[]>> = {
  * same rules as real traffic. Refuses to run unless there are no carriers and no orders: it never
  * mixes demo data with existing data and never deletes anything.
  */
-export async function seedDemoData(app: AppInstance): Promise<SeedSummary> {
+export async function seedDemoData(
+  app: AppInstance,
+  /** Issues a carrier's tracking secret, so the demo events can be signed like real ones. */
+  issueTrackingSecret: (carrierId: string) => Promise<string>,
+): Promise<SeedSummary> {
   async function call<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object) {
     const response = await app.inject({
       method,
@@ -44,6 +50,27 @@ export async function seedDemoData(app: AppInstance): Promise<SeedSummary> {
       throw new Error(`${method} ${path} failed (${response.statusCode}): ${response.body}`);
     }
     return response.json<T>();
+  }
+
+  const secrets = new Map<string, string>();
+
+  async function ingest(carrierId: string, event: IngestTrackingEventRequest) {
+    let secret = secrets.get(carrierId);
+    if (!secret) {
+      secret = await issueTrackingSecret(carrierId);
+      secrets.set(carrierId, secret);
+    }
+    const rawBody = JSON.stringify(event);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/tracking/events',
+      headers: signTrackingRequest({ carrierId, secret, rawBody }),
+      payload: rawBody,
+    });
+    if (response.statusCode >= 300) {
+      throw new Error(`Tracking event refused (${response.statusCode}): ${response.body}`);
+    }
+    return response.json<IngestTrackingEventResponse>();
   }
 
   for (const path of ['/carriers', '/orders']) {
@@ -105,13 +132,12 @@ export async function seedDemoData(app: AppInstance): Promise<SeedSummary> {
     let lastEventId: string | undefined;
     for (const carrierStatus of TRACKING_PATHS[stage] ?? []) {
       clock += 1000;
-      const { event } = await call<IngestTrackingEventResponse>('POST', '/tracking/events', {
+      const { event } = await ingest(shipment.carrier.id, {
         carrierId: shipment.carrier.id,
         trackingCode,
         carrierStatus,
         occurredAt: new Date(clock).toISOString(),
         location: `${request.deliveryAddress.city} - ${request.deliveryAddress.state}`,
-        source: 'mock',
       });
       lastEventId = event.id;
       summary.trackingEvents += 1;

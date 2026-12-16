@@ -8,7 +8,7 @@
 ## Scope
 
 Record what carriers report about a shipment, normalized and idempotent, and expose the shipment's
-timeline. Tracking reports; **Shipments decides** the resulting status through
+timeline. Each carrier signs what it sends ([ADR-008](../architecture/decisions/ADR-008-authenticated-carrier-tracking-events.md)). Tracking reports; **Shipments decides** the resulting status through
 `ShipmentsApi.advanceShipment`. **Out of scope:** webhooks and real carrier adapters (a carrier
 adapter only has to produce the provider-neutral event below), re-matching unmatched events when a
 tracking code appears later, a review list of unmatched or `unknown` events, per-carrier status
@@ -22,7 +22,7 @@ mappings, delay detection and occurrences (W5).
 | `carrierStatus`             | The carrier's own wording, 1–100 characters, stored as reported.                                                                    |
 | `normalizedStatus`          | `dispatched`, `in_transit`, `out_for_delivery`, `delivery_attempt_failed`, `delivered`, `returning`, `returned`, `lost`, `unknown`. |
 | `occurredAt` / `recordedAt` | Carrier time (drives ordering; years 2000–2099) / time the platform stored it. UTC (`timestamptz`).                                 |
-| `location`, `source`        | Optional free text (≤200); channel such as `mock`, `webhook`, `manual` (1–50).                                                      |
+| `location`, `source`        | Optional free text (≤200); channel the event came through, set by the server: `webhook` for a signed carrier call.                  |
 | `rawReference`              | Optional opaque pointer to the provider payload (≤500). The domain never parses it.                                                 |
 | `shipmentId`                | `null` when no shipment has that code for that carrier (**unmatched**, kept, never dropped).                                        |
 
@@ -46,7 +46,9 @@ accents, punctuation) and looked up; anything unmapped becomes `unknown` and is 
    Reports may skip steps (a first report of `delivered` delivers a `dispatched` shipment;
    [Shipments 001](shipments-001-shipment-lifecycle.md) lists the allowed moves). A step that arrives
    after a later one is history only.
-4. Events are never edited or deleted. Provider payloads do not enter the domain.
+4. Events are never edited, and matched events are never deleted. Unmatched events are deleted 30
+   days after being recorded (`TRACKING_UNMATCHED_RETENTION_DAYS`), when the API starts and hourly.
+   Provider payloads do not enter the domain.
 5. The event is stored before the shipment is advanced; there is no transaction across modules. If
    Shipments fails unexpectedly the error is returned, and resending the event recovers: a duplicate
    runs rule 3 again with the stored event (`duplicate: true`, `statusApplied: true` when it moves
@@ -61,12 +63,31 @@ accents, punctuation) and looked up; anything unmapped becomes `unknown` and is 
    latest event, so it cannot block the real events that follow. It is judged against its arrival
    time, so waiting or resending does not change the answer.
 
+## Carrier authentication
+
+`POST /tracking/events` accepts only requests signed with the secret of the carrier they speak for:
+
+| Header             | Value                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| `X-Tms-Carrier-Id` | The carrier's id; must equal `carrierId` in the body (`403` otherwise).                         |
+| `X-Tms-Timestamp`  | Unix time in seconds, within 5 minutes of the server's clock.                                   |
+| `X-Tms-Signature`  | `v1=` + hex HMAC-SHA256 of `<timestamp>.<raw body>`. The key is the secret's 64-character text. |
+
+A missing, malformed, stale or wrong signature answers `401` and stores nothing; an unknown carrier
+gets the same answer as a wrong signature. A replay inside the window is harmless (rule 1).
+
+A secret is issued or rotated with `pnpm tracking:secret <carrierId>` and shown once; the previous
+one works for 24 more hours. To play a carrier locally: `pnpm tracking:send` (see the README).
+
+Each carrier may add at most **1000 unmatched events in 24 hours** (`TRACKING_UNMATCHED_LIMIT`);
+beyond that the answer is `429 TRACKING_UNMATCHED_LIMIT`. Resends and known codes are not limited.
+
 ## HTTP API (`/api/v1`, OpenAPI tag `Tracking`)
 
-| Method and path                       | Purpose                         | Success                     | Errors   |
-| ------------------------------------- | ------------------------------- | --------------------------- | -------- |
-| `POST /tracking/events`               | Ingest a provider-neutral event | `201` new · `200` duplicate | 400, 404 |
-| `GET /shipments/:shipmentId/tracking` | Timeline, oldest first          | `200`                       | 400, 404 |
+| Method and path                       | Purpose                         | Success                     | Errors             |
+| ------------------------------------- | ------------------------------- | --------------------------- | ------------------ |
+| `POST /tracking/events`               | Ingest a provider-neutral event | `201` new · `200` duplicate | 400, 401, 403, 429 |
+| `GET /shipments/:shipmentId/tracking` | Timeline, oldest first          | `200`                       | 400, 404           |
 
 ## Persistence
 

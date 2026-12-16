@@ -3,6 +3,7 @@ import { ConfigError, loadConfig } from './env.js';
 
 const DATABASE_URL = 'postgres://tms:tms@localhost:5432/tms';
 /** The smallest valid environment. */
+const KEY = 'ef'.repeat(32);
 const BASE = { NODE_ENV: 'development', DATABASE_URL };
 
 describe('loadConfig', () => {
@@ -27,6 +28,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
       ALLOW_UNAUTHENTICATED_API: 'true',
+      TRACKING_SECRET_KEY: KEY,
       PORT: '8080',
       OPENAPI_ENABLED: 'false',
       CORS_ORIGINS: 'https://a.example, https://b.example',
@@ -48,6 +50,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
       ALLOW_UNAUTHENTICATED_API: 'true',
+      TRACKING_SECRET_KEY: KEY,
     });
     expect(config.openapi.enabled).toBe(false);
   });
@@ -58,6 +61,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
       ALLOW_UNAUTHENTICATED_API: 'true',
+      TRACKING_SECRET_KEY: KEY,
     } as const;
 
     expect(loadConfig({ ...production, OPENAPI_ENABLED: 'true' }).openapi.enabled).toBe(true);
@@ -109,6 +113,7 @@ describe('loadConfig', () => {
       NODE_ENV,
       DATABASE_SSL: 'require',
       ALLOW_UNAUTHENTICATED_API: 'true',
+      TRACKING_SECRET_KEY: KEY,
     };
     expect(loadConfig(env).env).toBe(NODE_ENV);
   });
@@ -119,6 +124,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
       ALLOW_UNAUTHENTICATED_API: 'true',
+      TRACKING_SECRET_KEY: KEY,
     };
 
     it.each([BASE, { ...BASE, NODE_ENV: 'test' }, production])(
@@ -135,7 +141,12 @@ describe('loadConfig', () => {
   });
 
   describe('unauthenticated API in production', () => {
-    const production = { DATABASE_URL, NODE_ENV: 'production', DATABASE_SSL: 'require' };
+    const production = {
+      DATABASE_URL,
+      NODE_ENV: 'production',
+      DATABASE_SSL: 'require',
+      TRACKING_SECRET_KEY: KEY,
+    };
 
     it.each([{}, { ALLOW_UNAUTHENTICATED_API: 'false' }])(
       'refuses to start without ALLOW_UNAUTHENTICATED_API=true (%j)',
@@ -158,7 +169,12 @@ describe('loadConfig', () => {
   });
 
   describe('database TLS', () => {
-    const production = { NODE_ENV: 'production', DATABASE_URL, ALLOW_UNAUTHENTICATED_API: 'true' };
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL,
+      ALLOW_UNAUTHENTICATED_API: 'true',
+      TRACKING_SECRET_KEY: KEY,
+    };
 
     it('is optional outside production and leaves the URL in charge', () => {
       expect(loadConfig(BASE).database).not.toHaveProperty('ssl');
@@ -188,6 +204,31 @@ describe('loadConfig', () => {
 
     it('rejects an unknown DATABASE_SSL value', () => {
       expect(() => loadConfig({ ...BASE, DATABASE_SSL: 'yes' })).toThrow(/DATABASE_SSL/);
+    });
+  });
+
+  describe('tracking secret key', () => {
+    const production = {
+      DATABASE_URL,
+      NODE_ENV: 'production',
+      DATABASE_SSL: 'require',
+      ALLOW_UNAUTHENTICATED_API: 'true',
+    };
+
+    it('is required in production', () => {
+      expect(() => loadConfig(production)).toThrow(/TRACKING_SECRET_KEY/);
+    });
+
+    it.each(['short', 'zz'.repeat(32), 'ab'.repeat(33)])('refuses %j', (TRACKING_SECRET_KEY) => {
+      expect(() => loadConfig({ ...BASE, TRACKING_SECRET_KEY })).toThrow(ConfigError);
+    });
+
+    it('has a development default and the documented limits', () => {
+      expect(loadConfig(BASE).tracking).toEqual({
+        secretKey: '00'.repeat(32),
+        unmatchedLimit: 1000,
+        unmatchedRetentionDays: 30,
+      });
     });
   });
 });

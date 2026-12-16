@@ -1,5 +1,6 @@
 /* eslint-disable no-console -- command-line tool: its output is the console. */
 import { buildApp } from '../app.js';
+import { createTrackingSecretIssuer } from '../modules/carriers/index.js';
 import { loadConfig } from '../shared/config/env.js';
 import { createDatabaseConnection } from '../shared/database/database.js';
 import { seedDemoData } from './seed-demo-data.js';
@@ -22,7 +23,11 @@ async function main(): Promise<void> {
     database,
   });
   try {
-    console.log('Demo data loaded:', await seedDemoData(app));
+    const issueTrackingSecret = createTrackingSecretIssuer({
+      db: database.db,
+      trackingSecretKey: config.tracking.secretKey,
+    });
+    console.log('Demo data loaded:', await seedDemoData(app, issueTrackingSecret));
   } finally {
     await app.close();
     await database.close();
