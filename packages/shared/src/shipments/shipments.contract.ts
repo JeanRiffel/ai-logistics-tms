@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countsOf, PeriodQuerySchema, PeriodSchema } from '../http/period.contract.js';
 import { UuidSchema } from '../http/uuid.contract.js';
 
 export const SHIPMENT_STATUSES = [
@@ -74,7 +75,24 @@ export const ListShipmentsResponseSchema = z.object({
   offset: z.number().int(),
 });
 
+/** Period of `delivered` in `GET /shipments/summary`. */
+export const ShipmentsSummaryQuerySchema = PeriodQuerySchema;
+
+export const ShipmentsSummarySchema = z.object({
+  /** Shipments currently in each status, over all shipments. */
+  byStatus: countsOf(SHIPMENT_STATUSES),
+  /** Shipments whose `deliveredAt` falls in the requested period. */
+  delivered: z.object({
+    period: PeriodSchema,
+    count: z.number().int().nonnegative(),
+    /** Of `count`, those delivered at or before `promisedBy`. */
+    onTime: z.number().int().nonnegative(),
+  }),
+});
+
 export type Shipment = z.infer<typeof ShipmentSchema>;
 export type CreateShipmentRequest = z.infer<typeof CreateShipmentRequestSchema>;
 export type DispatchShipmentRequest = z.infer<typeof DispatchShipmentRequestSchema>;
 export type ListShipmentsResponse = z.infer<typeof ListShipmentsResponseSchema>;
+export type ShipmentsSummary = z.infer<typeof ShipmentsSummarySchema>;
+export type ShipmentsSummaryQuery = z.infer<typeof ShipmentsSummaryQuerySchema>;

@@ -20,6 +20,11 @@ export interface OccurrencePage {
   total: number;
 }
 
+/** Occurrences by status and severity, over all occurrences; zero counts are absent. */
+export type OccurrenceCounts = Partial<
+  Record<OccurrenceStatus, Partial<Record<OccurrenceSeverity, number>>>
+>;
+
 /** Port implemented by the persistence adapter. */
 export interface OccurrenceRepository {
   /**
@@ -37,4 +42,6 @@ export interface OccurrenceRepository {
   findById(id: string): Promise<Occurrence | null>;
   /** Newest first. */
   list(criteria: ListOccurrencesCriteria): Promise<OccurrencePage>;
+  /** Counted in the database over every occurrence, not from a page. */
+  summarize(): Promise<OccurrenceCounts>;
 }

@@ -3,6 +3,7 @@ import { occurrenceAlreadyOpen } from '../domain/occurrence-errors.js';
 import { isActive, Occurrence } from '../domain/occurrence.js';
 import type {
   ListOccurrencesCriteria,
+  OccurrenceCounts,
   OccurrencePage,
   OccurrenceRepository,
 } from '../domain/occurrence.repository.js';
@@ -68,5 +69,15 @@ export class InMemoryOccurrenceRepository implements OccurrenceRepository {
       items: matching.slice(offset, offset + limit).map(copy),
       total: matching.length,
     });
+  }
+
+  summarize(): Promise<OccurrenceCounts> {
+    const counts: OccurrenceCounts = {};
+    for (const occurrence of this.rows.values()) {
+      const { status, severity } = occurrence.snapshot();
+      const bySeverity = (counts[status] ??= {});
+      bySeverity[severity] = (bySeverity[severity] ?? 0) + 1;
+    }
+    return Promise.resolve(counts);
   }
 }

@@ -1,3 +1,4 @@
+import type { Period } from '../../../shared/application/period.js';
 import type {
   TransactionContext,
   TransactionRunner,
@@ -19,6 +20,7 @@ import {
 import { Shipment, type ProgressStatus } from '../domain/shipment.js';
 import type {
   ListShipmentsCriteria,
+  ShipmentCounts,
   ShipmentPage,
   ShipmentRepository,
 } from '../domain/shipment.repository.js';
@@ -112,6 +114,11 @@ export function makeListShipments({ shipments }: ShipmentUseCaseDeps) {
   return (criteria: ListShipmentsCriteria): Promise<ShipmentPage> => shipments.list(criteria);
 }
 
+/** Shipments by status now, and how many were delivered in the period, on time or not. */
+export function makeSummarizeShipments({ shipments }: Pick<ShipmentUseCaseDeps, 'shipments'>) {
+  return (delivered: Period): Promise<ShipmentCounts> => shipments.summarize(delivered);
+}
+
 /**
  * Records that the carrier took the parcel. The order must still be `ready_to_ship` (it may have
  * been cancelled since the shipment was created). Saving the shipment and telling Orders the order
@@ -199,6 +206,7 @@ export type ShipmentUseCases = {
   createShipment: ReturnType<typeof makeCreateShipment>;
   getShipment: ReturnType<typeof makeGetShipment>;
   listShipments: ReturnType<typeof makeListShipments>;
+  summarizeShipments: ReturnType<typeof makeSummarizeShipments>;
   dispatchShipment: ReturnType<typeof makeDispatchShipment>;
   cancelShipment: ReturnType<typeof makeCancelShipment>;
   advanceShipment: ReturnType<typeof makeAdvanceShipment>;
@@ -210,6 +218,7 @@ export function makeShipmentUseCases(deps: ShipmentUseCaseDeps): ShipmentUseCase
     createShipment: makeCreateShipment(deps),
     getShipment: makeGetShipment(deps),
     listShipments: makeListShipments(deps),
+    summarizeShipments: makeSummarizeShipments(deps),
     dispatchShipment: makeDispatchShipment(deps),
     cancelShipment: makeCancelShipment(deps),
     advanceShipment: makeAdvanceShipment(deps),

@@ -10,7 +10,11 @@ import {
   UNKNOWN_ID,
   UNMATCHED_EVENT_ID,
 } from '../testing/occurrence-fixtures.js';
-import { makeOccurrenceUseCases, type OccurrenceUseCases } from './occurrence-use-cases.js';
+import {
+  makeOccurrenceUseCases,
+  makeSummarizeOccurrences,
+  type OccurrenceUseCases,
+} from './occurrence-use-cases.js';
 
 const command = (overrides = {}) => ({
   shipmentId: SHIPMENT_ID,
@@ -201,6 +205,27 @@ describe('occurrence use cases', () => {
         a.id,
       );
       expect(await useCases.listOccurrences({ limit: 1, offset: 1 })).toMatchObject({ total: 3 });
+    });
+  });
+});
+
+describe('summarize occurrences', () => {
+  it('counts occurrences by status and severity, leaving out empty ones', async () => {
+    const repository = new InMemoryOccurrenceRepository();
+    let seq = 0;
+    const useCases = makeOccurrenceUseCases({
+      occurrences: repository,
+      ...fakeNeighbours(),
+      newId: () => `6f1c1d4e-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
+      now: () => new Date(T0.getTime() + seq * 1000),
+    });
+    await useCases.openOccurrence(command({ severity: 'high', cause: 'a' }));
+    const second = await useCases.openOccurrence(command({ severity: 'high', cause: 'b' }));
+    await useCases.assignOccurrence({ id: second.id, assignee: 'bruno', actor: 'ana' });
+
+    expect(await makeSummarizeOccurrences({ occurrences: repository })()).toEqual({
+      open: { high: 1 },
+      in_progress: { high: 1 },
     });
   });
 });

@@ -1,7 +1,13 @@
+import { contains, type Period } from '../../../shared/application/period.js';
 import { ConcurrentModificationError } from '../../../shared/errors/application-error.js';
 import { duplicateOrder } from '../domain/order-errors.js';
 import { Order } from '../domain/order.js';
-import type { ListOrdersCriteria, OrderPage, OrderRepository } from '../domain/order.repository.js';
+import type {
+  ListOrdersCriteria,
+  OrderCounts,
+  OrderPage,
+  OrderRepository,
+} from '../domain/order.repository.js';
 
 /** Test double with the same observable behavior as the PostgreSQL adapter. */
 export class InMemoryOrderRepository implements OrderRepository {
@@ -46,5 +52,14 @@ export class InMemoryOrderRepository implements OrderRepository {
       items: matching.slice(offset, offset + limit).map((o) => Order.restore(o.snapshot())),
       total: matching.length,
     });
+  }
+
+  summarize(received: Period): Promise<OrderCounts> {
+    const counts: OrderCounts = { byStatus: {}, received: 0 };
+    for (const order of this.rows.values()) {
+      counts.byStatus[order.status] = (counts.byStatus[order.status] ?? 0) + 1;
+      if (contains(received, order.receivedAt)) counts.received += 1;
+    }
+    return Promise.resolve(counts);
   }
 }

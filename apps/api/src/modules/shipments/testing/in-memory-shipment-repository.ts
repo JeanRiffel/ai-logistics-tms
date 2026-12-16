@@ -1,8 +1,10 @@
+import { contains, type Period } from '../../../shared/application/period.js';
 import { ConcurrentModificationError } from '../../../shared/errors/application-error.js';
 import { shipmentAlreadyActive, trackingCodeAlreadyUsed } from '../domain/shipment-errors.js';
 import { isFinal, Shipment } from '../domain/shipment.js';
 import type {
   ListShipmentsCriteria,
+  ShipmentCounts,
   ShipmentPage,
   ShipmentRepository,
 } from '../domain/shipment.repository.js';
@@ -67,5 +69,18 @@ export class InMemoryShipmentRepository implements ShipmentRepository {
       items: matching.slice(offset, offset + limit).map(copy),
       total: matching.length,
     });
+  }
+
+  summarize(delivered: Period): Promise<ShipmentCounts> {
+    const counts: ShipmentCounts = { byStatus: {}, delivered: { count: 0, onTime: 0 } };
+    for (const shipment of this.rows.values()) {
+      const { status, deliveredAt, promisedBy } = shipment.snapshot();
+      counts.byStatus[status] = (counts.byStatus[status] ?? 0) + 1;
+      if (deliveredAt && contains(delivered, deliveredAt)) {
+        counts.delivered.count += 1;
+        if (deliveredAt <= promisedBy) counts.delivered.onTime += 1;
+      }
+    }
+    return Promise.resolve(counts);
   }
 }

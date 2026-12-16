@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countsOf } from '../http/period.contract.js';
 import { UuidSchema } from '../http/uuid.contract.js';
 
 export const OCCURRENCE_TYPES = [
@@ -124,7 +125,13 @@ export const ListOccurrencesResponseSchema = z.object({
 
 export type Occurrence = z.infer<typeof OccurrenceSchema>;
 export type OccurrenceSummary = z.infer<typeof OccurrenceSummarySchema>;
+export const OccurrencesSummarySchema = z.object({
+  /** Occurrences currently in each status, by severity, over all occurrences. */
+  byStatus: z.record(z.enum(OCCURRENCE_STATUSES), countsOf(OCCURRENCE_SEVERITIES)),
+});
+
 export type ListOccurrencesResponse = z.infer<typeof ListOccurrencesResponseSchema>;
+export type OccurrencesSummary = z.infer<typeof OccurrencesSummarySchema>;
 export type OccurrenceAction = z.infer<typeof OccurrenceActionSchema>;
 export type OpenOccurrenceRequest = z.infer<typeof OpenOccurrenceRequestSchema>;
 export type AssignOccurrenceRequest = z.infer<typeof AssignOccurrenceRequestSchema>;

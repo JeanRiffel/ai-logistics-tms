@@ -2,6 +2,7 @@ import {
   ApiErrorResponseSchema,
   ListOccurrencesResponseSchema,
   OccurrenceSchema,
+  OccurrencesSummarySchema,
   type Occurrence,
 } from '@tms/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -225,6 +226,38 @@ describe('occurrences HTTP API', () => {
       expect((await app.inject({ url: `${BASE}?status=nope` })).statusCode).toBe(400);
       expect((await app.inject({ url: `${BASE}/not-a-uuid` })).statusCode).toBe(400);
       expect((await app.inject({ url: `${BASE}/${UNKNOWN_ID}` })).statusCode).toBe(404);
+    });
+  });
+  describe('GET /occurrences/summary', () => {
+    const none = { low: 0, medium: 0, high: 0, critical: 0 };
+
+    it('counts every status by severity, zeros included', async () => {
+      await openOk({ cause: 'a', severity: 'high' });
+      await openOk({ cause: 'b', severity: 'high' });
+      const assigned = await openOk({ cause: 'c', severity: 'critical' });
+      await post(assigned.id, 'assign', { assignee: 'bruno', actor: 'ana' });
+      const closed = await openOk({ cause: 'd', severity: 'low' });
+      await post(closed.id, 'close', { reason: 'false_positive', note: 'Misfired', actor: 'ana' });
+
+      const response = await app.inject({ url: `${BASE}/summary` });
+
+      expect(response.statusCode).toBe(200);
+      expect(OccurrencesSummarySchema.parse(response.json())).toEqual({
+        byStatus: {
+          open: { ...none, high: 2 },
+          in_progress: { ...none, critical: 1 },
+          resolved: none,
+          closed: { ...none, low: 1 },
+        },
+      });
+    });
+
+    it('answers zeros when there are no occurrences', async () => {
+      const response = await app.inject({ url: `${BASE}/summary` });
+
+      expect(response.json()).toEqual({
+        byStatus: { open: none, in_progress: none, resolved: none, closed: none },
+      });
     });
   });
 });

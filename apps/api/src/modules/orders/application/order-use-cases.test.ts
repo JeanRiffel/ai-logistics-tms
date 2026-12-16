@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionContext } from '../../../shared/application/transaction.js';
 import { runImmediately } from '../../../testing/immediate-transaction.js';
 import type { OrderRepository } from '../domain/order.repository.js';
+import { Order } from '../domain/order.js';
 import { InMemoryOrderRepository } from '../testing/in-memory-order-repository.js';
 import { receiveInput, T0 } from '../testing/order-fixtures.js';
 import {
   makeHoldOrderForShipment,
   makeOrderUseCases,
+  makeSummarizeOrders,
   type CreateOrderCommand,
   type OrderCancellationHandler,
 } from './order-use-cases.js';
@@ -129,5 +131,33 @@ describe('order use cases', () => {
     await expect(hold(id, {} as TransactionContext)).rejects.toMatchObject({
       code: 'ORDER_NOT_READY_TO_SHIP',
     });
+  });
+});
+
+describe('summarize orders', () => {
+  it('counts orders by status and those received in [from, to)', async () => {
+    const repository = new InMemoryOrderRepository();
+    const at = (n: number, iso: string) =>
+      repository.add(
+        Order.receive(
+          receiveInput({
+            id: `6f1c1d4e-0000-4000-8000-00000000010${n}`,
+            externalReference: `PED-${n}`,
+            now: new Date(iso),
+          }),
+        ),
+      );
+    await at(1, '2026-12-15T23:59:59.999Z');
+    await at(2, '2026-12-16T00:00:00.000Z');
+    await at(3, '2026-12-17T00:00:00.000Z');
+
+    const summarize = makeSummarizeOrders({ orders: repository });
+
+    expect(
+      await summarize({
+        from: new Date('2026-12-16T00:00:00.000Z'),
+        to: new Date('2026-12-17T00:00:00.000Z'),
+      }),
+    ).toEqual({ byStatus: { ready_to_ship: 3 }, received: 1 });
   });
 });

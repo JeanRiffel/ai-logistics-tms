@@ -5,6 +5,7 @@ import { occurrenceAlreadyOpen } from '../../domain/occurrence-errors.js';
 import { Occurrence } from '../../domain/occurrence.js';
 import type {
   ListOccurrencesCriteria,
+  OccurrenceCounts,
   OccurrencePage,
   OccurrenceRepository,
 } from '../../domain/occurrence.repository.js';
@@ -116,6 +117,16 @@ export function createDrizzleOccurrenceRepository(db: Database): OccurrenceRepos
         db.select({ total: count() }).from(occurrences).where(where),
       ]);
       return { items: await withActions(rows), total: totals?.total ?? 0 };
+    },
+
+    async summarize(): Promise<OccurrenceCounts> {
+      const rows = await db
+        .select({ status: occurrences.status, severity: occurrences.severity, total: count() })
+        .from(occurrences)
+        .groupBy(occurrences.status, occurrences.severity);
+      const counts: OccurrenceCounts = {};
+      for (const { status, severity, total } of rows) (counts[status] ??= {})[severity] = total;
+      return counts;
     },
   };
 }

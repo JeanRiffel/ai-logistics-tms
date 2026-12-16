@@ -1,11 +1,18 @@
-import { ApiErrorResponseSchema, ListOrdersResponseSchema, OrderSchema } from '@tms/shared';
+import {
+  ApiErrorResponseSchema,
+  ListOrdersResponseSchema,
+  OrderSchema,
+  OrdersSummarySchema,
+} from '@tms/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppInstance } from '../../../shared/http/types.js';
 import { buildTestApp } from '../../../testing/build-test-app.js';
 import { runImmediately } from '../../../testing/immediate-transaction.js';
 import type { ShipmentRepository } from '../../shipments/index.js';
 import { createOrdersApi } from '../index.js';
+import { Order } from '../domain/order.js';
 import { InMemoryOrderRepository } from '../testing/in-memory-order-repository.js';
+import { receiveInput, unmeasuredItem } from '../testing/order-fixtures.js';
 
 const BASE = '/api/v1/orders';
 
@@ -273,6 +280,75 @@ describe('orders HTTP API', () => {
       await api.markShipped(id);
       expect((await api.findOrder(id))?.status).toBe('shipped');
       await expect(api.markShipped(id)).rejects.toMatchObject({ code: 'ORDER_NOT_READY_TO_SHIP' });
+    });
+  });
+  describe('GET /orders/summary', () => {
+    // A day in São Paulo (UTC-3), sent with its offset; echoed back in UTC.
+    const DAY = 'from=2026-12-16T00:00:00-03:00&to=2026-12-17T00:00:00-03:00';
+    const receivedAt = (iso: string, n: number, overrides = {}) =>
+      repository.add(
+        Order.receive(
+          receiveInput({
+            id: `6f1c1d4e-0000-4000-8000-${String(n).padStart(12, '0')}`,
+            externalReference: `PED-${n}`,
+            now: new Date(iso),
+            ...overrides,
+          }),
+        ),
+      );
+
+    it('counts every status, zero included, and the orders received in [from, to)', async () => {
+      await receivedAt('2026-12-16T02:59:59.999Z', 1); // 23:59:59.999 the day before
+      await receivedAt('2026-12-16T03:00:00.000Z', 2); // midnight: first instant of the day
+      await receivedAt('2026-12-17T02:59:59.999Z', 3, { items: [{ ...unmeasuredItem }] });
+      await receivedAt('2026-12-17T03:00:00.000Z', 4); // midnight: first instant of the next day
+
+      const response = await app.inject({ url: `${BASE}/summary?${DAY}` });
+
+      expect(response.statusCode).toBe(200);
+      expect(OrdersSummarySchema.parse(response.json())).toEqual({
+        byStatus: { received: 0, pending_data: 1, ready_to_ship: 3, shipped: 0, cancelled: 0 },
+        received: {
+          period: { from: '2026-12-16T03:00:00.000Z', to: '2026-12-17T03:00:00.000Z' },
+          count: 2,
+        },
+      });
+    });
+
+    it('answers zeros when there are no orders', async () => {
+      const response = await app.inject({ url: `${BASE}/summary?${DAY}` });
+
+      expect(response.json()).toMatchObject({
+        byStatus: { received: 0, pending_data: 0, ready_to_ship: 0, shipped: 0, cancelled: 0 },
+        received: { count: 0 },
+      });
+    });
+
+    it.each([
+      ['no period', '', 'querystring.from'],
+      [
+        'a period that ends before it starts',
+        'from=2026-12-17T00:00:00Z&to=2026-12-16T00:00:00Z',
+        'querystring.to',
+      ],
+      ['an empty period', 'from=2026-12-16T00:00:00Z&to=2026-12-16T00:00:00Z', 'querystring.to'],
+      [
+        'an instant without offset',
+        'from=2026-12-16T00:00:00&to=2026-12-17T00:00:00Z',
+        'querystring.from',
+      ],
+      [
+        'a year outside 2000–2099',
+        'from=1999-12-31T00:00:00Z&to=2026-12-17T00:00:00Z',
+        'querystring.from',
+      ],
+    ])('returns 400 for %s', async (_case, query, path) => {
+      const response = await app.inject({ url: `${BASE}/summary?${query}` });
+
+      expect(response.statusCode).toBe(400);
+      const { error } = ApiErrorResponseSchema.parse(response.json());
+      expect(error.code).toBe('VALIDATION_FAILED');
+      expect(error.details?.map((detail) => detail.path)).toContain(path);
     });
   });
 });

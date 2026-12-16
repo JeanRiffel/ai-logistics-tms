@@ -1,4 +1,5 @@
-import { and, count, desc, eq, notInArray } from 'drizzle-orm';
+import { and, count, desc, eq, gte, lt, notInArray, sql } from 'drizzle-orm';
+import type { Period } from '../../../../shared/application/period.js';
 import { ConcurrentModificationError } from '../../../../shared/errors/application-error.js';
 import type { Database } from '../../../../shared/database/database.js';
 import { executorFor } from '../../../../shared/database/transaction.js';
@@ -6,6 +7,7 @@ import { shipmentAlreadyActive, trackingCodeAlreadyUsed } from '../../domain/shi
 import { FINAL_STATUSES, Shipment } from '../../domain/shipment.js';
 import type {
   ListShipmentsCriteria,
+  ShipmentCounts,
   ShipmentPage,
   ShipmentRepository,
 } from '../../domain/shipment.repository.js';
@@ -91,6 +93,29 @@ export function createDrizzleShipmentRepository(db: Database): ShipmentRepositor
         db.select({ total: count() }).from(shipments).where(where),
       ]);
       return { items: rows.map((row) => Shipment.restore(row)), total: totals?.total ?? 0 };
+    },
+
+    async summarize({ from, to }: Period): Promise<ShipmentCounts> {
+      const [byStatus, [delivered]] = await Promise.all([
+        db
+          .select({ status: shipments.status, total: count() })
+          .from(shipments)
+          .groupBy(shipments.status),
+        db
+          .select({
+            total: count(),
+            onTime:
+              sql<number>`count(*) filter (where ${shipments.deliveredAt} <= ${shipments.promisedBy})`.mapWith(
+                Number,
+              ),
+          })
+          .from(shipments)
+          .where(and(gte(shipments.deliveredAt, from), lt(shipments.deliveredAt, to))),
+      ]);
+      return {
+        byStatus: Object.fromEntries(byStatus.map((row) => [row.status, row.total])),
+        delivered: { count: delivered?.total ?? 0, onTime: delivered?.onTime ?? 0 },
+      };
     },
   };
 }

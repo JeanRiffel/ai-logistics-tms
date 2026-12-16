@@ -95,4 +95,32 @@ describeWithDatabase('Drizzle order repository (PostgreSQL)', () => {
     const winner = results[0].status === 'fulfilled' ? first : second;
     expect((await repository.findById(ID_A))?.snapshot()).toEqual(winner.snapshot());
   });
+  it('summarizes over every order: statuses present, and received in [from, to)', async () => {
+    const DAY = {
+      from: new Date('2026-12-16T03:00:00.000Z'),
+      to: new Date('2026-12-17T03:00:00.000Z'),
+    };
+    expect(await repository.summarize(DAY)).toEqual({ byStatus: {}, received: 0 });
+
+    const at = (n: number, iso: string, overrides = {}) =>
+      repository.add(
+        Order.receive(
+          receiveInput({
+            id: `6f1c1d4e-0000-4000-8000-00000000010${n}`,
+            externalReference: `PED-${n}`,
+            now: new Date(iso),
+            ...overrides,
+          }),
+        ),
+      );
+    await at(1, '2026-12-16T02:59:59.999Z');
+    await at(2, '2026-12-16T03:00:00.000Z');
+    await at(3, '2026-12-17T02:59:59.999Z', { items: [unmeasuredItem] });
+    await at(4, '2026-12-17T03:00:00.000Z');
+
+    expect(await repository.summarize(DAY)).toEqual({
+      byStatus: { ready_to_ship: 3, pending_data: 1 },
+      received: 2,
+    });
+  });
 });

@@ -156,4 +156,36 @@ describeWithDatabase('Drizzle shipment repository (PostgreSQL)', () => {
     const winner = results[0].status === 'fulfilled' ? first : second;
     expect((await repository.findById(ID_A))?.snapshot()).toEqual(winner.snapshot());
   });
+  it('summarizes over every shipment: statuses present, and deliveries in [from, to) on time or late', async () => {
+    const PERIOD = {
+      from: new Date('2026-12-10T03:00:00.000Z'),
+      to: new Date('2026-12-17T03:00:00.000Z'),
+    };
+    expect(await repository.summarize(PERIOD)).toEqual({
+      byStatus: {},
+      delivered: { count: 0, onTime: 0 },
+    });
+
+    const deliveredAt = async (n: number, iso?: string) => {
+      const id = `6f1c1d4e-0000-4000-8000-00000000030${n}`;
+      const entity = shipment(id, {
+        orderId: id.replace('8000', '9000'),
+        promisedBy: new Date('2026-12-12T12:00:00.000Z'),
+      });
+      entity.dispatch(`BR${n}`, T1);
+      if (iso) entity.advance('delivered', new Date(iso), new Date(iso));
+      await repository.add(entity);
+    };
+    await deliveredAt(1, '2026-12-10T02:59:59.999Z'); // before the period
+    await deliveredAt(2, '2026-12-10T03:00:00.000Z'); // first instant, on time
+    await deliveredAt(3, '2026-12-12T12:00:00.000Z'); // at promisedBy: on time
+    await deliveredAt(4, '2026-12-12T12:00:00.001Z'); // late by a millisecond
+    await deliveredAt(5, '2026-12-17T03:00:00.000Z'); // first instant after the period
+    await deliveredAt(6); // dispatched only
+
+    expect(await repository.summarize(PERIOD)).toEqual({
+      byStatus: { delivered: 5, dispatched: 1 },
+      delivered: { count: 3, onTime: 2 },
+    });
+  });
 });
