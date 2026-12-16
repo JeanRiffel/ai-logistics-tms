@@ -1,3 +1,4 @@
+import type { Role } from '../modules/identity/index.js';
 import type { CreateOrderRequest } from '@tms/shared';
 
 /** Fictitious demo data. Names, documents and addresses do not belong to anyone. */
@@ -130,3 +131,22 @@ export const ORDERS: readonly DemoOrder[] = SCENARIOS.map(([stage, placeKey, nam
     },
   };
 });
+
+/** Public on purpose: these accounts exist only where the seed runs, never in production. */
+export const DEMO_PASSWORD = 'tms-demo-password';
+
+export interface DemoUser {
+  email: string;
+  name: string;
+  role: Role;
+  password: string;
+}
+
+export const USERS: readonly DemoUser[] = (['viewer', 'operator', 'admin'] as const).map(
+  (role) => ({
+    email: `${role}@example.com`,
+    name: `Demo ${role}`,
+    role,
+    password: DEMO_PASSWORD,
+  }),
+);

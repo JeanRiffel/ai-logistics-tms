@@ -1,6 +1,6 @@
 # Identity 001 — Users and sessions
 
-**Status:** implemented (users, sign-in, sign-out); **nothing is enforced yet**. **Module:**
+**Status:** implemented (users, sign-in, sign-out, web sign-in); **the API enforces nothing yet**. **Module:**
 `apps/api/src/modules/identity`. **Decision:**
 [ADR-009](../architecture/decisions/ADR-009-user-authentication-and-authorization.md).
 
@@ -29,6 +29,17 @@ Roles are fixed permission sets (`domain/permissions.ts`).
 | `POST /auth/sessions`     | Sign in with email and password         | `201`   | 400, 401, 429 |
 | `POST /auth/sessions/end` | Sign out the `Bearer` token (body `{}`) | `200`   | 401           |
 
+## Web app
+
+- `/sign-in` signs in; **Sign out** is in the header of every other page.
+- The token is kept in the `tms_session` cookie: `HttpOnly`, `SameSite=Lax`, `Secure` in
+  production, expiring with the session. Browser scripts cannot read it.
+- The server adds it as `Authorization: Bearer` to every API call.
+- A request without the cookie, or an API `401`, leads to `/sign-in`. The cookie's presence is not
+  proof of a session: only the API knows, and it starts refusing with the next slice.
+- Sign-out removes the cookie even if the API cannot be reached; that session then ends by its own
+  limits.
+
 ## Users (command line only)
 
 ```bash
@@ -47,5 +58,5 @@ the password.
 
 ## Not covered
 
-Enforcement on business endpoints, the web sign-in, permissions in use cases and the occurrence
+Enforcement on business endpoints, permissions in use cases and the occurrence
 actor are later slices of ADR-009. No password recovery, MFA or user screens.

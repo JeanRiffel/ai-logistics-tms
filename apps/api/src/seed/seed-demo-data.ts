@@ -9,7 +9,15 @@ import type {
 } from '@tms/shared';
 import { signTrackingRequest } from '../modules/tracking/index.js';
 import type { AppInstance } from '../shared/http/types.js';
-import { CARRIERS, ORDERS, type DemoOrder, type DemoStage } from './demo-data.js';
+import { ConflictError } from '../shared/errors/application-error.js';
+import {
+  CARRIERS,
+  ORDERS,
+  USERS,
+  type DemoOrder,
+  type DemoStage,
+  type DemoUser,
+} from './demo-data.js';
 
 export interface SeedSummary {
   carriers: number;
@@ -18,6 +26,7 @@ export interface SeedSummary {
   shipments: number;
   trackingEvents: number;
   occurrences: number;
+  users: number;
 }
 
 /** Carrier wording reported, in order, to bring a dispatched shipment to each stage. */
@@ -39,6 +48,8 @@ export async function seedDemoData(
   app: AppInstance,
   /** Issues a carrier's tracking secret, so the demo events can be signed like real ones. */
   issueTrackingSecret: (carrierId: string) => Promise<string>,
+  /** Creates a demo account; there is no HTTP endpoint for users. */
+  createUser: (user: DemoUser) => Promise<unknown>,
 ): Promise<SeedSummary> {
   async function call<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object) {
     const response = await app.inject({
@@ -87,7 +98,18 @@ export async function seedDemoData(
     shipments: 0,
     trackingEvents: 0,
     occurrences: 0,
+    users: 0,
   };
+
+  for (const user of USERS) {
+    try {
+      await createUser(user);
+      summary.users += 1;
+    } catch (error) {
+      // Created earlier from the command line: it keeps its own password and role.
+      if (!(error instanceof ConflictError)) throw error;
+    }
+  }
 
   for (const { active, ...carrier } of CARRIERS) {
     const created = await call<Carrier>('POST', '/carriers', carrier);

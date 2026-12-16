@@ -1,7 +1,7 @@
 import { AppHeader } from '@/components/layout/app-header';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 
-/** Authenticated application shell (authentication arrives with the first business module). */
+/** Application shell of the signed-in pages; `proxy.ts` sends visitors to `/sign-in`. */
 export default function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="flex min-h-dvh">

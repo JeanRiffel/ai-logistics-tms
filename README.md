@@ -30,7 +30,17 @@ language.
 ## Demo walkthrough
 
 With the API and web app running (see [Development setup](#development-setup)) and, optionally, the
-demo data from `pnpm db:seed`:
+demo data from `pnpm db:seed`, sign in at http://localhost:3000. The seed creates one account per
+role, all with the password `tms-demo-password`:
+
+| Email                  | Role       |
+| ---------------------- | ---------- |
+| `viewer@example.com`   | `viewer`   |
+| `operator@example.com` | `operator` |
+| `admin@example.com`    | `admin`    |
+
+These accounts are for local demonstration only; the seed never runs in production. Without the
+seed, create your own with `pnpm users:create`. Roles are not enforced yet.
 
 1. **Carriers** → register a carrier (legal name and a valid CNPJ).
 2. **Orders** → **New order**: recipient, address and items.
@@ -65,9 +75,9 @@ users share the web server's. A dashboard load costs 3 of them (one summary per 
 - **No authentication or authorization.** Anyone who reaches the API or the web app can read and
   write. Occurrence steps record a declared actor: the web app sends one demo identity from its
   `DEMO_OPERATOR` setting and says so on screen. See
-  [authentication readiness](docs/architecture/authentication-authorization-readiness.md). Users
-  and sessions exist in the API ([Identity 001](docs/specifications/identity-001-users-and-sessions.md))
-  but nothing requires them yet.
+  [authentication readiness](docs/architecture/authentication-authorization-readiness.md). The web
+  app asks users to sign in ([Identity 001](docs/specifications/identity-001-users-and-sessions.md)),
+  but the API does not require it yet.
 - **No real carrier integration.** Quotes come from a deterministic mock provider; recording a
   dispatch does not contact the carrier; tracking events arrive only through the ingestion endpoint,
   signed with the carrier's secret (ADR-008). The web app cannot post events.
@@ -201,8 +211,8 @@ the application. Override the defaults with `LAB_POSTGRES_CONTAINER`, `LAB_POSTG
 For local development only.
 
 `pnpm db:seed` (code in `apps/api/src/seed/`) creates fictitious carriers, orders, quotations,
-shipments, tracking events and occurrences covering the main states of each flow. It goes through the
-API routes, so business rules apply, refuses to run if carriers or orders already exist, and never
+shipments, tracking events and occurrences covering the main states of each flow, and the demo
+accounts. Business data goes through the API routes, so business rules apply. The seed refuses to run if carriers or orders already exist, and never
 runs with `NODE_ENV=production`. It imports the built shared packages, so run
 `pnpm build` (or `pnpm dev`) before it.
 

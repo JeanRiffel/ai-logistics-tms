@@ -1,8 +1,10 @@
 /* eslint-disable no-console -- command-line tool: its output is the console. */
 import { buildApp } from '../app.js';
 import { createTrackingSecretIssuer } from '../modules/carriers/index.js';
+import { createUserAdmin } from '../modules/identity/index.js';
 import { loadConfig } from '../shared/config/env.js';
 import { createDatabaseConnection } from '../shared/database/database.js';
+import { DEMO_PASSWORD, USERS } from './demo-data.js';
 import { seedDemoData } from './seed-demo-data.js';
 
 // Composition root of `pnpm db:seed`: loads the demo data set into DATABASE_URL.
@@ -27,7 +29,11 @@ async function main(): Promise<void> {
       db: database.db,
       trackingSecretKey: config.tracking.secretKey,
     });
-    console.log('Demo data loaded:', await seedDemoData(app, issueTrackingSecret));
+    const { createUser } = createUserAdmin({ db: database.db });
+    const summary = await seedDemoData(app, issueTrackingSecret, createUser);
+    console.log('Demo data loaded:', summary);
+    console.log(`Demo accounts (password "${DEMO_PASSWORD}"):`);
+    for (const { email, role } of USERS) console.log(`  ${email} (${role})`);
   } finally {
     await app.close();
     await database.close();
