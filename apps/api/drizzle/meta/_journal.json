@@ -57,6 +57,13 @@
       "when": 1797455820949,
       "tag": "0007_chief_greymalkin",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797462368348,
+      "tag": "0008_vengeful_mongoose",
+      "breakpoints": true
     }
   ]
 }

@@ -82,6 +82,7 @@ apps/api/src/
 ├── modules/
 │   ├── index.ts         # Module registry — the only file that knows every module
 │   ├── health/          # Operational module; reference implementation of the layout below
+│   ├── identity/        # Users and sessions (ADR-009); not enforced yet
 │   ├── carriers/        # First business module; reference for persisted modules
 │   ├── orders/          # Order intake and lifecycle; exposes OrdersApi to Freight/Shipments
 │   ├── freight/         # Quotations; carrier pricing behind a provider port (mock adapter first)

@@ -178,3 +178,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
 export function loadCarrierSecret(source: NodeJS.ProcessEnv = process.env): string | undefined {
   return source.CARRIER_SECRET;
 }
+
+/** The password `pnpm users:*` sets; when unset, one is generated and printed once. */
+export function loadUserPassword(source: NodeJS.ProcessEnv = process.env): string | undefined {
+  return source.USER_PASSWORD;
+}
