@@ -115,3 +115,15 @@ describe('orders summary', () => {
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 });
+
+describe('orders cancel', () => {
+  it('posts an empty JSON body and returns the cancelled order', async () => {
+    const { fetch, client } = respond({ ...order, status: 'cancelled' });
+
+    await expect(client.orders.cancel(order.id)).resolves.toMatchObject({ status: 'cancelled' });
+    expect(fetch).toHaveBeenCalledWith(
+      `http://api.test/api/v1/orders/${order.id}/cancel`,
+      expect.objectContaining({ method: 'POST', body: '{}' }),
+    );
+  });
+});

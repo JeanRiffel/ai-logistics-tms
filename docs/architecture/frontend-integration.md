@@ -44,7 +44,8 @@ shipments: {
 
 - Take the path, method and schemas from the module's route file in `apps/api`, not from memory.
 - Pass every id through `pathSegment()`.
-- Actions without a body (`POST /orders/:id/cancel`) simply omit `body`.
+- Actions without data (`POST /orders/:id/cancel`) still send `{}` as JSON: the API refuses a
+  write that is not `application/json`.
 
 ## 3. Reading
 
@@ -109,7 +110,8 @@ When the answer can remove the buttons that were pressed (selecting a quote), ke
 message around all of them (`features/freight/quote-comparison.tsx`), and `refresh()` after a refusal
 that shows the screen was out of date.
 
-A button without fields (dispatch, cancel) follows the same pattern: a form with hidden inputs.
+A button without fields that cannot be undone (cancel) uses `ConfirmActionForm`
+(`components/forms/`): it confirms first and submits the record's id.
 Values from hidden inputs are user input like any other.
 
 A record with several steps (`features/occurrences/occurrence-actions.tsx`) offers only the forms its

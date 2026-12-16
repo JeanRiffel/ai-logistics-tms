@@ -156,3 +156,17 @@ describe('shipments summary', () => {
     );
   });
 });
+
+describe('shipments cancel', () => {
+  it('posts an empty JSON body and returns the cancelled shipment', async () => {
+    const { fetch, client } = respond({ ...shipment, status: 'cancelled' });
+
+    await expect(client.shipments.cancel(shipment.id)).resolves.toMatchObject({
+      status: 'cancelled',
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      `http://api.test/api/v1/shipments/${shipment.id}/cancel`,
+      expect.objectContaining({ method: 'POST', body: '{}' }),
+    );
+  });
+});

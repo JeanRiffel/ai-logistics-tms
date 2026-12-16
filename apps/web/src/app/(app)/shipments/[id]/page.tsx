@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ErrorState } from '@/components/feedback/error-state';
+import { CancelShipmentButton } from '@/features/shipments/cancel-shipment-button';
 import { DispatchShipmentForm } from '@/features/shipments/dispatch-shipment-form';
 import { ShipmentDetails } from '@/features/shipments/shipment-details';
 import { callApi } from '@/lib/api/load';
@@ -20,7 +21,7 @@ export default async function ShipmentPage({
 }) {
   const id = UuidSchema.safeParse((await params).id);
   if (!id.success) notFound();
-  const { created, dispatched } = await searchParams;
+  const { created, dispatched, cancelled } = await searchParams;
 
   const api = getApiClient();
   const result = await callApi('shipments.get', () => api.shipments.get(id.data));
@@ -38,6 +39,11 @@ export default async function ShipmentPage({
               Shipment created.
             </p>
           )}
+          {cancelled === '1' && result.data.status === 'cancelled' && (
+            <p role="status" className="text-sm text-success">
+              Shipment cancelled.
+            </p>
+          )}
           {dispatched === '1' && result.data.status !== 'created' && (
             <p role="status" className="text-sm text-success">
               Dispatch recorded.
@@ -46,9 +52,12 @@ export default async function ShipmentPage({
           <ShipmentDetails
             shipment={result.data}
             actions={
-              result.data.status === 'created' && (
-                <DispatchShipmentForm shipmentId={result.data.id} />
-              )
+              <div className="flex flex-col items-start gap-4">
+                {result.data.status === 'created' && (
+                  <DispatchShipmentForm shipmentId={result.data.id} />
+                )}
+                <CancelShipmentButton shipment={result.data} />
+              </div>
             }
           />
         </>

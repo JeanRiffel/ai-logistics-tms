@@ -111,6 +111,12 @@ export function createApiClient(options: ApiClientOptions) {
         http.request('GET', `${ORDERS}/${pathSegment(id)}`, OrderSchema, withSignal(signal)),
       create: (body: CreateOrderRequest, signal?: AbortSignal) =>
         http.request('POST', ORDERS, OrderSchema, { body, ...withSignal(signal) }),
+      /** Cancels an order that has not shipped, with its open shipment if it has one. */
+      cancel: (id: string, signal?: AbortSignal) =>
+        http.request('POST', `${ORDERS}/${pathSegment(id)}/cancel`, OrderSchema, {
+          body: {},
+          ...withSignal(signal),
+        }),
       /** Counts by status, and orders received in `[from, to)` (instants with an offset). */
       summary: ({ from, to }: PeriodQuery, signal?: AbortSignal) =>
         http.request('GET', `${ORDERS}/summary`, OrdersSummarySchema, {
@@ -163,6 +169,12 @@ export function createApiClient(options: ApiClientOptions) {
         http.request('GET', `${SHIPMENTS}/${pathSegment(id)}`, ShipmentSchema, withSignal(signal)),
       create: (body: CreateShipmentRequest, signal?: AbortSignal) =>
         http.request('POST', SHIPMENTS, ShipmentSchema, { body, ...withSignal(signal) }),
+      /** Cancels a shipment that was not dispatched yet. */
+      cancel: (id: string, signal?: AbortSignal) =>
+        http.request('POST', `${SHIPMENTS}/${pathSegment(id)}/cancel`, ShipmentSchema, {
+          body: {},
+          ...withSignal(signal),
+        }),
       /** Counts by status, and deliveries in `[from, to)` with how many were on time. */
       summary: ({ from, to }: PeriodQuery, signal?: AbortSignal) =>
         http.request('GET', `${SHIPMENTS}/summary`, ShipmentsSummarySchema, {
