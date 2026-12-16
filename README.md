@@ -62,9 +62,7 @@ demo data from `pnpm db:seed`:
 11. **Dashboard**: the counts move with the steps above, and each number opens the matching list.
 
 **Request limit.** The API accepts 100 requests per minute per address by default, and all web
-users share the web server's. The dashboard's counts cost 15 requests, so the web server reuses them
-for up to 15 seconds and counts again after any change made in the web app. A change made directly
-through the API (step 7) shows on the dashboard within 15 seconds.
+users share the web server's. A dashboard load costs 3 of them (one summary per module).
 
 ## Known limitations
 
@@ -78,10 +76,9 @@ through the API (step 7) shows on the dashboard within 15 seconds.
 - **Dispatch is an internal demonstration step**: it stores the tracking code and marks the order as
   shipped.
 - **No AI or LLM integration** in this phase, and no assistant screen.
-- **Dashboard gaps:** orders received today and on-time delivery are not shown, because the API has
-  no date filter or delivery aggregate yet
-  ([Dashboard 001](docs/specifications/dashboard-001-operational-metrics.md)). Its counts take 15
-  small API calls, reused for up to 15 seconds, and all web users share the API's per-IP rate limit.
+- **Dashboard:** "today" and "last 7 days" are whole days in São Paulo time for every user, and
+  on-time delivery relies on the promised date set from the quote's business days, without holidays
+  ([Dashboard 001](docs/specifications/dashboard-001-operational-metrics.md)).
 - There is no tracking screen across shipments; each shipment has its own timeline.
 - Details of the web integration: [frontend integration §9](docs/architecture/frontend-integration.md).
 
