@@ -59,7 +59,9 @@ export function makeOpenOccurrence({
     }
     if (!shipmentId) {
       throw new ApplicationError('validation', 'Provide a shipmentId or a trackingEventId', {
-        details: [{ path: 'shipmentId', message: 'Required when there is no trackingEventId' }],
+        details: [
+          { path: 'body.shipmentId', message: 'Required when there is no trackingEventId' },
+        ],
       });
     }
     if (!(await shipments.findShipment(shipmentId)))

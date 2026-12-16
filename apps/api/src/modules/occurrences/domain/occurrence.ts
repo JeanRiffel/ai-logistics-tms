@@ -83,8 +83,12 @@ export type OpenOccurrenceInput = Step & {
   source: OccurrenceSource;
 };
 
+/** Paths name the request field (`body.<field>`), as in Orders and Carriers, so a client can show
+ *  the error next to the field that caused it. */
 function invalid(path: string, message: string): never {
-  throw new ApplicationError('validation', message, { details: [{ path, message }] });
+  throw new ApplicationError('validation', message, {
+    details: [{ path: `body.${path}`, message }],
+  });
 }
 
 function text(path: string, value: string, max: number): string {

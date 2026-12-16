@@ -69,26 +69,20 @@ interface StepDefinition {
     | { ok: false; fieldErrors: Record<string, string>; formError: string | undefined };
 }
 
-const REQUIRED = 'This field is required.';
-
 function define<T>(
   schema: Schema<T>,
   fields: readonly string[],
   send: (api: Api, id: string, body: T) => Promise<Occurrence>,
-  options: { fixed?: Record<string, string>; required?: readonly string[] } = {},
+  options: { fixed?: Record<string, string> } = {},
 ): StepDefinition {
   return {
     fields,
     ...(options.fixed && { fixed: options.fixed }),
     run: (api, id, input) => {
       const result = validateForm(schema, input);
-      const missing = (options.required ?? []).filter((field) => input[field] === undefined);
-      if (result.ok && missing.length === 0) {
-        return { ok: true, call: () => send(api, id, result.data) };
-      }
-      const fieldErrors = result.ok ? {} : result.fieldErrors;
-      for (const field of missing) fieldErrors[field] ??= REQUIRED;
-      return { ok: false, fieldErrors, formError: result.ok ? undefined : result.formError };
+      return result.ok
+        ? { ok: true, call: () => send(api, id, result.data) }
+        : { ok: false, fieldErrors: result.fieldErrors, formError: result.formError };
     },
   };
 }
@@ -109,13 +103,12 @@ const STEP_DEFINITIONS: Record<OccurrenceStep, StepDefinition> = {
     (api, id, body) => api.occurrences.close(id, body),
     { fixed: { reason: 'resolved' } },
   ),
-  // The contract documents that a false positive needs its reason as `note`. The API checks it too,
-  // but its answer names the field without the `body.` prefix, so it would not land on the field.
+  // A false positive needs its reason as `note`: the API refuses it without one, on `body.note`.
   close_false_positive: define(
     CloseOccurrenceRequestSchema,
     ['note'],
     (api, id, body) => api.occurrences.close(id, body),
-    { fixed: { reason: 'false_positive' }, required: ['note'] },
+    { fixed: { reason: 'false_positive' } },
   ),
   reopen: define(ReopenOccurrenceRequestSchema, ['note'], (api, id, body) =>
     api.occurrences.reopen(id, body),

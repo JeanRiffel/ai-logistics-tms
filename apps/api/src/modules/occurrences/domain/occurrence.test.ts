@@ -54,7 +54,7 @@ describe('Occurrence', () => {
         Occurrence.open(openInput(overrides));
         expect.unreachable();
       } catch (error) {
-        expect((error as ApplicationError).details?.[0]?.path).toBe(path);
+        expect((error as ApplicationError).details?.[0]?.path).toBe(`body.${path}`);
       }
     });
   });

@@ -167,8 +167,13 @@ describe('performOccurrenceStep', () => {
     expect(result).toMatchObject({ ok: false, stale: true, state: { message: `${message}.` } });
   });
 
-  it('asks for the reason of a false positive without calling the API', async () => {
-    const { fetch, api } = apiAnswering(200, closedOccurrence);
+  it("places the API's refusal of a false positive without a reason on the reason field", async () => {
+    const { fetch, api } = apiAnswering(
+      400,
+      errorBody('VALIDATION_FAILED', 'Must have 1 to 2000 characters', [
+        { path: 'body.note', message: 'Must have 1 to 2000 characters' },
+      ]),
+    );
 
     const result = await performOccurrenceStep(
       api,
@@ -176,9 +181,13 @@ describe('performOccurrenceStep', () => {
       ACTOR,
     );
 
-    expect(fetch).not.toHaveBeenCalled();
+    // The rule lives in the API; the empty reason is left out of the request.
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
+      reason: 'false_positive',
+      actor: ACTOR,
+    });
     expect(result.ok === false && result.state.fieldErrors).toEqual({
-      'close_false_positive.note': 'This field is required.',
+      'close_false_positive.note': 'Must have 1 to 2000 characters',
     });
   });
 
@@ -290,14 +299,19 @@ describe('openOccurrence', () => {
     });
   });
 
-  it('asks for the shipment when there is no tracking event', async () => {
-    const { fetch, api } = apiAnswering(201, openRecord);
+  it("places the API's request for a shipment, when there is no tracking event, on its field", async () => {
+    const { fetch, api } = apiAnswering(
+      400,
+      errorBody('VALIDATION_FAILED', 'Provide a shipmentId or a trackingEventId', [
+        { path: 'body.shipmentId', message: 'Required when there is no trackingEventId' },
+      ]),
+    );
 
     const result = await openOccurrence(api, form({ ...typed, shipmentId: '' }), ACTOR);
 
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(result.ok === false && result.state.fieldErrors).toEqual({
-      shipmentId: 'This field is required.',
+      shipmentId: 'Required when there is no trackingEventId',
     });
   });
 

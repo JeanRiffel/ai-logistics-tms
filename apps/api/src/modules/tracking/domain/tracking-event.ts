@@ -39,8 +39,12 @@ const LATEST_EXCLUSIVE = Date.UTC(2100, 0, 1);
 /** How far ahead of its arrival a carrier time may be before it is taken as wrong. */
 export const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
 
+/** Paths name the request field (`body.<field>`), as in Orders and Carriers, so a client can show
+ *  the error next to the field that caused it. */
 function invalid(path: string, message: string): never {
-  throw new ApplicationError('validation', message, { details: [{ path, message }] });
+  throw new ApplicationError('validation', message, {
+    details: [{ path: `body.${path}`, message }],
+  });
 }
 
 function requireText(path: string, value: string, max: number): string {
