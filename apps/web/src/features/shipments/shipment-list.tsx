@@ -43,7 +43,7 @@ export function ShipmentList({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">Shipments, newest first</caption>
           <thead className="text-left text-muted-foreground">

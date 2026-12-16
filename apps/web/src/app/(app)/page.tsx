@@ -41,7 +41,10 @@ export default async function DashboardPage() {
       </div>
 
       {/* Each metric loads and fails on its own, so one API failure does not hide the others. */}
-      <section aria-label="Business indicators" className="grid items-start gap-4 lg:grid-cols-3">
+      <section
+        aria-label="Business indicators"
+        className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3"
+      >
         <Suspense fallback={<MetricSkeleton metric="orders" icon={Package} />}>
           <WaitingOrders />
         </Suspense>
@@ -53,7 +56,10 @@ export default async function DashboardPage() {
         </Suspense>
       </section>
 
-      <section aria-label="Platform and data" className="grid items-start gap-4 lg:grid-cols-3">
+      <section
+        aria-label="Platform and data"
+        className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3"
+      >
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>About these numbers</CardTitle>

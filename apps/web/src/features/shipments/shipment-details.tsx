@@ -53,7 +53,7 @@ export function ShipmentDetails({
       </p>
       {actions}
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <Section title="Carrier">
           <Field label="Carrier">
             <Link href={`/carriers/${carrier.id}`} className="underline">

@@ -35,7 +35,7 @@ export function OrderDetails({
       )}
       {actions}
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <Section title="Order">
           <Field label="Source">{order.source}</Field>
           <Field label="Declared value">{formatBrl(order.declaredValueCents)}</Field>
@@ -74,7 +74,7 @@ export function OrderDetails({
         <CardHeader>
           <CardTitle>Items</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">Items of the order</caption>
             <thead className="text-left text-muted-foreground">
