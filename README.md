@@ -13,15 +13,15 @@ An **AI-native Transportation Management System** for e-commerce logistics opera
 
 The platform manages the operational flow from order to delivery:
 
-| Capability            | Description                                                              | In the web app                                                                          |
-| --------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| **Orders**            | E-commerce orders that need to be shipped.                               | List (status filter), details, creation                                                 |
-| **Carriers**          | Transportation companies, their service levels and coverage.             | List, registration, details, editing, activation                                        |
-| **Freight quotation** | Price and lead-time quotes across carriers for a given shipment.         | Request from an order, compare (ranking), select a quote                                |
-| **Shipments**         | Dispatch of orders through a selected carrier.                           | Create from a selected quote, list, details, record the dispatch                        |
-| **Delivery tracking** | Tracking events from pickup to proof of delivery.                        | Timeline per shipment (read-only)                                                       |
-| **Occurrences**       | Operational problems: delays, failed delivery attempts, damage, returns. | List with filters, details and history; open, assign, note, resolve, close and reopen   |
-| **Dashboard**         | Current workload and platform health.                                    | Exact counts of waiting orders, active shipments and unresolved occurrences; API health |
+| Capability            | Description                                                              | In the web app                                                                                     |
+| --------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| **Orders**            | E-commerce orders that need to be shipped.                               | List (status filter), details, creation, cancellation before shipping                              |
+| **Carriers**          | Transportation companies, their service levels and coverage.             | List, registration, details, editing, activation                                                   |
+| **Freight quotation** | Price and lead-time quotes across carriers for a given shipment.         | Request from an order, compare (ranking), select a quote                                           |
+| **Shipments**         | Dispatch of orders through a selected carrier.                           | Create from a selected quote, list, details, record the dispatch, cancel before it                 |
+| **Delivery tracking** | Tracking events from pickup to proof of delivery.                        | Timeline per shipment (read-only)                                                                  |
+| **Occurrences**       | Operational problems: delays, failed delivery attempts, damage, returns. | List with filters, details and history; open, assign, note, resolve, close and reopen              |
+| **Dashboard**         | Current workload and platform health.                                    | Waiting orders, active shipments, unresolved occurrences, today's orders, on-time rate, API health |
 
 On top of these, an **AI Operations Assistant** will let logistics managers investigate operational
 problems, analyze data, receive recommendations and execute authorized operations in natural

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ErrorState } from '@/components/feedback/error-state';
 import { RequestQuotationForm } from '@/features/freight/request-quotation-form';
+import { CancelOrderButton } from '@/features/orders/cancel-order-button';
 import { OrderDetails } from '@/features/orders/order-details';
 import { callApi } from '@/lib/api/load';
 import { getApiClient } from '@/lib/api/server';
@@ -20,7 +21,7 @@ export default async function OrderPage({
 }) {
   const id = UuidSchema.safeParse((await params).id);
   if (!id.success) notFound();
-  const { created } = await searchParams;
+  const { created, cancelled } = await searchParams;
 
   const api = getApiClient();
   const result = await callApi('orders.get', () => api.orders.get(id.data));
@@ -38,6 +39,11 @@ export default async function OrderPage({
               Order created.
             </p>
           )}
+          {cancelled === '1' && result.data.status === 'cancelled' && (
+            <p role="status" className="text-sm text-success">
+              Order cancelled.
+            </p>
+          )}
           <OrderDetails
             order={result.data}
             actions={
@@ -51,6 +57,7 @@ export default async function OrderPage({
                 <Link href={`/shipments?orderId=${result.data.id}`} className="text-sm underline">
                   Shipments of this order
                 </Link>
+                <CancelOrderButton order={result.data} />
               </div>
             }
           />
