@@ -26,7 +26,7 @@ export default async function CarrierPage({ params }: { params: Promise<{ id: st
         Back to carriers
       </Link>
       {result.ok ? (
-        <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <CarrierDetails carrier={result.data} />
           </div>

@@ -61,7 +61,7 @@ export function QuoteComparison({
         <p className="text-sm text-muted-foreground">{NOTICE[quotation.status]}</p>
       )}
       <FormMessage state={state} />
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">Quotes, in ranking order; failed quotes last</caption>
           <thead className="text-left text-muted-foreground">

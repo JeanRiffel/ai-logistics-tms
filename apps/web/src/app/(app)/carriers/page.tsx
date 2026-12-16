@@ -32,7 +32,7 @@ export default async function CarriersPage({
         <p className="text-sm text-muted-foreground">Transportation companies used for freight.</p>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Registry</CardTitle>
