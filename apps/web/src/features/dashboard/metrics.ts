@@ -30,6 +30,13 @@ export const UNRESOLVED_OCCURRENCE_STATUSES = [
   'in_progress',
 ] as const satisfies readonly Occurrence['status'][];
 
+/**
+ * How long a metric's counts are reused across page loads (`cachedRead`). One load costs 15 count
+ * requests against the API's per-address rate limit, which every web user shares; a write made
+ * through the web app clears the cache, so this only delays changes made outside it.
+ */
+export const COUNTS_MAX_AGE_SECONDS = 15;
+
 export type Counts<K extends string> = Record<K, number>;
 
 /**

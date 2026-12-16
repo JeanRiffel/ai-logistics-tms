@@ -59,7 +59,10 @@ return result.ok ? <OrderList page={result.data} /> : <ErrorState failure={resul
 - Render an empty list with `EmptyState`, and treat an offset past the end separately.
 - On a detail page, call Next's `notFound()` for an id that is not a UUID and when
   `result.failure.kind === 'not_found'`; add `loading.tsx` and `not-found.tsx` next to the page.
-- Responses are not cached (`cache: 'no-store'`): operational data must be current.
+- Responses are not cached (`cache: 'no-store'`): operational data must be current. The one
+  exception is the dashboard's counts, reused for 15 seconds through `cachedRead`
+  (`lib/api/read-cache.ts`) to spare the shared rate limit; every write sent through
+  `getApiClient()` clears that cache. Do not use it for lists or details a user acts on.
 
 ## 4. Writing
 
@@ -184,8 +187,9 @@ that has not been exercised.
   When it arrives, `getApiClient()` builds a client with the user's credential and every action
   checks the caller.
 - **Shared rate limit.** The API limits by client IP, and all web users reach it from the web
-  server's: they share one quota (default 100 requests per minute). Solving it needs the web app to
-  forward the user's address and the API to trust it (`TRUST_PROXY`).
+  server's: they share one quota (default 100 requests per minute). The dashboard reuses its counts
+  for 15 seconds so that it does not use up that quota on its own (Dashboard 001). Solving it needs
+  the web app to forward the user's address and the API to trust it (`TRUST_PROXY`).
 - **Domain validation details are not placed on fields.** The API sends field errors raised by
   route schemas as `body.<field>`, but those raised inside a use case or entity (for example an
   occurrence opened without a shipment, or a false positive without a reason) as `<field>`, which

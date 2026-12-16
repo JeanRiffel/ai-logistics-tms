@@ -61,10 +61,10 @@ demo data from `pnpm db:seed`:
 10. **Resolve** with an outcome and summary, then **Close** (both ask for confirmation).
 11. **Dashboard**: the counts move with the steps above, and each number opens the matching list.
 
-**Request limit.** The API accepts 100 requests per minute per address by default, all web users
-share the web server's, and one dashboard load makes 16: opening it about seven times within a minute
-(fewer with other pages in between) shows "Too many requests". For a demo, set
-`RATE_LIMIT_MAX=1000` in `apps/api/.env` and restart the API.
+**Request limit.** The API accepts 100 requests per minute per address by default, and all web
+users share the web server's. The dashboard's counts cost 15 requests, so the web server reuses them
+for up to 15 seconds and counts again after any change made in the web app. A change made directly
+through the API (step 7) shows on the dashboard within 15 seconds.
 
 ## Known limitations
 
@@ -80,8 +80,8 @@ share the web server's, and one dashboard load makes 16: opening it about seven 
 - **No AI or LLM integration** in this phase, and no assistant screen.
 - **Dashboard gaps:** orders received today and on-time delivery are not shown, because the API has
   no date filter or delivery aggregate yet
-  ([Dashboard 001](docs/specifications/dashboard-001-operational-metrics.md)). A dashboard load makes
-  16 small API calls, and all web users share the API's per-IP rate limit.
+  ([Dashboard 001](docs/specifications/dashboard-001-operational-metrics.md)). Its counts take 15
+  small API calls, reused for up to 15 seconds, and all web users share the API's per-IP rate limit.
 - There is no tracking screen across shipments; each shipment has its own timeline.
 - Details of the web integration: [frontend integration §9](docs/architecture/frontend-integration.md).
 

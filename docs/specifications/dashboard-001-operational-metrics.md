@@ -16,8 +16,15 @@ computes `total` with `COUNT(*)` over every matching row, so a figure is never e
 of items. A metric with several parts (one request per part) fails **as a whole** when one part
 fails: a sum of the parts that answered would be wrong. Each metric loads and fails independently.
 
-All metrics describe the **current state** when the page is rendered (the time is shown). They have
-no time window: a record counts while it is in one of the listed states. Figures are not cached.
+All metrics describe the **current state**. They have no time window: a record counts while it is in
+one of the listed states.
+
+**Freshness.** The web server reuses each metric's counts for up to **15 seconds** across page loads
+and users (`cachedRead` in `apps/web/src/lib/api/read-cache.ts`), because every web user shares the
+API's per-IP rate limit. Any write the web app sends to the API clears them, so a change made in the
+web app shows on the next load; a change made outside it (for example a tracking event posted to the
+API) shows within 15 seconds. Only successful counts are kept: a failed metric is read again on the
+next load. The page says so next to the time it was loaded.
 
 ## Metrics
 
@@ -46,8 +53,11 @@ dashboard load makes today.
 
 ## Known limitations
 
-- **Request cost.** One dashboard load makes 16 API calls (15 counts and the health check). They are
-  small (`limit=1`), but every web user shares the API's per-IP rate limit (default 100 per minute;
-  see frontend integration §9). The summary endpoint above removes this.
+- **Request cost.** Counting takes 15 rate-limited API calls (`limit=1`); the health check is not
+  rate limited. Reusing the counts for 15 seconds bounds the dashboard to about 60 of the 100
+  requests per minute that all web users share (see frontend integration §9), even when it is
+  reloaded continuously; a write in the web app followed by a dashboard load still costs 15. The
+  summary endpoint above removes this.
+- Counts can be up to 15 seconds behind changes made outside the web app.
 - Counts are read at slightly different instants, so a record that changes state during the load can
   appear in two metrics or in none.
