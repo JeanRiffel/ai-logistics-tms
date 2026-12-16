@@ -80,3 +80,38 @@ describe('orders resource', () => {
     );
   });
 });
+
+describe('orders summary', () => {
+  it('sends the period and validates the counts', async () => {
+    const summary = {
+      byStatus: { received: 0, pending_data: 1, ready_to_ship: 2, shipped: 3, cancelled: 0 },
+      received: {
+        period: { from: '2026-12-16T03:00:00.000Z', to: '2026-12-17T03:00:00.000Z' },
+        count: 4,
+      },
+    };
+    const { fetch, client } = respond(summary);
+
+    await expect(
+      client.orders.summary({ from: '2026-12-16T00:00:00-03:00', to: '2026-12-17T00:00:00-03:00' }),
+    ).resolves.toEqual(summary);
+    const url = new URL(String(fetch.mock.calls[0]?.[0]));
+    expect(url.pathname).toBe('/api/v1/orders/summary');
+    expect(url.searchParams.get('from')).toBe('2026-12-16T00:00:00-03:00');
+    expect(url.searchParams.get('to')).toBe('2026-12-17T00:00:00-03:00');
+  });
+
+  it('refuses a summary that misses a status', async () => {
+    const { client } = respond({
+      byStatus: { received: 0 },
+      received: {
+        period: { from: '2026-12-16T03:00:00.000Z', to: '2026-12-17T03:00:00.000Z' },
+        count: 0,
+      },
+    });
+
+    await expect(
+      client.orders.summary({ from: '2026-12-16T03:00:00Z', to: '2026-12-17T03:00:00Z' }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+});

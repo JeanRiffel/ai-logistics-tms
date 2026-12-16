@@ -125,3 +125,34 @@ describe('tracking resource', () => {
     await expect(client.tracking.timeline(ID)).rejects.toThrow();
   });
 });
+
+describe('shipments summary', () => {
+  it('sends the period and returns the counts', async () => {
+    const summary = {
+      byStatus: {
+        created: 1,
+        dispatched: 2,
+        in_transit: 0,
+        out_for_delivery: 0,
+        delivered: 5,
+        returning: 0,
+        returned: 0,
+        lost: 0,
+        cancelled: 0,
+      },
+      delivered: {
+        period: { from: '2026-12-10T03:00:00.000Z', to: '2026-12-17T03:00:00.000Z' },
+        count: 5,
+        onTime: 4,
+      },
+    };
+    const { fetch, client } = respond(summary);
+
+    await expect(
+      client.shipments.summary({ from: '2026-12-10T03:00:00Z', to: '2026-12-17T03:00:00Z' }),
+    ).resolves.toEqual(summary);
+    expect(fetch.mock.calls[0]?.[0]).toBe(
+      'http://api.test/api/v1/shipments/summary?from=2026-12-10T03%3A00%3A00Z&to=2026-12-17T03%3A00%3A00Z',
+    );
+  });
+});

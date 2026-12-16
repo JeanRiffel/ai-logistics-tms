@@ -7,9 +7,12 @@ import {
   ListOccurrencesResponseSchema,
   ListShipmentsResponseSchema,
   OccurrenceSchema,
+  OccurrencesSummarySchema,
   OrderSchema,
+  OrdersSummarySchema,
   QuotationSchema,
   ShipmentSchema,
+  ShipmentsSummarySchema,
   TrackingTimelineSchema,
   type AddOccurrenceNoteRequest,
   type AssignOccurrenceRequest,
@@ -22,6 +25,7 @@ import {
   type OccurrenceSummary,
   type OpenOccurrenceRequest,
   type Order,
+  type PeriodQuery,
   type Quotation,
   type QuoteRanking,
   type ReopenOccurrenceRequest,
@@ -107,6 +111,12 @@ export function createApiClient(options: ApiClientOptions) {
         http.request('GET', `${ORDERS}/${pathSegment(id)}`, OrderSchema, withSignal(signal)),
       create: (body: CreateOrderRequest, signal?: AbortSignal) =>
         http.request('POST', ORDERS, OrderSchema, { body, ...withSignal(signal) }),
+      /** Counts by status, and orders received in `[from, to)` (instants with an offset). */
+      summary: ({ from, to }: PeriodQuery, signal?: AbortSignal) =>
+        http.request('GET', `${ORDERS}/summary`, OrdersSummarySchema, {
+          query: { from, to },
+          ...withSignal(signal),
+        }),
     },
     carriers: {
       list: ({ active, limit, offset }: ListCarriersParams = {}, signal?: AbortSignal) =>
@@ -153,6 +163,12 @@ export function createApiClient(options: ApiClientOptions) {
         http.request('GET', `${SHIPMENTS}/${pathSegment(id)}`, ShipmentSchema, withSignal(signal)),
       create: (body: CreateShipmentRequest, signal?: AbortSignal) =>
         http.request('POST', SHIPMENTS, ShipmentSchema, { body, ...withSignal(signal) }),
+      /** Counts by status, and deliveries in `[from, to)` with how many were on time. */
+      summary: ({ from, to }: PeriodQuery, signal?: AbortSignal) =>
+        http.request('GET', `${SHIPMENTS}/summary`, ShipmentsSummarySchema, {
+          query: { from, to },
+          ...withSignal(signal),
+        }),
       dispatch: (id: string, body: DispatchShipmentRequest, signal?: AbortSignal) =>
         http.request('POST', `${SHIPMENTS}/${pathSegment(id)}/dispatch`, ShipmentSchema, {
           body,
@@ -178,6 +194,9 @@ export function createApiClient(options: ApiClientOptions) {
           query: { shipmentId, status, type, severity, assignee, limit, offset },
           ...withSignal(signal),
         }),
+      /** Counts by status and severity. */
+      summary: (signal?: AbortSignal) =>
+        http.request('GET', `${OCCURRENCES}/summary`, OccurrencesSummarySchema, withSignal(signal)),
       /** With the handling history, oldest first. */
       get: (id: string, signal?: AbortSignal) =>
         http.request(
