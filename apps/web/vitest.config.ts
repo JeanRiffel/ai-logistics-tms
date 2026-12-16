@@ -10,5 +10,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['./src/testing/vitest.setup.ts'],
+    // Above `asyncUtilTimeout` in the setup file, with room for several waits in one test.
+    testTimeout: 20_000,
   },
 });

@@ -78,7 +78,7 @@ describe('QuoteComparison', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select Standard from Acme' }));
 
     // Generous: under a loaded parallel run the default second is not always enough.
-    await screen.findByText(/no longer valid/, {}, { timeout: 4000 });
+    await screen.findByText(/no longer valid/);
     await waitFor(() => expect(actions.selectQuoteAction).toHaveBeenCalledTimes(1));
     const formData = actions.selectQuoteAction.mock.calls[0]?.[1] as FormData;
     expect(formData.get('quoteId')).toBe(validQuote.id);
