@@ -1,7 +1,8 @@
 # Identity 001 — Users and sessions
 
-**Status:** implemented (users, sign-in, sign-out, web sign-in, sign-in required by the API);
-**roles are not enforced yet**. **Module:**
+**Status:** implemented (users, sign-in, sign-out, web sign-in, sign-in required by the API,
+permissions by role).
+**Module:**
 `apps/api/src/modules/identity`. **Decision:**
 [ADR-009](../architecture/decisions/ADR-009-user-authentication-and-authorization.md).
 
@@ -13,6 +14,27 @@
 | `Session` | SHA-256 of a random 256-bit token, user, creation, last use and latest end. The token is never stored.                                  |
 
 Roles are fixed permission sets (`domain/permissions.ts`).
+
+## Permissions
+
+| Role       | Permissions                                                                     |
+| ---------- | ------------------------------------------------------------------------------- |
+| `viewer`   | `carriers`, `orders`, `freight`, `shipments`, `tracking`, `occurrences` `:read` |
+| `operator` | those, plus `orders`, `freight`, `shipments`, `occurrences` `:write`            |
+| `admin`    | those, plus `carriers:write` and `users:manage`                                 |
+
+- Every use case and every operation of a module's public API takes a `CallerContext` first and
+  checks one permission (`shared/application/authorization.ts`) before doing anything else. A
+  refusal is `403 FORBIDDEN`. Routes only pass the caller along, so an invalid request still
+  answers `400`.
+- A module that calls another passes its caller on; nothing is escalated.
+- Callers that are not users hold only what they need. A carrier's signed request: `tracking:write`,
+  `carriers:read`, `shipments:read`. `tracking:write` (recording what a carrier reported, including
+  moving the shipment) belongs to no role. Scheduled jobs and command-line tools are `system`
+  callers.
+- Signing in, signing out, reading one's session and authenticating a request take no permission.
+- The AI assistant's caller is its user's permissions intersected with what the assistant is
+  granted, which is reading only.
 
 ## Rules
 
@@ -43,6 +65,7 @@ setting turns this off.
 | Method and path           | Purpose                                 | Success | Errors        |
 | ------------------------- | --------------------------------------- | ------- | ------------- |
 | `POST /auth/sessions`     | Sign in with email and password         | `201`   | 400, 401, 429 |
+| `GET /auth/session`       | Who the token is and what it may do     | `200`   | 401           |
 | `POST /auth/sessions/end` | Sign out the `Bearer` token (body `{}`) | `200`   | 401           |
 
 Signing out an ended session answers `401`, like any other request with it.
@@ -57,6 +80,10 @@ Signing out an ended session answers `401`, like any other request with it.
   proof of a session: the API checks it on every call.
 - Sign-out removes the cookie even if the API cannot be reached; that session then ends by its own
   limits.
+
+The web app reads `GET /auth/session` once per request and offers only the actions the user may
+perform; a page whose only purpose is such an action says **Not allowed**. This is a convenience:
+the API is what refuses. When the session cannot be read, nothing is offered.
 
 ## Users (command line only)
 
@@ -76,5 +103,5 @@ the password.
 
 ## Not covered
 
-Permissions in use cases and the occurrence
-actor are later slices of ADR-009. No password recovery, MFA or user screens.
+The occurrence actor from the caller is the last slice of ADR-009. No password recovery, MFA or
+user screens.

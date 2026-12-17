@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import { UuidSchema } from '@tms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -22,6 +23,8 @@ export default async function OrderPage({
   const id = UuidSchema.safeParse((await params).id);
   if (!id.success) notFound();
   const { created, cancelled } = await searchParams;
+
+  const permissions = await getPermissions();
 
   const api = getApiClient();
   const result = await callApi('orders.get', () => api.orders.get(id.data));
@@ -48,7 +51,7 @@ export default async function OrderPage({
             order={result.data}
             actions={
               <div className="flex flex-wrap items-start gap-4">
-                {result.data.status === 'ready_to_ship' && (
+                {result.data.status === 'ready_to_ship' && permissions.has('freight:write') && (
                   <RequestQuotationForm orderId={result.data.id} label="Request quotation" />
                 )}
                 <Link href={`/freight?orderId=${result.data.id}`} className="text-sm underline">
@@ -57,7 +60,7 @@ export default async function OrderPage({
                 <Link href={`/shipments?orderId=${result.data.id}`} className="text-sm underline">
                   Shipments of this order
                 </Link>
-                <CancelOrderButton order={result.data} />
+                {permissions.has('orders:write') && <CancelOrderButton order={result.data} />}
               </div>
             }
           />

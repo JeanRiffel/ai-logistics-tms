@@ -19,11 +19,14 @@ export function OccurrenceList({
   page,
   searchParams,
   filtered,
+  canOpen,
 }: {
   page: ListOccurrencesResponse;
   searchParams: SearchParams;
   /** Whether any filter is applied, to explain an empty result. */
   filtered: boolean;
+  /** Whether to offer opening an occurrence. */
+  canOpen: boolean;
 }) {
   const { items, total, limit, offset } = page;
 
@@ -50,9 +53,11 @@ export function OccurrenceList({
         title="No occurrences yet"
         description="Open one from a shipment or a tracking event when something goes wrong with a delivery."
       >
-        <Link href={`${PATHNAME}/new`} className="underline">
-          Open an occurrence
-        </Link>
+        {canOpen && (
+          <Link href={`${PATHNAME}/new`} className="underline">
+            Open an occurrence
+          </Link>
+        )}
       </EmptyState>
     );
   }

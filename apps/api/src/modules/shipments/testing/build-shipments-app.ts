@@ -4,6 +4,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { CALLER } from '../../../testing/callers.js';
 import { errorHandler, notFoundHandler } from '../../../shared/http/error-handler.js';
 import type { AppInstance } from '../../../shared/http/types.js';
 import type { CarrierSummary } from '../../carriers/index.js';
@@ -37,25 +38,30 @@ export async function buildShipmentsApp(
   app.setErrorHandler(errorHandler);
   app.setNotFoundHandler(notFoundHandler);
 
+  // Stands in for the authentication hook of the whole application.
+  app.addHook('onRequest', async (request) => {
+    request.caller = CALLER;
+  });
+
   await app.register(shipmentsModule, {
     db: {} as never,
     repository,
     runInTransaction: runImmediately,
     orders: {
-      findOrder: async (id) => {
+      findOrder: async (_caller, id) => {
         const during = fakes.duringFindOrder;
         fakes.duringFindOrder = undefined;
         await during?.();
         return fakes.orders.get(id) ?? null;
       },
       holdForShipment: () => Promise.resolve(),
-      markShipped: (id) => {
+      markShipped: (_caller, id) => {
         fakes.shippedOrders.push(id);
         return Promise.resolve();
       },
     },
-    carriers: { findCarrier: (id) => Promise.resolve(fakes.carriers.get(id) ?? null) },
-    freight: { findQuotation: (id) => Promise.resolve(fakes.quotations.get(id) ?? null) },
+    carriers: { findCarrier: (_caller, id) => Promise.resolve(fakes.carriers.get(id) ?? null) },
+    freight: { findQuotation: (_caller, id) => Promise.resolve(fakes.quotations.get(id) ?? null) },
   });
   return app;
 }

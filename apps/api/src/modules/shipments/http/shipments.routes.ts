@@ -1,3 +1,4 @@
+import { callerOf } from '../../../shared/http/authentication.js';
 import {
   ApiErrorResponseSchema,
   CreateShipmentRequestSchema,
@@ -70,7 +71,7 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
       },
     },
     async (request, reply) =>
-      reply.status(201).send(toDto(await useCases.createShipment(request.body))),
+      reply.status(201).send(toDto(await useCases.createShipment(callerOf(request), request.body))),
   );
 
   app.get(
@@ -86,7 +87,12 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
     },
     async (request) => {
       const { orderId, status, limit, offset } = request.query;
-      const page = await useCases.listShipments({ orderId, status, limit, offset });
+      const page = await useCases.listShipments(callerOf(request), {
+        orderId,
+        status,
+        limit,
+        offset,
+      });
       return { items: page.items.map(toDto), total: page.total, limit, offset };
     },
   );
@@ -108,7 +114,7 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
     async (request) => {
       const from = new Date(request.query.from);
       const to = new Date(request.query.to);
-      const counts = await useCases.summarizeShipments({ from, to });
+      const counts = await useCases.summarizeShipments(callerOf(request), { from, to });
       return {
         byStatus: Object.fromEntries(
           SHIPMENT_STATUSES.map((status) => [status, counts.byStatus[status] ?? 0]),
@@ -131,7 +137,7 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
         response: { 200: ShipmentSchema, 400: ApiErrorResponseSchema, 404: ApiErrorResponseSchema },
       },
     },
-    async (request) => toDto(await useCases.getShipment(request.params.id)),
+    async (request) => toDto(await useCases.getShipment(callerOf(request), request.params.id)),
   );
 
   app.post(
@@ -156,7 +162,12 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
       },
     },
     async (request) =>
-      toDto(await useCases.dispatchShipment({ id: request.params.id, ...request.body })),
+      toDto(
+        await useCases.dispatchShipment(callerOf(request), {
+          id: request.params.id,
+          ...request.body,
+        }),
+      ),
   );
 
   app.post(
@@ -180,6 +191,6 @@ export const shipmentsRoutes: FastifyPluginAsyncZod<ShipmentsRoutesOptions> = as
         },
       },
     },
-    async (request) => toDto(await useCases.cancelShipment(request.params.id)),
+    async (request) => toDto(await useCases.cancelShipment(callerOf(request), request.params.id)),
   );
 };

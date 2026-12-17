@@ -11,6 +11,7 @@ import {
   makeSignOut,
   type IdentityDeps,
 } from './identity-use-cases.js';
+import { CALLER } from '../../../testing/callers.js';
 
 const T0 = new Date('2026-12-16T12:00:00.000Z');
 const PASSWORD = 'correct horse battery';
@@ -32,7 +33,7 @@ describe('identity use cases', () => {
       newId: () => `6f1c1d4e-0000-4000-8000-${String(++n).padStart(12, '0')}`,
       now: () => now,
     };
-    await makeCreateUser(deps)({
+    await makeCreateUser(deps)(CALLER, {
       email: ' Ana@Example.com ',
       name: 'Ana',
       role: 'operator',
@@ -113,7 +114,7 @@ describe('identity use cases', () => {
   it('ends every session on deactivation, and refuses further sign-ins', async () => {
     const { token } = await signIn();
 
-    await makeDeactivateUser(deps)('ana@example.com');
+    await makeDeactivateUser(deps)(CALLER, 'ana@example.com');
 
     expect(await authenticate(token)).toBeNull();
     await expect(signIn()).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
@@ -122,7 +123,7 @@ describe('identity use cases', () => {
   it('ends every session when the password changes', async () => {
     const { token } = await signIn();
 
-    await makeSetPassword(deps)('ana@example.com', 'another long password');
+    await makeSetPassword(deps)(CALLER, 'ana@example.com', 'another long password');
 
     expect(await authenticate(token)).toBeNull();
     await expect(signIn()).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
@@ -133,11 +134,13 @@ describe('identity use cases', () => {
     const create = makeCreateUser(deps);
     const ana = { email: 'ana@example.com', name: 'Ana', role: 'viewer', password: PASSWORD };
 
-    await expect(create(ana as never)).rejects.toMatchObject({ code: 'USER_ALREADY_EXISTS' });
-    await expect(create({ ...ana, email: 'b@x.com', password: 'short' } as never)).rejects.toThrow(
-      /12 to 200/,
-    );
-    await expect(makeDeactivateUser(deps)('nobody@example.com')).rejects.toMatchObject({
+    await expect(create(CALLER, ana as never)).rejects.toMatchObject({
+      code: 'USER_ALREADY_EXISTS',
+    });
+    await expect(
+      create(CALLER, { ...ana, email: 'b@x.com', password: 'short' } as never),
+    ).rejects.toThrow(/12 to 200/);
+    await expect(makeDeactivateUser(deps)(CALLER, 'nobody@example.com')).rejects.toMatchObject({
       kind: 'not_found',
     });
   });

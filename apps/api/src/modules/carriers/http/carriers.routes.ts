@@ -1,3 +1,4 @@
+import { callerOf } from '../../../shared/http/authentication.js';
 import {
   ApiErrorResponseSchema,
   CarrierParamsSchema,
@@ -44,7 +45,7 @@ export const carriersRoutes: FastifyPluginAsyncZod<CarriersRoutesOptions> = asyn
       },
     },
     async (request, reply) => {
-      const carrier = await useCases.registerCarrier(request.body);
+      const carrier = await useCases.registerCarrier(callerOf(request), request.body);
       return reply.status(201).send(toDto(carrier));
     },
   );
@@ -62,7 +63,7 @@ export const carriersRoutes: FastifyPluginAsyncZod<CarriersRoutesOptions> = asyn
     },
     async (request) => {
       const { active, limit, offset } = request.query;
-      const page = await useCases.listCarriers({ active, limit, offset });
+      const page = await useCases.listCarriers(callerOf(request), { active, limit, offset });
       return { items: page.items.map(toDto), total: page.total, limit, offset };
     },
   );
@@ -77,7 +78,7 @@ export const carriersRoutes: FastifyPluginAsyncZod<CarriersRoutesOptions> = asyn
         response: { 200: CarrierSchema, 400: ApiErrorResponseSchema, 404: ApiErrorResponseSchema },
       },
     },
-    async (request) => toDto(await useCases.getCarrier(request.params.id)),
+    async (request) => toDto(await useCases.getCarrier(callerOf(request), request.params.id)),
   );
 
   app.patch(
@@ -100,6 +101,8 @@ export const carriersRoutes: FastifyPluginAsyncZod<CarriersRoutesOptions> = asyn
       },
     },
     async (request) =>
-      toDto(await useCases.updateCarrier({ id: request.params.id, ...request.body })),
+      toDto(
+        await useCases.updateCarrier(callerOf(request), { id: request.params.id, ...request.body }),
+      ),
   );
 };

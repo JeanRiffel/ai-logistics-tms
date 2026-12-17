@@ -2,6 +2,19 @@ import type { CallerContext } from '../application/caller-context.js';
 import { UnauthorizedError } from '../errors/application-error.js';
 import type { AppInstance } from './types.js';
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Set for a request with a valid session. */
+    caller?: CallerContext;
+  }
+}
+
+/** The signed-in caller, to hand to a use case. */
+export function callerOf(request: { caller?: CallerContext | undefined }): CallerContext {
+  if (!request.caller) throw new UnauthorizedError('Sign in to use this endpoint');
+  return request.caller;
+}
+
 /** Turns a session token into a caller, or `null` when it stands for nobody (ADR-009). */
 export type Authenticate = (token: string) => Promise<CallerContext | null>;
 
@@ -44,7 +57,11 @@ export function registerAuthentication(
     if (options.publicDocs && (url === '/docs' || url.startsWith('/docs/'))) return;
 
     const token = bearerToken(request.headers.authorization);
-    if (token && (await authenticate(token))) return;
+    const caller = token ? await authenticate(token) : null;
+    if (caller) {
+      request.caller = caller;
+      return;
+    }
 
     reply.header('www-authenticate', 'Bearer');
     throw new UnauthorizedError('Sign in to use this endpoint');

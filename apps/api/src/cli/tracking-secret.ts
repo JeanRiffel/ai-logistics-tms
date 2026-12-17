@@ -1,6 +1,7 @@
 /* eslint-disable no-console -- command-line tool: its output is the console. */
 import { UuidSchema } from '@tms/shared';
 import { createTrackingSecretIssuer } from '../modules/carriers/index.js';
+import { systemCaller } from '../shared/application/authorization.js';
 import { loadConfig } from '../shared/config/env.js';
 import { createDatabaseConnection } from '../shared/database/database.js';
 
@@ -17,7 +18,10 @@ async function main(): Promise<void> {
       db: database.db,
       trackingSecretKey: config.tracking.secretKey,
     });
-    const secret = await issue(carrierId.data);
+    const secret = await issue(
+      systemCaller('tracking-secret-cli', ['carriers:write']),
+      carrierId.data,
+    );
     console.log(
       'Tracking secret of the carrier, shown only now. A previous one works for 24 more hours.',
     );

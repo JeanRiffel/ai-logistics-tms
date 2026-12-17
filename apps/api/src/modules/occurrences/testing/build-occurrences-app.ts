@@ -4,6 +4,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { CALLER } from '../../../testing/callers.js';
 import { errorHandler, notFoundHandler } from '../../../shared/http/error-handler.js';
 import type { AppInstance } from '../../../shared/http/types.js';
 import { occurrencesModule } from '../index.js';
@@ -17,6 +18,11 @@ export async function buildOccurrencesApp(): Promise<AppInstance> {
   app.setSerializerCompiler(serializerCompiler);
   app.setErrorHandler(errorHandler);
   app.setNotFoundHandler(notFoundHandler);
+
+  // Stands in for the authentication hook of the whole application.
+  app.addHook('onRequest', async (request) => {
+    request.caller = CALLER;
+  });
 
   await app.register(occurrencesModule, {
     db: {} as never,

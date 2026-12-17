@@ -16,12 +16,13 @@ afterEach(() => {
 const BEFORE = '2026-01-10T13:00:00.000Z';
 const names = { [validQuote.carrierId]: 'Acme', [failedQuote.carrierId]: 'Beta' };
 
-const show = (quotation: Partial<Quotation> = {}, now = BEFORE) =>
+const show = (quotation: Partial<Quotation> = {}, now = BEFORE, canSelect = true) =>
   render(
     <QuoteComparison
       quotation={{ ...quotationResponse, ...quotation }}
       carrierNames={names}
       now={now}
+      canSelect={canSelect}
     />,
   );
 const rows = () => screen.getAllByRole('row').slice(1);
@@ -38,6 +39,13 @@ describe('QuoteComparison', () => {
     expect(failure).toContain('The destination is not covered (NO_COVERAGE)');
     expect(failure).toContain('Failed');
     expect(selectButtons()).toHaveLength(1);
+  });
+
+  it('offers no selection to who may not select', () => {
+    show({}, BEFORE, false);
+
+    expect(rows()).toHaveLength(2);
+    expect(selectButtons()).toHaveLength(0);
   });
 
   it('keeps the order the API ranked the quotes in', () => {

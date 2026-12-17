@@ -8,6 +8,7 @@ import {
   ROTATION_WINDOW_MS,
   type TrackingSecretDeps,
 } from './tracking-secret-use-cases.js';
+import { CALLER } from '../../../testing/callers.js';
 
 const CARRIER = '6f1c1d4e-0000-4000-8000-0000000000c1';
 const OTHER = '6f1c1d4e-0000-4000-8000-0000000000c2';
@@ -37,7 +38,7 @@ describe('tracking secrets', () => {
     makeVerifyTrackingSignature(deps)(carrierId, 'message', hmacHex(secret, 'message'));
 
   it('issues a 256-bit secret that verifies, and stores it encrypted', async () => {
-    const secret = await makeIssueTrackingSecret(deps)(CARRIER);
+    const secret = await makeIssueTrackingSecret(deps)(CALLER, CARRIER);
 
     expect(secret).toMatch(/^[0-9a-f]{64}$/);
     const [stored] = await secrets.listValid(CARRIER, now);
@@ -48,11 +49,11 @@ describe('tracking secrets', () => {
 
   it('keeps the previous secret for the rotation window only, and drops older ones', async () => {
     const issue = makeIssueTrackingSecret(deps);
-    const first = await issue(CARRIER);
-    const second = await issue(CARRIER);
+    const first = await issue(CALLER, CARRIER);
+    const second = await issue(CALLER, CARRIER);
     expect([await signedWith(first), await signedWith(second)]).toEqual([true, true]);
 
-    const third = await issue(CARRIER);
+    const third = await issue(CALLER, CARRIER);
     expect(await signedWith(first)).toBe(false);
 
     now = new Date(T0.getTime() + ROTATION_WINDOW_MS);
@@ -60,13 +61,13 @@ describe('tracking secrets', () => {
   });
 
   it('does not verify for a carrier without a secret, or with another carrier’s', async () => {
-    const secret = await makeIssueTrackingSecret(deps)(CARRIER);
+    const secret = await makeIssueTrackingSecret(deps)(CALLER, CARRIER);
 
     expect(await signedWith(secret, OTHER)).toBe(false);
   });
 
   it('refuses to issue for an unknown carrier', async () => {
-    await expect(makeIssueTrackingSecret(deps)(OTHER)).rejects.toThrow(NotFoundError);
+    await expect(makeIssueTrackingSecret(deps)(CALLER, OTHER)).rejects.toThrow(NotFoundError);
   });
 
   it('cannot open a secret sealed with another key', () => {

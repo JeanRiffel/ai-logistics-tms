@@ -56,16 +56,16 @@ export class FakeShipments {
     for (const s of shipments) this.byId.set(s.id, s);
   }
 
-  findShipment = (id: string) => Promise.resolve(this.byId.get(id) ?? null);
+  findShipment = (_caller: unknown, id: string) => Promise.resolve(this.byId.get(id) ?? null);
 
-  findShipmentByTrackingCode = (carrierId: string, trackingCode: string) =>
+  findShipmentByTrackingCode = (_caller: unknown, carrierId: string, trackingCode: string) =>
     Promise.resolve(
       [...this.byId.values()].find(
         (s) => s.carrierId === carrierId && s.trackingCode === trackingCode,
       ) ?? null,
     );
 
-  advanceShipment = (id: string, to: ProgressStatus, occurredAt: Date) => {
+  advanceShipment = (_caller: unknown, id: string, to: ProgressStatus, occurredAt: Date) => {
     const shipment = this.byId.get(id);
     const allowed: Record<string, string[]> = {
       dispatched: ['in_transit', 'out_for_delivery', 'delivered', 'returning', 'returned', 'lost'],

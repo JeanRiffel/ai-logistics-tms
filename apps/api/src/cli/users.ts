@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { createUserAdmin, ROLES, type Role } from '../modules/identity/index.js';
+import { systemCaller } from '../shared/application/authorization.js';
 import { loadConfig, loadUserPassword } from '../shared/config/env.js';
 import { createDatabaseConnection } from '../shared/database/database.js';
 
@@ -23,6 +24,7 @@ async function main(): Promise<void> {
   const { email, name, role } = values;
   if (!email) throw new Error(USAGE);
 
+  const caller = systemCaller('users-cli', ['users:manage']);
   const chosen = loadUserPassword();
   const password = chosen ?? randomBytes(18).toString('base64url');
   const database = createDatabaseConnection(loadConfig().database);
@@ -30,13 +32,13 @@ async function main(): Promise<void> {
     const users = createUserAdmin({ db: database.db });
     if (command === 'create') {
       if (!name || !ROLES.includes(role as Role)) throw new Error(USAGE);
-      const user = await users.createUser({ email, name, role: role as Role, password });
+      const user = await users.createUser(caller, { email, name, role: role as Role, password });
       console.log(`Created ${user.role} ${user.email}`);
     } else if (command === 'set-password') {
-      await users.setPassword(email, password);
+      await users.setPassword(caller, email, password);
       console.log('Password changed; the sessions of the user ended.');
     } else if (command === 'deactivate') {
-      await users.deactivateUser(email);
+      await users.deactivateUser(caller, email);
       console.log('User deactivated; its sessions ended.');
       return;
     } else {

@@ -1,3 +1,5 @@
+import type { CallerContext } from '../../../shared/application/caller-context.js';
+import { requirePermission } from '../../../shared/application/authorization.js';
 import { NotFoundError } from '../../../shared/errors/application-error.js';
 import { duplicateCnpj } from '../domain/carrier-errors.js';
 import { Carrier } from '../domain/carrier.js';
@@ -28,7 +30,8 @@ export interface UpdateCarrierCommand {
 }
 
 export function makeRegisterCarrier({ carriers, newId, now }: CarrierUseCaseDeps) {
-  return async (command: RegisterCarrierCommand): Promise<Carrier> => {
+  return async (caller: CallerContext, command: RegisterCarrierCommand): Promise<Carrier> => {
+    requirePermission(caller, 'carriers:write');
     const cnpj = parseCnpj(command.cnpj);
     if (await carriers.findByCnpj(cnpj)) throw duplicateCnpj();
 
@@ -46,7 +49,8 @@ export function makeRegisterCarrier({ carriers, newId, now }: CarrierUseCaseDeps
 }
 
 export function makeUpdateCarrier({ carriers, now }: CarrierUseCaseDeps) {
-  return async (command: UpdateCarrierCommand): Promise<Carrier> => {
+  return async (caller: CallerContext, command: UpdateCarrierCommand): Promise<Carrier> => {
+    requirePermission(caller, 'carriers:write');
     const carrier = await carriers.findById(command.id);
     if (!carrier) throw new NotFoundError('Carrier', command.id);
 
@@ -62,7 +66,8 @@ export function makeUpdateCarrier({ carriers, now }: CarrierUseCaseDeps) {
 }
 
 export function makeGetCarrier({ carriers }: CarrierUseCaseDeps) {
-  return async (id: string): Promise<Carrier> => {
+  return async (caller: CallerContext, id: string): Promise<Carrier> => {
+    requirePermission(caller, 'carriers:read');
     const carrier = await carriers.findById(id);
     if (!carrier) throw new NotFoundError('Carrier', id);
     return carrier;
@@ -70,7 +75,10 @@ export function makeGetCarrier({ carriers }: CarrierUseCaseDeps) {
 }
 
 export function makeListCarriers({ carriers }: CarrierUseCaseDeps) {
-  return (criteria: ListCarriersCriteria): Promise<CarrierPage> => carriers.list(criteria);
+  return async (caller: CallerContext, criteria: ListCarriersCriteria): Promise<CarrierPage> => {
+    requirePermission(caller, 'carriers:read');
+    return carriers.list(criteria);
+  };
 }
 
 export type CarrierUseCases = {

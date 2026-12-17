@@ -1,3 +1,5 @@
+import type { CallerContext } from '../../../shared/application/caller-context.js';
+import { requirePermission } from '../../../shared/application/authorization.js';
 import {
   BusinessRuleViolationError,
   NotFoundError,
@@ -54,11 +56,13 @@ export function makeIngestTrackingEvent({
   now,
   unmatchedLimit,
 }: TrackingUseCaseDeps) {
-  return async (input: TrackingEventInput): Promise<IngestResult> => {
-    if (!(await carriers.findCarrier(input.carrierId))) {
+  return async (caller: CallerContext, input: TrackingEventInput): Promise<IngestResult> => {
+    requirePermission(caller, 'tracking:write');
+    if (!(await carriers.findCarrier(caller, input.carrierId))) {
       throw new NotFoundError('Carrier', input.carrierId);
     }
     const shipment = await shipments.findShipmentByTrackingCode(
+      caller,
       input.carrierId,
       input.trackingCode.trim(),
     );
@@ -97,7 +101,7 @@ export function makeIngestTrackingEvent({
     if (latest?.id !== event.id) return { event, duplicate, statusApplied: false };
 
     try {
-      await shipments.advanceShipment(shipment.id, target, event.occurredAt);
+      await shipments.advanceShipment(caller, shipment.id, target, event.occurredAt);
     } catch (error) {
       // The event stays recorded; an inconsistent carrier report must not lose the fact.
       if (error instanceof BusinessRuleViolationError) {
@@ -110,8 +114,9 @@ export function makeIngestTrackingEvent({
 }
 
 export function makeGetShipmentTimeline({ events, shipments }: TrackingUseCaseDeps) {
-  return async (shipmentId: string) => {
-    const shipment = await shipments.findShipment(shipmentId);
+  return async (caller: CallerContext, shipmentId: string) => {
+    requirePermission(caller, 'tracking:read');
+    const shipment = await shipments.findShipment(caller, shipmentId);
     if (!shipment) throw new NotFoundError('Shipment', shipmentId);
     return { shipment, events: await events.listByShipment(shipmentId) };
   };
@@ -123,8 +128,12 @@ export function makePurgeUnmatchedEvents({
   now,
   unmatchedRetentionDays,
 }: TrackingUseCaseDeps) {
-  return (): Promise<number> =>
-    events.deleteUnmatchedBefore(new Date(now().getTime() - unmatchedRetentionDays * DAY_MS));
+  return async (caller: CallerContext): Promise<number> => {
+    requirePermission(caller, 'tracking:write');
+    return events.deleteUnmatchedBefore(
+      new Date(now().getTime() - unmatchedRetentionDays * DAY_MS),
+    );
+  };
 }
 
 export type TrackingUseCases = {

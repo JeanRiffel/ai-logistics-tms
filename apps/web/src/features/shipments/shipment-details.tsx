@@ -14,10 +14,13 @@ const NEXT_STEP: Partial<Record<Shipment['status'], string>> = {
 export function ShipmentDetails({
   shipment,
   actions,
+  canReport,
 }: {
   shipment: Shipment;
   /** What can be done with the shipment, provided by the page. */
   actions?: React.ReactNode;
+  /** Whether to offer opening an occurrence. */
+  canReport: boolean;
 }) {
   const { carrier, parcel, destination: address } = shipment;
 
@@ -45,11 +48,16 @@ export function ShipmentDetails({
         ·{' '}
         <Link href={`/occurrences?shipmentId=${shipment.id}`} className="underline">
           Occurrences
-        </Link>{' '}
-        ·{' '}
-        <Link href={`/occurrences/new?shipmentId=${shipment.id}`} className="underline">
-          Report an occurrence
         </Link>
+        {canReport && (
+          <>
+            {' '}
+            ·{' '}
+            <Link href={`/occurrences/new?shipmentId=${shipment.id}`} className="underline">
+              Report an occurrence
+            </Link>
+          </>
+        )}
       </p>
       {actions}
 

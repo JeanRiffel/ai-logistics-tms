@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import type { ListOccurrencesParams } from '@tms/api-client';
 import { ListOccurrencesQuerySchema } from '@tms/shared';
 import type { Metadata } from 'next';
@@ -105,9 +106,15 @@ async function OccurrenceResults({
   // Outside `callApi`: a configuration error must fail the request.
   const api = getApiClient();
   const result = await callApi('occurrences.list', () => api.occurrences.list(query));
+  const canOpen = (await getPermissions()).has('occurrences:write');
 
   return result.ok ? (
-    <OccurrenceList page={result.data} searchParams={searchParams} filtered={filtered} />
+    <OccurrenceList
+      page={result.data}
+      searchParams={searchParams}
+      filtered={filtered}
+      canOpen={canOpen}
+    />
   ) : (
     <ErrorState failure={result.failure} />
   );

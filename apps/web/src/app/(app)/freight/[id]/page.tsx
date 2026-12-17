@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import { GetQuotationQuerySchema, UuidSchema, type QuoteRanking } from '@tms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -34,6 +35,8 @@ export default async function QuotationPage({
   const query = await searchParams;
   const { rankBy } = parseListQuery(GetQuotationQuerySchema, query);
 
+  const permissions = await getPermissions();
+
   const api = getApiClient();
   const result = await callApi('quotations.get', () => api.quotations.get(id.data, { rankBy }));
   if (!result.ok && result.failure.kind === 'not_found') notFound();
@@ -65,12 +68,15 @@ export default async function QuotationPage({
               View order
             </Link>
           </p>
-          {(result.data.status === 'expired' || result.data.status === 'no_quote') && (
-            <RequestQuotationForm orderId={result.data.orderId} label="Request a new quotation" />
-          )}
+          {(result.data.status === 'expired' || result.data.status === 'no_quote') &&
+            permissions.has('freight:write') && (
+              <RequestQuotationForm orderId={result.data.orderId} label="Request a new quotation" />
+            )}
           {result.data.status === 'selected' && (
             <div className="flex flex-wrap items-start gap-4">
-              <CreateShipmentForm quotationId={result.data.id} />
+              {permissions.has('shipments:write') && (
+                <CreateShipmentForm quotationId={result.data.id} />
+              )}
               <Link
                 href={`/shipments?orderId=${result.data.orderId}`}
                 className="text-sm underline"
@@ -96,7 +102,7 @@ export default async function QuotationPage({
               </p>
             </CardHeader>
             <CardContent>
-              <Quotes quotation={result.data} />
+              <Quotes quotation={result.data} canSelect={permissions.has('freight:write')} />
             </CardContent>
           </Card>
         </>
@@ -108,8 +114,10 @@ export default async function QuotationPage({
 /** Quotes carry only the carrier id. Without the names the comparison still works. */
 async function Quotes({
   quotation,
+  canSelect,
 }: {
   quotation: React.ComponentProps<typeof QuoteComparison>['quotation'];
+  canSelect: boolean;
 }) {
   const api = getApiClient();
   // One request for all names, within the API's page limit: the rate limit is shared.
@@ -121,6 +129,11 @@ async function Quotes({
     : {};
 
   return (
-    <QuoteComparison quotation={quotation} carrierNames={names} now={new Date().toISOString()} />
+    <QuoteComparison
+      quotation={quotation}
+      carrierNames={names}
+      now={new Date().toISOString()}
+      canSelect={canSelect}
+    />
   );
 }

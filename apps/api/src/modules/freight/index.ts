@@ -1,3 +1,5 @@
+import { requirePermission } from '../../shared/application/authorization.js';
+import type { CallerContext } from '../../shared/application/caller-context.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Database } from '../../shared/database/database.js';
@@ -43,7 +45,7 @@ export interface QuotationSummary {
 /** Public API for in-process use by other modules (Shipments). */
 export interface FreightApi {
   /** Resolves a quotation by id, or `null` when it does not exist. */
-  findQuotation(id: string): Promise<QuotationSummary | null>;
+  findQuotation(caller: CallerContext, id: string): Promise<QuotationSummary | null>;
 }
 
 export function createFreightApi(options: {
@@ -55,7 +57,8 @@ export function createFreightApi(options: {
   const quotations = options.repository ?? createDrizzleQuotationRepository(options.db);
   const now = options.now ?? (() => new Date());
   return {
-    async findQuotation(id) {
+    async findQuotation(caller, id) {
+      requirePermission(caller, 'freight:read');
       const quotation = await quotations.findById(id);
       if (!quotation) return null;
       quotation.expireIfDue(now());

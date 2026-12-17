@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import type { ListOrdersParams } from '@tms/api-client';
 import { ListOrdersQuerySchema } from '@tms/shared';
 import type { Metadata } from 'next';
@@ -25,6 +26,7 @@ export default async function OrdersPage({
 }) {
   const params = await searchParams;
   const query = parseListQuery(ListOrdersQuerySchema, { limit: PAGE_SIZE, ...params });
+  const permissions = await getPermissions();
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
@@ -33,9 +35,11 @@ export default async function OrdersPage({
           <h1 className="text-2xl font-semibold tracking-tight">Orders</h1>
           <p className="text-sm text-muted-foreground">E-commerce orders to be shipped.</p>
         </div>
-        <Button asChild>
-          <Link href="/orders/new">New order</Link>
-        </Button>
+        {permissions.has('orders:write') && (
+          <Button asChild>
+            <Link href="/orders/new">New order</Link>
+          </Button>
+        )}
       </div>
 
       <Card>

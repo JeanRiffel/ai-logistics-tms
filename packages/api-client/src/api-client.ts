@@ -14,6 +14,7 @@ import {
   ShipmentSchema,
   ShipmentsSummarySchema,
   SignInResponseSchema,
+  CurrentSessionResponseSchema,
   SignOutResponseSchema,
   TrackingTimelineSchema,
   type AddOccurrenceNoteRequest,
@@ -111,6 +112,9 @@ export function createApiClient(options: ApiClientOptions) {
           body,
           ...withSignal(signal),
         }),
+      /** Who the `Authorization` header this client sends stands for. */
+      session: (signal?: AbortSignal) =>
+        http.request('GET', `${AUTH}/session`, CurrentSessionResponseSchema, withSignal(signal)),
       /** Ends the session of the `Authorization` header this client sends. */
       signOut: (signal?: AbortSignal) =>
         http.request('POST', `${AUTH}/sessions/end`, SignOutResponseSchema, {

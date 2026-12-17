@@ -44,8 +44,12 @@ export function fakeNeighbours() {
     [UNMATCHED_EVENT_ID, eventSummary({ id: UNMATCHED_EVENT_ID, shipmentId: null })],
   ]);
   return {
-    shipments: { findShipment: (id: string) => Promise.resolve(shipments.get(id) ?? null) },
-    tracking: { findEvent: (id: string) => Promise.resolve(events.get(id) ?? null) },
+    shipments: {
+      findShipment: (_caller: unknown, id: string) => Promise.resolve(shipments.get(id) ?? null),
+    },
+    tracking: {
+      findEvent: (_caller: unknown, id: string) => Promise.resolve(events.get(id) ?? null),
+    },
   };
 }
 

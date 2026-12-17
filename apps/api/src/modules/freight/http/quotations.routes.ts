@@ -1,3 +1,4 @@
+import { callerOf } from '../../../shared/http/authentication.js';
 import {
   ApiErrorResponseSchema,
   CreateQuotationRequestSchema,
@@ -57,7 +58,7 @@ export const quotationsRoutes: FastifyPluginAsyncZod<QuotationsRoutesOptions> = 
       },
     },
     async (request, reply) => {
-      const quotation = await useCases.requestQuotation(request.body);
+      const quotation = await useCases.requestQuotation(callerOf(request), request.body);
       return reply.status(201).send(toDto(quotation));
     },
   );
@@ -75,7 +76,12 @@ export const quotationsRoutes: FastifyPluginAsyncZod<QuotationsRoutesOptions> = 
     },
     async (request) => {
       const { orderId, status, limit, offset } = request.query;
-      const page = await useCases.listQuotations({ orderId, status, limit, offset });
+      const page = await useCases.listQuotations(callerOf(request), {
+        orderId,
+        status,
+        limit,
+        offset,
+      });
       return { items: page.items.map((q) => toDto(q)), total: page.total, limit, offset };
     },
   );
@@ -98,7 +104,11 @@ export const quotationsRoutes: FastifyPluginAsyncZod<QuotationsRoutesOptions> = 
         },
       },
     },
-    async (request) => toDto(await useCases.getQuotation(request.params.id), request.query.rankBy),
+    async (request) =>
+      toDto(
+        await useCases.getQuotation(callerOf(request), request.params.id),
+        request.query.rankBy,
+      ),
   );
 
   app.post(
@@ -123,7 +133,7 @@ export const quotationsRoutes: FastifyPluginAsyncZod<QuotationsRoutesOptions> = 
     },
     async (request) =>
       toDto(
-        await useCases.selectQuote({
+        await useCases.selectQuote(callerOf(request), {
           quotationId: request.params.id,
           quoteId: request.body.quoteId,
         }),

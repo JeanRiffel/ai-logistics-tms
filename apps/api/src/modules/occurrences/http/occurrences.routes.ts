@@ -1,3 +1,4 @@
+import { callerOf } from '../../../shared/http/authentication.js';
 import {
   AddOccurrenceNoteRequestSchema,
   ApiErrorResponseSchema,
@@ -78,7 +79,7 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
       },
     },
     async (request, reply) =>
-      reply.status(201).send(toDto(await useCases.openOccurrence(request.body))),
+      reply.status(201).send(toDto(await useCases.openOccurrence(callerOf(request), request.body))),
   );
 
   app.get(
@@ -94,7 +95,7 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
     },
     async (request) => {
       const { limit, offset } = request.query;
-      const page = await useCases.listOccurrences(request.query);
+      const page = await useCases.listOccurrences(callerOf(request), request.query);
       return { items: page.items.map(toSummary), total: page.total, limit, offset };
     },
   );
@@ -109,8 +110,8 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
         response: { 200: OccurrencesSummarySchema },
       },
     },
-    async () => {
-      const counts = await useCases.summarizeOccurrences();
+    async (request) => {
+      const counts = await useCases.summarizeOccurrences(callerOf(request));
       const bySeverity = (status: (typeof OCCURRENCE_STATUSES)[number]) =>
         Object.fromEntries(
           OCCURRENCE_SEVERITIES.map((severity) => [severity, counts[status]?.[severity] ?? 0]),
@@ -137,7 +138,7 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
         },
       },
     },
-    async (request) => toDto(await useCases.getOccurrence(request.params.id)),
+    async (request) => toDto(await useCases.getOccurrence(callerOf(request), request.params.id)),
   );
 
   app.post(
@@ -153,7 +154,12 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
       },
     },
     async (request) =>
-      toDto(await useCases.assignOccurrence({ id: request.params.id, ...request.body })),
+      toDto(
+        await useCases.assignOccurrence(callerOf(request), {
+          id: request.params.id,
+          ...request.body,
+        }),
+      ),
   );
 
   app.post(
@@ -167,7 +173,8 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
         response: { 200: OccurrenceSchema, ...errors, 409: ApiErrorResponseSchema },
       },
     },
-    async (request) => toDto(await useCases.addNote({ id: request.params.id, ...request.body })),
+    async (request) =>
+      toDto(await useCases.addNote(callerOf(request), { id: request.params.id, ...request.body })),
   );
 
   app.post(
@@ -182,7 +189,12 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
       },
     },
     async (request) =>
-      toDto(await useCases.resolveOccurrence({ id: request.params.id, ...request.body })),
+      toDto(
+        await useCases.resolveOccurrence(callerOf(request), {
+          id: request.params.id,
+          ...request.body,
+        }),
+      ),
   );
 
   app.post(
@@ -200,7 +212,12 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
       },
     },
     async (request) =>
-      toDto(await useCases.closeOccurrence({ id: request.params.id, ...request.body })),
+      toDto(
+        await useCases.closeOccurrence(callerOf(request), {
+          id: request.params.id,
+          ...request.body,
+        }),
+      ),
   );
 
   app.post(
@@ -216,6 +233,11 @@ export const occurrencesRoutes: FastifyPluginAsyncZod<OccurrencesRoutesOptions> 
       },
     },
     async (request) =>
-      toDto(await useCases.reopenOccurrence({ id: request.params.id, ...request.body })),
+      toDto(
+        await useCases.reopenOccurrence(callerOf(request), {
+          id: request.params.id,
+          ...request.body,
+        }),
+      ),
   );
 };

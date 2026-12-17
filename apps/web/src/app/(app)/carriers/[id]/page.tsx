@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import { UuidSchema } from '@tms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -16,6 +17,8 @@ export default async function CarrierPage({ params }: { params: Promise<{ id: st
   const id = UuidSchema.safeParse((await params).id);
   if (!id.success) notFound();
 
+  const canWrite = (await getPermissions()).has('carriers:write');
+
   const api = getApiClient();
   const result = await callApi('carriers.get', () => api.carriers.get(id.data));
   if (!result.ok && result.failure.kind === 'not_found') notFound();
@@ -27,27 +30,29 @@ export default async function CarrierPage({ params }: { params: Promise<{ id: st
       </Link>
       {result.ok ? (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
+          <div className={canWrite ? 'lg:col-span-2' : 'lg:col-span-3'}>
             <CarrierDetails carrier={result.data} />
           </div>
-          <div className="flex flex-col gap-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Edit</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <EditCarrierForm carrier={result.data} />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Status</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <CarrierActiveForm carrier={result.data} />
-              </CardContent>
-            </Card>
-          </div>
+          {canWrite && (
+            <div className="flex flex-col gap-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Edit</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <EditCarrierForm carrier={result.data} />
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Status</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <CarrierActiveForm carrier={result.data} />
+                </CardContent>
+              </Card>
+            </div>
+          )}
         </div>
       ) : (
         <ErrorState failure={result.failure} />

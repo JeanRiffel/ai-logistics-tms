@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import type { ListCarriersParams } from '@tms/api-client';
 import { ListCarriersQuerySchema } from '@tms/shared';
 import type { Metadata } from 'next';
@@ -24,6 +25,7 @@ export default async function CarriersPage({
   // Reading `searchParams` also makes the page render per request.
   const params = await searchParams;
   const query = parseListQuery(ListCarriersQuerySchema, { limit: PAGE_SIZE, ...params });
+  const canWrite = (await getPermissions()).has('carriers:write');
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
@@ -33,7 +35,7 @@ export default async function CarriersPage({
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className={canWrite ? 'lg:col-span-2' : 'lg:col-span-3'}>
           <CardHeader>
             <CardTitle>Registry</CardTitle>
             <FilterLinks
@@ -57,14 +59,16 @@ export default async function CarriersPage({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Register a carrier</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <RegisterCarrierForm />
-          </CardContent>
-        </Card>
+        {canWrite && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Register a carrier</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <RegisterCarrierForm />
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

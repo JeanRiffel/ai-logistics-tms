@@ -18,8 +18,12 @@ const renderList = (page: Partial<ListShipmentsResponse>) =>
     ),
   );
 
-const renderDetails = (shipment: Shipment, actions?: React.ReactNode) =>
-  text(renderToStaticMarkup(<ShipmentDetails shipment={shipment} actions={actions} />));
+const renderDetails = (shipment: Shipment, actions?: React.ReactNode, canReport = true) =>
+  text(
+    renderToStaticMarkup(
+      <ShipmentDetails shipment={shipment} actions={actions} canReport={canReport} />,
+    ),
+  );
 
 describe('ShipmentList', () => {
   it('links each shipment and shows carrier, price and status', () => {
@@ -70,6 +74,13 @@ describe('ShipmentDetails', () => {
     expect(html).toContain('Dispatched');
     expect(html).toContain('BR123456789');
     expect(html).not.toContain('Not dispatched yet');
+  });
+
+  it('offers reporting an occurrence only to who may open one', () => {
+    const link = `href="/occurrences/new?shipmentId=${createdShipment.id}"`;
+
+    expect(renderDetails(createdShipment)).toContain(link);
+    expect(renderDetails(createdShipment, undefined, false)).not.toContain(link);
   });
 
   it('renders the actions the page provides', () => {

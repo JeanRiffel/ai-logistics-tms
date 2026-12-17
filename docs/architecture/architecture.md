@@ -234,8 +234,10 @@ deployment must set `NODE_ENV=production`.
 
 The API requires a session on every route outside a short public list
 ([Identity 001](../specifications/identity-001-users-and-sessions.md)): a `preParsing` hook in
-`shared/http/authentication.ts`, given `authenticate(token)` by the module registry. Roles are not
-enforced yet. `HOST` defaults to `127.0.0.1` in every environment, so exposing the API is a
+`shared/http/authentication.ts`, given `authenticate(token)` by the module registry. Permissions are
+checked in the application layer: the hook puts a `CallerContext` on the request, routes pass it
+on, and every use case and public module operation calls `requirePermission`
+(`shared/application/authorization.ts`). `HOST` defaults to `127.0.0.1` in every environment, so exposing the API is a
 deliberate choice (containers must set `HOST=0.0.0.0`).
 
 One endpoint is authenticated: tracking ingestion is signed per carrier

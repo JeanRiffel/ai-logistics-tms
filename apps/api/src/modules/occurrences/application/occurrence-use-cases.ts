@@ -1,3 +1,5 @@
+import type { CallerContext } from '../../../shared/application/caller-context.js';
+import { requirePermission } from '../../../shared/application/authorization.js';
 import { ApplicationError, NotFoundError } from '../../../shared/errors/application-error.js';
 import type { ShipmentsApi } from '../../shipments/index.js';
 import type { TrackingApi } from '../../tracking/index.js';
@@ -46,12 +48,13 @@ export function makeOpenOccurrence({
   newId,
   now,
 }: OccurrenceUseCaseDeps) {
-  return async (command: OpenOccurrenceCommand): Promise<Occurrence> => {
+  return async (caller: CallerContext, command: OpenOccurrenceCommand): Promise<Occurrence> => {
+    requirePermission(caller, 'occurrences:write');
     let shipmentId = command.shipmentId;
     let trackingEventId: string | null = null;
 
     if (command.trackingEventId) {
-      const event = await tracking.findEvent(command.trackingEventId);
+      const event = await tracking.findEvent(caller, command.trackingEventId);
       if (!event) throw new NotFoundError('Tracking event', command.trackingEventId);
       if (!event.shipmentId) throw trackingEventNotMatched();
       if (shipmentId && shipmentId !== event.shipmentId) throw trackingEventShipmentMismatch();
@@ -65,7 +68,7 @@ export function makeOpenOccurrence({
         ],
       });
     }
-    if (!(await shipments.findShipment(shipmentId)))
+    if (!(await shipments.findShipment(caller, shipmentId)))
       throw new NotFoundError('Shipment', shipmentId);
 
     const occurrence = Occurrence.open({
@@ -88,7 +91,8 @@ export function makeOpenOccurrence({
 }
 
 export function makeGetOccurrence({ occurrences }: OccurrenceUseCaseDeps) {
-  return async (id: string): Promise<Occurrence> => {
+  return async (caller: CallerContext, id: string): Promise<Occurrence> => {
+    requirePermission(caller, 'occurrences:read');
     const occurrence = await occurrences.findById(id);
     if (!occurrence) throw new NotFoundError('Occurrence', id);
     return occurrence;
@@ -96,14 +100,23 @@ export function makeGetOccurrence({ occurrences }: OccurrenceUseCaseDeps) {
 }
 
 export function makeListOccurrences({ occurrences }: OccurrenceUseCaseDeps) {
-  return (criteria: ListOccurrencesCriteria): Promise<OccurrencePage> => occurrences.list(criteria);
+  return async (
+    caller: CallerContext,
+    criteria: ListOccurrencesCriteria,
+  ): Promise<OccurrencePage> => {
+    requirePermission(caller, 'occurrences:read');
+    return occurrences.list(criteria);
+  };
 }
 
 /** Occurrences by status and severity now. */
 export function makeSummarizeOccurrences({
   occurrences,
 }: Pick<OccurrenceUseCaseDeps, 'occurrences'>) {
-  return (): Promise<OccurrenceCounts> => occurrences.summarize();
+  return async (caller: CallerContext): Promise<OccurrenceCounts> => {
+    requirePermission(caller, 'occurrences:read');
+    return occurrences.summarize();
+  };
 }
 
 /** Loads, applies one handling step, saves. Each step appends to the occurrence's history. */
@@ -115,7 +128,8 @@ function makeStep<Command extends { id: string; actor: string }>(
     step: { actionId: string; actor: string; now: Date },
   ) => void,
 ) {
-  return async (command: Command): Promise<Occurrence> => {
+  return async (caller: CallerContext, command: Command): Promise<Occurrence> => {
+    requirePermission(caller, 'occurrences:write');
     const occurrence = await occurrences.findById(command.id);
     if (!occurrence) throw new NotFoundError('Occurrence', command.id);
     apply(occurrence, command, { actionId: newId(), actor: command.actor, now: now() });

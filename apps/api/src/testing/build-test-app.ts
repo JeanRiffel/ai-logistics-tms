@@ -4,6 +4,7 @@ import { buildApp } from '../app.js';
 import type { AppDependencies } from '../app-dependencies.js';
 import { createInMemoryIdentityRepository, createUserAdmin } from '../modules/identity/index.js';
 import { loadConfig } from '../shared/config/env.js';
+import { CALLER } from './callers.js';
 import type { Database, DatabaseConnection } from '../shared/database/database.js';
 
 export interface FakeDatabase extends DatabaseConnection {
@@ -49,7 +50,7 @@ export async function buildSignedInTestApp(
   adapterOverrides: AppDependencies['adapterOverrides'] = {},
 ) {
   const identity = createInMemoryIdentityRepository();
-  await createUserAdmin({ db: database.db, repository: identity }).createUser({
+  await createUserAdmin({ db: database.db, repository: identity }).createUser(CALLER, {
     ...TEST_USER,
     name: 'Tester',
     role: 'admin',

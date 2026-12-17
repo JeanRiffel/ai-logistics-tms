@@ -59,6 +59,10 @@ PostgreSQL, without paid services or extra infrastructure.
 Implementation note (slice 3): the hook runs at `preParsing`, not `onRequest`, so that the per-route
 rate limit, itself an `onRequest` hook, also counts refused requests.
 
+Implementation note (slice 4): carrier ingestion needed a permission no role has
+(`tracking:write`, held by the signed carrier's caller), and the web learns what to offer from
+`GET /api/v1/auth/session` rather than from a second cookie.
+
 ## Alternatives considered
 
 - **External OpenID Connect provider** (Keycloak, Auth0, Clerk). Standard, offers MFA and recovery,

@@ -26,7 +26,7 @@ import {
 
 const text = (html: string) => html.replace(/&#x27;/g, "'").replace(/ /g, ' ');
 
-const renderList = (page: Partial<ListOccurrencesResponse>, filtered = false) =>
+const renderList = (page: Partial<ListOccurrencesResponse>, filtered = false, canOpen = true) =>
   text(
     renderToStaticMarkup(
       <OccurrenceList
@@ -39,6 +39,7 @@ const renderList = (page: Partial<ListOccurrencesResponse>, filtered = false) =>
         }}
         searchParams={{}}
         filtered={filtered}
+        canOpen={canOpen}
       />,
     ),
   );
@@ -69,6 +70,10 @@ describe('OccurrenceList', () => {
     expect(html).toContain('21–40 of 45');
     expect(html).toContain('href="/occurrences"');
     expect(html).toContain('href="/occurrences?offset=40"');
+  });
+
+  it('does not invite who may not open one', () => {
+    expect(renderList({ items: [], total: 0 }, false, false)).not.toContain('/occurrences/new');
   });
 
   it('invites to open the first occurrence when there are none', () => {

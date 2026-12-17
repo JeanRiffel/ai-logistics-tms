@@ -10,6 +10,7 @@ import { describeWithDatabase, testDatabaseUrl } from '../testing/test-database.
 import { createTrackingSecretIssuer } from '../modules/carriers/index.js';
 import { createInMemoryIdentityRepository, createUserAdmin } from '../modules/identity/index.js';
 import { seedDemoData } from './seed-demo-data.js';
+import { CALLER } from '../testing/callers.js';
 
 // The seed needs an empty database while other integration tests share the test one, so it gets
 // its own throwaway database on the same server.
@@ -39,7 +40,7 @@ describeWithDatabase('demo data seed', () => {
     });
     app = await buildSignedInTestApp(database, { RATE_LIMIT_ENABLED: 'false' });
     seedApp = await buildTestApp(database, { RATE_LIMIT_ENABLED: 'false' }, { identity });
-    await createUserAdmin({ db: database.db, repository: identity }).createUser({
+    await createUserAdmin({ db: database.db, repository: identity }).createUser(CALLER, {
       ...operator,
       name: 'Seed',
       role: 'admin',
@@ -54,10 +55,18 @@ describeWithDatabase('demo data seed', () => {
   });
 
   // The key `buildTestApp` configures, so the app can open what is issued here.
-  const issueSecret = () =>
-    createTrackingSecretIssuer({ db: database.db, trackingSecretKey: '11'.repeat(32) });
+  const issueSecret = () => {
+    const issue = createTrackingSecretIssuer({
+      db: database.db,
+      trackingSecretKey: '11'.repeat(32),
+    });
+    return (carrierId: string) => issue(CALLER, carrierId);
+  };
 
-  const createUser = () => createUserAdmin({ db: database.db }).createUser;
+  const createUser = () => {
+    const users = createUserAdmin({ db: database.db });
+    return (input: Parameters<typeof users.createUser>[1]) => users.createUser(CALLER, input);
+  };
 
   it('loads every scenario into an empty database and refuses to run twice', async () => {
     await expect(seedDemoData(seedApp, operator, issueSecret(), createUser())).resolves.toEqual({

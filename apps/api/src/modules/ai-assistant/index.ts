@@ -42,6 +42,7 @@ export function createAiAssistant(options: AiAssistantOptions): AiAssistant {
 }
 
 export type { CallerContext } from './domain/caller-context.js';
+export { assistantCallerFor, ASSISTANT_PERMISSIONS } from './domain/caller-context.js';
 export type { EvidenceRef } from './domain/evidence.js';
 export type {
   ToolAuditSink,

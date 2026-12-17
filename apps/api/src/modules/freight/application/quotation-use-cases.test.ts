@@ -7,6 +7,7 @@ import { createMockQuoteProvider } from '../infrastructure/providers/mock-quote-
 import { InMemoryQuotationRepository } from '../testing/in-memory-quotation-repository.js';
 import { CARRIER_A, CARRIER_B, HOUR, ORDER_ID, T0 } from '../testing/quotation-fixtures.js';
 import { makeQuotationUseCases } from './quotation-use-cases.js';
+import { CALLER } from '../../../testing/callers.js';
 
 const item = {
   sku: 'S',
@@ -79,7 +80,7 @@ describe('quotation use cases', () => {
   });
 
   it('quotes every active carrier service and snapshots the parcel', async () => {
-    const quotation = await build().requestQuotation({ orderId: ORDER_ID });
+    const quotation = await build().requestQuotation(CALLER, { orderId: ORDER_ID });
 
     expect(quotation.status).toBe('quoted');
     expect(quotation.snapshot().quotes).toHaveLength(4);
@@ -96,11 +97,11 @@ describe('quotation use cases', () => {
 
   it('refuses unknown and non ready_to_ship orders', async () => {
     current = null;
-    await expect(build().requestQuotation({ orderId: ORDER_ID })).rejects.toMatchObject({
+    await expect(build().requestQuotation(CALLER, { orderId: ORDER_ID })).rejects.toMatchObject({
       kind: 'not_found',
     });
     current = order({ status: 'pending_data' });
-    await expect(build().requestQuotation({ orderId: ORDER_ID })).rejects.toMatchObject({
+    await expect(build().requestQuotation(CALLER, { orderId: ORDER_ID })).rejects.toMatchObject({
       code: 'ORDER_NOT_QUOTABLE',
     });
   });
@@ -112,7 +113,7 @@ describe('quotation use cases', () => {
           ? Promise.reject(new QuoteProviderError('CARRIER_UNAVAILABLE', 'down'))
           : createMockQuoteProvider().quote(input, signal),
     };
-    const quotation = await build().requestQuotation({ orderId: ORDER_ID });
+    const quotation = await build().requestQuotation(CALLER, { orderId: ORDER_ID });
     const quotes = quotation.snapshot().quotes;
 
     expect(quotation.status).toBe('quoted');
@@ -127,7 +128,7 @@ describe('quotation use cases', () => {
 
   it('hides unexpected provider errors behind a generic failure', async () => {
     provider = { quote: () => Promise.reject(new Error('secret internals')) };
-    const quotation = await build().requestQuotation({ orderId: ORDER_ID });
+    const quotation = await build().requestQuotation(CALLER, { orderId: ORDER_ID });
 
     expect(quotation.status).toBe('no_quote');
     expect(JSON.stringify(quotation.snapshot().quotes)).not.toContain('secret');
@@ -136,7 +137,7 @@ describe('quotation use cases', () => {
 
   it('records a timeout when a carrier does not answer in time', async () => {
     provider = { quote: () => new Promise(() => undefined) };
-    const quotation = await build(20).requestQuotation({ orderId: ORDER_ID });
+    const quotation = await build(20).requestQuotation(CALLER, { orderId: ORDER_ID });
 
     expect(quotation.status).toBe('no_quote');
     expect(quotation.snapshot().quotes.map((q) => q.failure?.code)).toEqual([
@@ -147,29 +148,29 @@ describe('quotation use cases', () => {
 
   it('is no_quote when there are no active carriers or no coverage', async () => {
     carrierIds = [];
-    expect((await build().requestQuotation({ orderId: ORDER_ID })).status).toBe('no_quote');
+    expect((await build().requestQuotation(CALLER, { orderId: ORDER_ID })).status).toBe('no_quote');
 
     carrierIds = [CARRIER_A];
     current = order({ deliveryAddress: { ...order().deliveryAddress, cep: '99000000' } });
-    expect((await build().requestQuotation({ orderId: ORDER_ID })).status).toBe('no_quote');
+    expect((await build().requestQuotation(CALLER, { orderId: ORDER_ID })).status).toBe('no_quote');
   });
 
   it('selects a quote, once', async () => {
     const useCases = build();
-    const quotation = await useCases.requestQuotation({ orderId: ORDER_ID });
+    const quotation = await useCases.requestQuotation(CALLER, { orderId: ORDER_ID });
     const quoteId = quotation.ranked('cheapest')[0]!.quote.id;
 
-    const selected = await useCases.selectQuote({ quotationId: quotation.id, quoteId });
+    const selected = await useCases.selectQuote(CALLER, { quotationId: quotation.id, quoteId });
     expect(selected.selectedQuoteId).toBe(quoteId);
-    expect((await useCases.getQuotation(quotation.id)).status).toBe('selected');
+    expect((await useCases.getQuotation(CALLER, quotation.id)).status).toBe('selected');
     await expect(
-      useCases.selectQuote({ quotationId: quotation.id, quoteId }),
+      useCases.selectQuote(CALLER, { quotationId: quotation.id, quoteId }),
     ).rejects.toMatchObject({ code: 'QUOTATION_ALREADY_SELECTED' });
   });
 
   async function requestAndPick() {
     const useCases = build();
-    const quotation = await useCases.requestQuotation({ orderId: ORDER_ID });
+    const quotation = await useCases.requestQuotation(CALLER, { orderId: ORDER_ID });
     const quoteId = quotation.ranked('cheapest')[0]!.quote.id;
     return { useCases, id: quotation.id, quoteId };
   }
@@ -182,7 +183,7 @@ describe('quotation use cases', () => {
     const save = vi.spyOn(repository, 'save');
     clock = afterExpiry;
 
-    const read = await useCases.getQuotation(id);
+    const read = await useCases.getQuotation(CALLER, id);
 
     expect(read.status).toBe('expired');
     // The moment it expired, not the moment it was read.
@@ -195,7 +196,7 @@ describe('quotation use cases', () => {
     const { useCases, id, quoteId } = await requestAndPick();
     clock = afterExpiry;
 
-    await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+    await expect(useCases.selectQuote(CALLER, { quotationId: id, quoteId })).rejects.toMatchObject({
       code: 'QUOTE_EXPIRED',
     });
 
@@ -205,7 +206,7 @@ describe('quotation use cases', () => {
       updatedAt: expiresAt,
       version: 2,
     });
-    await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+    await expect(useCases.selectQuote(CALLER, { quotationId: id, quoteId })).rejects.toMatchObject({
       code: 'QUOTE_EXPIRED',
     });
   });
@@ -226,7 +227,7 @@ describe('quotation use cases', () => {
     loseNextSave(id, (concurrent) => concurrent.expireIfDue(afterExpiry));
     clock = afterExpiry;
 
-    await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+    await expect(useCases.selectQuote(CALLER, { quotationId: id, quoteId })).rejects.toMatchObject({
       code: 'QUOTE_EXPIRED',
     });
     expect((await repository.findById(id))?.snapshot()).toMatchObject({
@@ -240,7 +241,7 @@ describe('quotation use cases', () => {
     loseNextSave(id, (concurrent) => concurrent.select(quoteId, T0));
     clock = afterExpiry;
 
-    await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+    await expect(useCases.selectQuote(CALLER, { quotationId: id, quoteId })).rejects.toMatchObject({
       code: 'QUOTATION_ALREADY_SELECTED',
     });
     expect((await repository.findById(id))?.status).toBe('selected');
@@ -252,7 +253,9 @@ describe('quotation use cases', () => {
       const { useCases, id, quoteId } = await requestAndPick();
       current = order({ status });
 
-      await expect(useCases.selectQuote({ quotationId: id, quoteId })).rejects.toMatchObject({
+      await expect(
+        useCases.selectQuote(CALLER, { quotationId: id, quoteId }),
+      ).rejects.toMatchObject({
         code: 'ORDER_NOT_QUOTABLE',
       });
       expect((await repository.findById(id))?.snapshot()).toMatchObject({
@@ -265,17 +268,19 @@ describe('quotation use cases', () => {
 
   it('answers not found for unknown quotations', async () => {
     const useCases = build();
-    await expect(useCases.getQuotation('x')).rejects.toMatchObject({ kind: 'not_found' });
-    await expect(useCases.selectQuote({ quotationId: 'x', quoteId: 'y' })).rejects.toMatchObject({
+    await expect(useCases.getQuotation(CALLER, 'x')).rejects.toMatchObject({ kind: 'not_found' });
+    await expect(
+      useCases.selectQuote(CALLER, { quotationId: 'x', quoteId: 'y' }),
+    ).rejects.toMatchObject({
       kind: 'not_found',
     });
   });
 
   it('lists with filters that take quote validity into account', async () => {
     const useCases = build();
-    const { id } = await useCases.requestQuotation({ orderId: ORDER_ID });
+    const { id } = await useCases.requestQuotation(CALLER, { orderId: ORDER_ID });
     const list = (status?: 'quoted' | 'expired') =>
-      useCases.listQuotations({ orderId: ORDER_ID, status, limit: 10, offset: 0 });
+      useCases.listQuotations(CALLER, { orderId: ORDER_ID, status, limit: 10, offset: 0 });
 
     expect((await list('quoted')).total).toBe(1);
     expect((await list('expired')).total).toBe(0);
@@ -288,8 +293,8 @@ describe('quotation use cases', () => {
     expect(expired.items.map((q) => [q.id, q.status])).toEqual([[id, 'expired']]);
     expect((await list()).items[0]?.status).toBe('expired');
     expect((await repository.findById(id))?.status).toBe('quoted');
-    expect((await useCases.listQuotations({ orderId: 'other', limit: 10, offset: 0 })).total).toBe(
-      0,
-    );
+    expect(
+      (await useCases.listQuotations(CALLER, { orderId: 'other', limit: 10, offset: 0 })).total,
+    ).toBe(0);
   });
 });

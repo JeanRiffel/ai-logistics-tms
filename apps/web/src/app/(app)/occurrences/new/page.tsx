@@ -1,3 +1,5 @@
+import { NotAllowed } from '@/components/feedback/not-allowed';
+import { getPermissions } from '@/lib/auth/permissions';
 import { UuidSchema } from '@tms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -21,6 +23,7 @@ export default async function NewOccurrencePage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
+  const canWrite = (await getPermissions()).has('occurrences:write');
   const shipmentId = uuidParam(params.shipmentId);
   const trackingEventId = uuidParam(params.trackingEventId);
   const back = shipmentId
@@ -41,12 +44,18 @@ export default async function NewOccurrencePage({
           Opening an occurrence does not change the shipment.
         </p>
       </div>
-      <DemoOperatorNotice operator={loadDemoOperator()} />
-      <Card>
-        <CardContent>
-          <OpenOccurrenceForm shipmentId={shipmentId} trackingEventId={trackingEventId} />
-        </CardContent>
-      </Card>
+      {canWrite ? (
+        <>
+          <DemoOperatorNotice operator={loadDemoOperator()} />
+          <Card>
+            <CardContent>
+              <OpenOccurrenceForm shipmentId={shipmentId} trackingEventId={trackingEventId} />
+            </CardContent>
+          </Card>
+        </>
+      ) : (
+        <NotAllowed />
+      )}
     </div>
   );
 }

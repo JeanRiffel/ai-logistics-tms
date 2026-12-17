@@ -37,6 +37,9 @@ Adding a module:
    then run `pnpm db:generate` and commit the migration. drizzle-kit discovers the file by path.
 4. Register the module plugin in `modules/index.ts` under the `/api/v1` prefix.
 
+Authorization: every use case and every operation of a public API takes a `CallerContext` first and
+starts with `requirePermission`; a module calling another passes its caller on.
+
 Boundaries are enforced by `pnpm lint` (`architecture/module-boundaries` and `no-restricted-imports`
 on `domain/`).
 

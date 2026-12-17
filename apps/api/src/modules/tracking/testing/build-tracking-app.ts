@@ -10,6 +10,7 @@ import { hmacHex } from '../../carriers/index.js';
 import { signTrackingRequest, trackingModule } from '../index.js';
 import { InMemoryTrackingEventRepository } from './in-memory-tracking-event-repository.js';
 import { carrierSummary, type FakeShipments } from './tracking-fixtures.js';
+import { CALLER } from '../../../testing/callers.js';
 
 /** The fake carrier's current secret; no other carrier has one. */
 export const CARRIER_SECRET = 'a1'.repeat(32);
@@ -39,13 +40,18 @@ export async function buildTrackingApp(
   app.setErrorHandler(errorHandler);
   app.setNotFoundHandler(notFoundHandler);
 
+  // Stands in for the authentication hook; the signed route makes its own caller.
+  app.addHook('onRequest', async (request) => {
+    request.caller = CALLER;
+  });
+
   const carrier = carrierSummary();
   await app.register(trackingModule, {
     db: {} as never,
     repository: new InMemoryTrackingEventRepository(),
     shipments,
     carriers: {
-      findCarrier: (id) => Promise.resolve(id === carrier.id ? carrier : null),
+      findCarrier: (_caller, id) => Promise.resolve(id === carrier.id ? carrier : null),
       verifyTrackingSignature: (id, message, signature) =>
         Promise.resolve(id === carrier.id && hmacHex(CARRIER_SECRET, message) === signature),
     },
