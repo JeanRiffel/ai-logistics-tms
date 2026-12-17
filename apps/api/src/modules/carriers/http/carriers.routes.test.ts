@@ -1,7 +1,7 @@
 import { ApiErrorResponseSchema, CarrierSchema, ListCarriersResponseSchema } from '@tms/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppInstance } from '../../../shared/http/types.js';
-import { buildTestApp } from '../../../testing/build-test-app.js';
+import { buildSignedInTestApp } from '../../../testing/build-test-app.js';
 import { InMemoryCarrierRepository } from '../testing/in-memory-carrier-repository.js';
 import { createCarriersApi } from '../index.js';
 
@@ -14,7 +14,7 @@ describe('carriers HTTP API', () => {
 
   beforeEach(async () => {
     repository = new InMemoryCarrierRepository();
-    app = await buildTestApp(undefined, {}, { carriers: repository });
+    app = await buildSignedInTestApp(undefined, {}, { carriers: repository });
   });
 
   afterEach(async () => {

@@ -40,7 +40,16 @@ role, all with the password `tms-demo-password`:
 | `admin@example.com`    | `admin`    |
 
 These accounts are for local demonstration only; the seed never runs in production. Without the
-seed, create your own with `pnpm users:create`. Roles are not enforced yet.
+seed, create your own with `pnpm users:create`. The API requires a session, but roles are not
+enforced yet: any account can do everything.
+
+To try the API directly (or from the docs UI, with **Authorize**), sign in and send the token:
+
+```bash
+curl -s http://localhost:3333/api/v1/auth/sessions -H 'content-type: application/json' \
+  -d '{"email":"operator@example.com","password":"tms-demo-password"}'
+curl -s http://localhost:3333/api/v1/orders -H "authorization: Bearer <token>"
+```
 
 1. **Carriers** → register a carrier (legal name and a valid CNPJ).
 2. **Orders** → **New order**: recipient, address and items.
@@ -72,12 +81,11 @@ users share the web server's. A dashboard load costs 3 of them (one summary per 
 
 ## Known limitations
 
-- **No authentication or authorization.** Anyone who reaches the API or the web app can read and
-  write. Occurrence steps record a declared actor: the web app sends one demo identity from its
+- **No authorization yet.** Every account can read and change everything: roles are not enforced.
+  Occurrence steps still record a declared actor: the web app sends one demo identity from its
   `DEMO_OPERATOR` setting and says so on screen. See
-  [authentication readiness](docs/architecture/authentication-authorization-readiness.md). The web
-  app asks users to sign in ([Identity 001](docs/specifications/identity-001-users-and-sessions.md)),
-  but the API does not require it yet.
+  [authentication readiness](docs/architecture/authentication-authorization-readiness.md) and
+  [Identity 001](docs/specifications/identity-001-users-and-sessions.md).
 - **No real carrier integration.** Quotes come from a deterministic mock provider; recording a
   dispatch does not contact the carrier; tracking events arrive only through the ingestion endpoint,
   signed with the carrier's secret (ADR-008). The web app cannot post events.

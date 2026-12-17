@@ -1,7 +1,8 @@
 /* eslint-disable no-console -- command-line tool: its output is the console. */
+import { randomBytes } from 'node:crypto';
 import { buildApp } from '../app.js';
 import { createTrackingSecretIssuer } from '../modules/carriers/index.js';
-import { createUserAdmin } from '../modules/identity/index.js';
+import { createInMemoryIdentityRepository, createUserAdmin } from '../modules/identity/index.js';
 import { loadConfig } from '../shared/config/env.js';
 import { createDatabaseConnection } from '../shared/database/database.js';
 import { DEMO_PASSWORD, USERS } from './demo-data.js';
@@ -14,6 +15,15 @@ async function main(): Promise<void> {
     throw new Error('The demo seed must never run in production.');
   }
   const database = createDatabaseConnection(config.database);
+  // The seed signs in as a user that exists only in this process, so the database gets no account
+  // until it is known to be empty.
+  const identity = createInMemoryIdentityRepository();
+  const operator = { email: 'seed@example.com', password: randomBytes(24).toString('base64url') };
+  await createUserAdmin({ db: database.db, repository: identity }).createUser({
+    ...operator,
+    name: 'Demo seed',
+    role: 'admin',
+  });
   // Requests are injected in-process, so rate limiting and API docs are irrelevant here.
   const app = await buildApp({
     config: {
@@ -23,6 +33,7 @@ async function main(): Promise<void> {
       openapi: { enabled: false },
     },
     database,
+    adapterOverrides: { identity },
   });
   try {
     const issueTrackingSecret = createTrackingSecretIssuer({
@@ -30,7 +41,7 @@ async function main(): Promise<void> {
       trackingSecretKey: config.tracking.secretKey,
     });
     const { createUser } = createUserAdmin({ db: database.db });
-    const summary = await seedDemoData(app, issueTrackingSecret, createUser);
+    const summary = await seedDemoData(app, operator, issueTrackingSecret, createUser);
     console.log('Demo data loaded:', summary);
     console.log(`Demo accounts (password "${DEMO_PASSWORD}"):`);
     for (const { email, role } of USERS) console.log(`  ${email} (${role})`);

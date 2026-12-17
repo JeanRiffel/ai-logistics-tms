@@ -5,10 +5,10 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { AppInstance } from '../shared/http/types.js';
 import { createDatabaseConnection, type DatabaseConnection } from '../shared/database/database.js';
-import { buildTestApp } from '../testing/build-test-app.js';
+import { buildSignedInTestApp, buildTestApp } from '../testing/build-test-app.js';
 import { describeWithDatabase, testDatabaseUrl } from '../testing/test-database.js';
 import { createTrackingSecretIssuer } from '../modules/carriers/index.js';
-import { createUserAdmin } from '../modules/identity/index.js';
+import { createInMemoryIdentityRepository, createUserAdmin } from '../modules/identity/index.js';
 import { seedDemoData } from './seed-demo-data.js';
 
 // The seed needs an empty database while other integration tests share the test one, so it gets
@@ -17,6 +17,9 @@ describeWithDatabase('demo data seed', () => {
   const name = `seed_test_${randomUUID().replaceAll('-', '')}`;
   let database: DatabaseConnection;
   let app: AppInstance;
+  let seedApp: AppInstance;
+  const identity = createInMemoryIdentityRepository();
+  const operator = { email: 'seed@example.com', password: 'a seed-only password' };
 
   async function onServer(statement: string) {
     const client = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
@@ -34,11 +37,18 @@ describeWithDatabase('demo data seed', () => {
       migrationsSchema: 'drizzle',
       migrationsTable: '__drizzle_migrations',
     });
-    app = await buildTestApp(database, { RATE_LIMIT_ENABLED: 'false' });
+    app = await buildSignedInTestApp(database, { RATE_LIMIT_ENABLED: 'false' });
+    seedApp = await buildTestApp(database, { RATE_LIMIT_ENABLED: 'false' }, { identity });
+    await createUserAdmin({ db: database.db, repository: identity }).createUser({
+      ...operator,
+      name: 'Seed',
+      role: 'admin',
+    });
   });
 
   afterAll(async () => {
     await app?.close();
+    await seedApp?.close();
     await database?.close();
     await onServer(`drop database if exists ${name} with (force)`);
   });
@@ -50,7 +60,7 @@ describeWithDatabase('demo data seed', () => {
   const createUser = () => createUserAdmin({ db: database.db }).createUser;
 
   it('loads every scenario into an empty database and refuses to run twice', async () => {
-    await expect(seedDemoData(app, issueSecret(), createUser())).resolves.toEqual({
+    await expect(seedDemoData(seedApp, operator, issueSecret(), createUser())).resolves.toEqual({
       carriers: 4,
       orders: 17,
       quotations: 13,
@@ -59,7 +69,7 @@ describeWithDatabase('demo data seed', () => {
       occurrences: 5,
       users: 3,
     });
-    await expect(seedDemoData(app, issueSecret(), createUser())).rejects.toThrow(
+    await expect(seedDemoData(seedApp, operator, issueSecret(), createUser())).rejects.toThrow(
       'already has data',
     );
 

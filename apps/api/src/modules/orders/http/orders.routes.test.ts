@@ -6,7 +6,7 @@ import {
 } from '@tms/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppInstance } from '../../../shared/http/types.js';
-import { buildTestApp } from '../../../testing/build-test-app.js';
+import { buildSignedInTestApp } from '../../../testing/build-test-app.js';
 import { runImmediately } from '../../../testing/immediate-transaction.js';
 import type { ShipmentRepository } from '../../shipments/index.js';
 import { createOrdersApi } from '../index.js';
@@ -53,7 +53,7 @@ describe('orders HTTP API', () => {
     // Cancelling asks Shipments for an open shipment; none here. The cancellation of a real one is
     // covered against PostgreSQL in shipments/order-shipment-consistency.integration.test.ts.
     findOpenShipment = vi.fn<ShipmentRepository['findActiveByOrderId']>().mockResolvedValue(null);
-    app = await buildTestApp(
+    app = await buildSignedInTestApp(
       undefined,
       {},
       {

@@ -1,7 +1,7 @@
 import { ApiErrorResponseSchema } from '@tms/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { buildTestApp } from '../../testing/build-test-app.js';
+import { buildSignedInTestApp } from '../../testing/build-test-app.js';
 import type { AppInstance } from './types.js';
 
 describe('requireJsonContentType', () => {
@@ -10,7 +10,7 @@ describe('requireJsonContentType', () => {
 
   beforeEach(async () => {
     handler.mockClear();
-    app = await buildTestApp();
+    app = await buildSignedInTestApp();
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
       app.route({
         method,

@@ -1,12 +1,15 @@
 import {
   ConcurrentModificationError,
   ConflictError,
-} from '../../../shared/errors/application-error.js';
-import type { IdentityRepository } from '../domain/identity.repository.js';
-import type { Session } from '../domain/session.js';
-import type { UserProps } from '../domain/user.js';
+} from '../../../../shared/errors/application-error.js';
+import type { IdentityRepository } from '../../domain/identity.repository.js';
+import type { Session } from '../../domain/session.js';
+import type { UserProps } from '../../domain/user.js';
 
-/** Test double with the same observable behavior as the PostgreSQL adapter. */
+/**
+ * Users and sessions held in memory, behaving like the PostgreSQL adapter: for tests and for the
+ * seed's own temporary user, which must leave no account behind.
+ */
 export class InMemoryIdentityRepository implements IdentityRepository {
   private readonly users = new Map<string, UserProps>();
   readonly sessions = new Map<string, Session>();

@@ -1,6 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildTestApp, createFakeDatabase } from '../../testing/build-test-app.js';
+import {
+  buildSignedInTestApp,
+  buildTestApp,
+  createFakeDatabase,
+} from '../../testing/build-test-app.js';
 
 describe('OpenAPI documentation routes', () => {
   let app: FastifyInstance;
@@ -28,8 +32,8 @@ describe('OpenAPI documentation routes', () => {
     expect(ui.statusCode).toBe(404);
   });
 
-  it('exposes the documentation in production only when explicitly enabled', async () => {
-    app = await buildTestApp(createFakeDatabase(), {
+  it('exposes the documentation in production only when enabled, and to sessions', async () => {
+    app = await buildSignedInTestApp(createFakeDatabase(), {
       NODE_ENV: 'production',
       OPENAPI_ENABLED: 'true',
     });

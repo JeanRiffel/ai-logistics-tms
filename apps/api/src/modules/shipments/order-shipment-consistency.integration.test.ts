@@ -9,7 +9,7 @@ import {
   type DatabaseConnection,
 } from '../../shared/database/database.js';
 import type { AppInstance } from '../../shared/http/types.js';
-import { buildTestApp } from '../../testing/build-test-app.js';
+import { buildSignedInTestApp } from '../../testing/build-test-app.js';
 import { describeWithDatabase, testDatabaseUrl } from '../../testing/test-database.js';
 
 // Dispatch, shipment creation and order cancellation write to Shipments and Orders in one
@@ -40,7 +40,7 @@ describeWithDatabase('order and shipment consistency (PostgreSQL)', () => {
       migrationsSchema: 'drizzle',
       migrationsTable: '__drizzle_migrations',
     });
-    app = await buildTestApp(database, { RATE_LIMIT_ENABLED: 'false' });
+    app = await buildSignedInTestApp(database, { RATE_LIMIT_ENABLED: 'false' });
     sql = postgres(url, { max: 2, onnotice: () => {} });
     for (const { active: _active, ...carrier } of CARRIERS.filter((c) => c.active)) {
       await post<Carrier>('/carriers', carrier);
@@ -228,7 +228,7 @@ describeWithDatabase('order and shipment consistency (PostgreSQL)', () => {
     const { quotationId } = await quotedOrder();
     // A query left outside the transaction would wait forever for the only connection.
     const single = createDatabaseConnection({ url, poolMax: 1 });
-    const singleApp = await buildTestApp(single, { RATE_LIMIT_ENABLED: 'false' });
+    const singleApp = await buildSignedInTestApp(single, { RATE_LIMIT_ENABLED: 'false' });
     try {
       const created = await inject('/shipments', { quotationId }, singleApp);
       expect(created.statusCode).toBe(201);

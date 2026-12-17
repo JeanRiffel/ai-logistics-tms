@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppInstance } from '../../../shared/http/types.js';
 import { buildTestApp } from '../../../testing/build-test-app.js';
 import { createUserAdmin, createIdentityApi } from '../index.js';
-import { InMemoryIdentityRepository } from '../testing/in-memory-identity-repository.js';
+import { InMemoryIdentityRepository } from '../infrastructure/persistence/in-memory-identity-repository.js';
 import { SIGN_IN_LIMIT } from './auth.routes.js';
 
 const PASSWORD = 'correct horse battery';
@@ -51,12 +51,12 @@ describe('authentication HTTP API', () => {
     expect(await caller(body.token)).toMatchObject({ callerId: body.user.id });
   });
 
-  it('signs out, and succeeds again for an ended session', async () => {
+  it('signs out, and refuses the ended session', async () => {
     const { token } = (await signIn()).json<{ token: string }>();
 
     expect((await signOut(`Bearer ${token}`)).statusCode).toBe(200);
     expect(await caller(token)).toBeNull();
-    expect((await signOut(`Bearer ${token}`)).statusCode).toBe(200);
+    expect((await signOut(`Bearer ${token}`)).statusCode).toBe(401);
   });
 
   it('answers 401 to wrong credentials and to a sign-out without a token', async () => {

@@ -18,6 +18,7 @@ export const healthRoutes: FastifyPluginAsyncZod<HealthRoutesOptions> = async (a
       // Probes must never be throttled: a 429 would make an orchestrator restart a healthy API.
       config: { rateLimit: false },
       schema: {
+        security: [],
         tags: ['Health'],
         summary: 'Service health',
         description:

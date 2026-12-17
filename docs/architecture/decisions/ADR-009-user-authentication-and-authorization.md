@@ -56,6 +56,9 @@ PostgreSQL, without paid services or extra infrastructure.
 10. **AI assistant:** acts with its user's context, restricted to the permissions also granted to the
     assistant. Operational approval stays a separate, later decision (readiness §5.6).
 
+Implementation note (slice 3): the hook runs at `preParsing`, not `onRequest`, so that the per-route
+rate limit, itself an `onRequest` hook, also counts refused requests.
+
 ## Alternatives considered
 
 - **External OpenID Connect provider** (Keycloak, Auth0, Clerk). Standard, offers MFA and recovery,

@@ -7,12 +7,11 @@ import {
 } from '@tms/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { UnauthorizedError } from '../../../shared/errors/application-error.js';
+import { bearerToken } from '../../../shared/http/authentication.js';
 import type { IdentityUseCases } from '../index.js';
 
 /** Sign-in attempts per address and minute, far below the general limit, against guessing. */
 export const SIGN_IN_LIMIT = 10;
-
-const BEARER = /^Bearer ([A-Za-z0-9_-]{20,100})$/;
 
 export const authRoutes: FastifyPluginAsyncZod<{ useCases: IdentityUseCases }> = async (
   app,
@@ -23,6 +22,7 @@ export const authRoutes: FastifyPluginAsyncZod<{ useCases: IdentityUseCases }> =
     {
       config: { rateLimit: { max: SIGN_IN_LIMIT, timeWindow: 60_000 } },
       schema: {
+        security: [],
         tags: ['Authentication'],
         summary: 'Sign in',
         description:
@@ -54,14 +54,14 @@ export const authRoutes: FastifyPluginAsyncZod<{ useCases: IdentityUseCases }> =
         tags: ['Authentication'],
         summary: 'Sign out',
         description:
-          'Ends the session of the `Authorization: Bearer` token. Ending an ended session ' +
-          'succeeds. Send `{}` as the body.',
+          'Ends the session of the `Authorization: Bearer` token. An ended session is refused ' +
+          'with `401`. Send `{}` as the body.',
         body: EmptyRequestBodySchema,
         response: { 200: SignOutResponseSchema, 401: ApiErrorResponseSchema },
       },
     },
     async (request) => {
-      const token = BEARER.exec(request.headers.authorization ?? '')?.[1];
+      const token = bearerToken(request.headers.authorization);
       if (!token) throw new UnauthorizedError('Missing session token');
       await useCases.signOut(token);
       return {};

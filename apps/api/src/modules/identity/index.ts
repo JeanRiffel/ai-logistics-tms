@@ -14,6 +14,7 @@ import {
 import type { IdentityRepository } from './domain/identity.repository.js';
 import { authRoutes } from './http/auth.routes.js';
 import { scryptPasswords, sessionTokens } from './infrastructure/credentials.js';
+import { InMemoryIdentityRepository } from './infrastructure/persistence/in-memory-identity-repository.js';
 import { createDrizzleIdentityRepository } from './infrastructure/persistence/drizzle-identity.repository.js';
 
 export interface IdentityModuleOptions {
@@ -39,6 +40,11 @@ function buildDeps(options: IdentityModuleOptions): IdentityDeps {
 
 export function createIdentityApi(options: IdentityModuleOptions): IdentityApi {
   return { authenticate: makeAuthenticate(buildDeps(options)) };
+}
+
+/** A repository that keeps nothing: for the seed's temporary user and for tests. */
+export function createInMemoryIdentityRepository(): IdentityRepository {
+  return new InMemoryIdentityRepository();
 }
 
 /** User management, only for composition roots (command line): no HTTP endpoint yet. */

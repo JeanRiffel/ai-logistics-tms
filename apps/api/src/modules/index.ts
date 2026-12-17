@@ -1,8 +1,9 @@
 import type { AppDependencies } from '../app-dependencies.js';
+import type { Authenticate } from '../shared/http/authentication.js';
 import type { AppInstance } from '../shared/http/types.js';
 import { carriersModule, createCarriersApi } from './carriers/index.js';
 import { createFreightApi, freightModule } from './freight/index.js';
-import { identityModule } from './identity/index.js';
+import { createIdentityApi, identityModule } from './identity/index.js';
 import { healthModule } from './health/index.js';
 import { createOrdersApi, ordersModule } from './orders/index.js';
 import { occurrencesModule } from './occurrences/index.js';
@@ -11,6 +12,13 @@ import { createTrackingApi, trackingModule } from './tracking/index.js';
 
 /** Versioned prefix for business APIs. Operational endpoints (health, docs) stay unversioned. */
 export const API_PREFIX = '/api/v1';
+
+/** How the HTTP edge resolves a session token, provided by the Identity module. */
+export function createAuthenticator(deps: AppDependencies): Authenticate {
+  const repository = deps.adapterOverrides?.identity;
+  return createIdentityApi({ db: deps.database.db, ...(repository && { repository }) })
+    .authenticate;
+}
 
 /**
  * Module registry — the only place that knows which modules make up the application.

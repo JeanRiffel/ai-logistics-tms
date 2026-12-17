@@ -136,7 +136,7 @@ the actor comes from the caller ([authentication readiness](authentication-autho
 | Response                    | `kind`                       | Message shown                                |
 | --------------------------- | ---------------------------- | -------------------------------------------- |
 | `400`                       | `validation`                 | Generic, plus `fieldErrors` from the details |
-| `401` / `403`               | `unauthorized` / `forbidden` | Generic (no authentication yet)              |
+| `401` / `403`               | `unauthorized` / `forbidden` | Generic; `401` redirects to `/sign-in`       |
 | `404`                       | `not_found`                  | Generic                                      |
 | `409`                       | `conflict`                   | The API's own message (domain rule)          |
 | `422`                       | `business_rule`              | The API's own message (domain rule)          |
@@ -184,10 +184,9 @@ that has not been exercised.
 
 ## 9. Known limitations
 
-- **No authentication.** A Server Action is a public endpoint, so whoever reaches the web app can
-  write through it. See [authentication readiness](authentication-authorization-readiness.md).
-  When it arrives, `getApiClient()` builds a client with the user's credential and every action
-  checks the caller.
+- **No authorization.** A Server Action is a public endpoint: it acts with the session cookie of
+  whoever calls it, and the API refuses a call without a live session. Roles are not enforced yet
+  (see [authentication readiness](authentication-authorization-readiness.md)).
 - **Shared rate limit.** The API limits by client IP, and all web users reach it from the web
   server's: they share one quota (default 100 requests per minute). Solving it needs the web app to
   forward the user's address and the API to trust it (`TRUST_PROXY`).

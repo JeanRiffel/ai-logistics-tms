@@ -41,6 +41,7 @@ export const trackingRoutes: FastifyPluginAsyncZod<TrackingRoutesOptions> = asyn
         onRequest: requireSignatureHeaders(now),
         preValidation: verifyCarrierSignature(carriers, now),
         schema: {
+          security: [],
           tags: ['Tracking'],
           summary: 'Ingest a carrier tracking event',
           description:
