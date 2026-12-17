@@ -103,5 +103,5 @@ the password.
 
 ## Not covered
 
-The occurrence actor from the caller is the last slice of ADR-009. No password recovery, MFA or
-user screens.
+The occurrence actor now comes from the caller (the last slice of ADR-009; see Occurrences 001).
+No password recovery, MFA or user screens.

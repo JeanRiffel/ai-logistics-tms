@@ -1,0 +1,1 @@
+ALTER TABLE "occurrences"."occurrence_actions" ADD COLUMN "verified" boolean DEFAULT false NOT NULL;

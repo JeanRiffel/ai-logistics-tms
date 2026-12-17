@@ -31,29 +31,20 @@ describe('occurrences authorization', () => {
     [
       'assignOccurrence',
       'occurrences:write',
-      (c) => useCases.assignOccurrence(c, { id: 'x', actor: 'a', assignee: 'b' }),
+      (c) => useCases.assignOccurrence(c, { id: 'x', assignee: 'b' }),
     ],
-    [
-      'addNote',
-      'occurrences:write',
-      (c) => useCases.addNote(c, { id: 'x', actor: 'a', note: 'n' }),
-    ],
+    ['addNote', 'occurrences:write', (c) => useCases.addNote(c, { id: 'x', note: 'n' })],
     [
       'resolveOccurrence',
       'occurrences:write',
-      (c) =>
-        useCases.resolveOccurrence(c, { id: 'x', actor: 'a', outcome: 'delivered', summary: 's' }),
+      (c) => useCases.resolveOccurrence(c, { id: 'x', outcome: 'delivered', summary: 's' }),
     ],
     [
       'closeOccurrence',
       'occurrences:write',
-      (c) => useCases.closeOccurrence(c, { id: 'x', actor: 'a', reason: 'false_positive' }),
+      (c) => useCases.closeOccurrence(c, { id: 'x', reason: 'false_positive' }),
     ],
-    [
-      'reopenOccurrence',
-      'occurrences:write',
-      (c) => useCases.reopenOccurrence(c, { id: 'x', actor: 'a' }),
-    ],
+    ['reopenOccurrence', 'occurrences:write', (c) => useCases.reopenOccurrence(c, { id: 'x' })],
     ['findOccurrence', 'occurrences:read', (c) => api.findOccurrence(c, 'x')],
     ['API openOccurrence', 'occurrences:write', (c) => api.openOccurrence(c, {} as never)],
     [

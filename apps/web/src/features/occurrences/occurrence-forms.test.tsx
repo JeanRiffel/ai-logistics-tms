@@ -30,7 +30,7 @@ const success = (message: string) => async () => ({
 });
 
 const renderActions = (occurrence: Occurrence) =>
-  render(<OccurrenceActions occurrence={occurrence} operator="demo-operator" />);
+  render(<OccurrenceActions occurrence={occurrence} />);
 
 const formNames = () => screen.getAllByRole('form').map((form) => form.getAttribute('aria-label'));
 
@@ -54,11 +54,11 @@ describe('OccurrenceActions', () => {
     expect(formNames()).toEqual(expected);
   });
 
-  it('names the demo identity next to the steps', () => {
+  it('says steps are recorded under the signed-in user, without asking who acts', () => {
     renderActions(openOccurrence);
 
-    expect(screen.getByText('demo-operator')).toBeDefined();
-    expect(screen.getByText(/demo identity/)).toBeDefined();
+    expect(screen.getByText(/recorded in the history under your name/)).toBeDefined();
+    expect(screen.queryByLabelText(/actor/i)).toBeNull();
   });
 
   it('assigns an owner without confirmation and shows the success', async () => {
@@ -230,7 +230,7 @@ describe('OccurrenceActions', () => {
     await screen.findByText('Occurrence resolved.');
 
     // The page is read again after the step.
-    rerender(<OccurrenceActions occurrence={resolvedOccurrence} operator="demo-operator" />);
+    rerender(<OccurrenceActions occurrence={resolvedOccurrence} />);
 
     expect(screen.getByText('Occurrence resolved.')).toBeDefined();
     expect(formNames()).toEqual(['Add investigation note', 'Confirm the resolution and close']);

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -63,6 +64,8 @@ export const occurrenceActions = occurrencesSchema.table(
       .references(() => occurrences.id),
     kind: text().$type<ActionKind>().notNull(),
     actor: text().notNull(),
+    /** `false` for rows written when the actor was declared by the client; new rows are `true`. */
+    verified: boolean().notNull().default(false),
     note: text(),
     fromStatus: text().$type<OccurrenceStatus>(),
     toStatus: text().$type<OccurrenceStatus>().notNull(),

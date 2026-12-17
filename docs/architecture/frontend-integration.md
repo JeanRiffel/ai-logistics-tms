@@ -121,12 +121,10 @@ step (`resolve.summary`) so each form shows only its own errors. Steps that only
 undo (resolve, close, reopen) are confirmed in an `AlertDialog` (`components/ui/alert-dialog.tsx`)
 before the action runs; input that is already incomplete skips the dialog and gets its field errors.
 
-**Actor without authentication.** Occurrence requests carry a declared `actor`. The web app takes it
-from one server setting, `DEMO_OPERATOR` (`lib/config/env.ts` → `loadDemoOperator()`), added by the
-Server Actions — never from a form field — and every occurrence page says, with
-`DemoOperatorNotice`, that steps are recorded under that unverified demo identity. It goes away when
-the actor comes from the caller ([authentication readiness](authentication-authorization-readiness.md)
-§7.1).
+**Actor.** Occurrence requests carry no `actor`: the API records the signed-in user from the
+session the Server Action forwards, and rejects a body that sets one
+([authentication readiness](authentication-authorization-readiness.md) §7.1). The history marks
+entries recorded before sign-in as unverified.
 
 ## 5. Errors
 
@@ -161,8 +159,6 @@ query contract, ignoring invalid values; `FilterLinks` and `Pagination` build li
 ## 7. Configuration
 
 `API_URL` is the main setting. It is private: never rename it to `NEXT_PUBLIC_*`.
-`DEMO_OPERATOR` (default `demo-operator`, at most 100 characters, never `assistant`) is the demo
-identity recorded as the actor of occurrence steps until there is sign-in (§4).
 
 | Environment       | Value                                                                   |
 | ----------------- | ----------------------------------------------------------------------- |

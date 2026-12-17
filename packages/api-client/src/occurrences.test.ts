@@ -26,6 +26,7 @@ const occurrence: Occurrence = {
       id: ID,
       kind: 'opened',
       actor: 'ana',
+      verified: true,
       note: null,
       fromStatus: null,
       toStatus: 'open',
@@ -79,7 +80,6 @@ describe('occurrences resource', () => {
       severity: 'high' as const,
       cause: 'hub congestion',
       description: 'Stuck at the hub for two days',
-      actor: 'ana',
     };
 
     await client.occurrences.open(body);
@@ -89,11 +89,11 @@ describe('occurrences resource', () => {
   });
 
   it.each([
-    ['assign', 'assign', { assignee: 'bruno', actor: 'ana' }],
-    ['addNote', 'notes', { note: 'Called the carrier', actor: 'ana' }],
-    ['resolve', 'resolve', { outcome: 'delivered', summary: 'Delivered late', actor: 'ana' }],
-    ['close', 'close', { reason: 'resolved', actor: 'ana' }],
-    ['reopen', 'reopen', { note: 'Customer says it is missing', actor: 'ana' }],
+    ['assign', 'assign', { assignee: 'bruno' }],
+    ['addNote', 'notes', { note: 'Called the carrier' }],
+    ['resolve', 'resolve', { outcome: 'delivered', summary: 'Delivered late' }],
+    ['close', 'close', { reason: 'resolved' }],
+    ['reopen', 'reopen', { note: 'Customer says it is missing' }],
   ] as const)('%s posts to /%s', async (method, step, body) => {
     const { fetch, client } = respond(occurrence);
 
@@ -117,7 +117,7 @@ describe('occurrences resource', () => {
     );
 
     const error = await client.occurrences
-      .resolve(ID, { outcome: 'other', summary: 'x', actor: 'ana' })
+      .resolve(ID, { outcome: 'other', summary: 'x' })
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiClientError);

@@ -18,7 +18,6 @@ const open = (shipmentId: string, cause: string) => ({
   severity: 'medium' as const,
   cause,
   description: 'No movement',
-  actor: 'ana',
 });
 
 describe('OccurrencesApi.listOccurrences', () => {

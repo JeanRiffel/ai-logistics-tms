@@ -14,7 +14,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const ACTOR = 'demo-operator';
 const ID = openRecord.id;
 const BASE = `http://api.test/api/v1/occurrences`;
 
@@ -76,13 +75,13 @@ describe('performOccurrenceStep', () => {
       { note: 'Customer reports it missing' },
       openRecord,
     ],
-  ])('%s posts the contract body with the demo actor', async (step, fields, path, body, answer) => {
+  ])('%s posts the contract body, without an actor', async (step, fields, path, body, answer) => {
     const { fetch, api } = apiAnswering(200, answer);
 
-    const result = await performOccurrenceStep(api, form({ id: ID, step, ...fields }), ACTOR);
+    const result = await performOccurrenceStep(api, form({ id: ID, step, ...fields }));
 
     expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE}/${ID}/${path}`);
-    expect(sentBody(fetch)).toEqual({ ...body, actor: ACTOR });
+    expect(sentBody(fetch)).toEqual(body);
     expect(result).toEqual({ ok: true, occurrenceId: ID, step });
   });
 
@@ -92,10 +91,9 @@ describe('performOccurrenceStep', () => {
     await performOccurrenceStep(
       api,
       form({ id: ID, step: 'assign', 'assign.assignee': 'Bruno', 'assign.note': '   ' }),
-      ACTOR,
     );
 
-    expect(sentBody(fetch)).toEqual({ assignee: 'Bruno', actor: ACTOR });
+    expect(sentBody(fetch)).toEqual({ assignee: 'Bruno' });
   });
 
   it('never takes the actor from the form', async () => {
@@ -110,10 +108,9 @@ describe('performOccurrenceStep', () => {
         actor: 'assistant',
         'note.actor': 'assistant',
       }),
-      ACTOR,
     );
 
-    expect(sentBody(fetch)).toMatchObject({ actor: ACTOR });
+    expect(sentBody(fetch)).toEqual({ note: 'x' });
   });
 
   it.each([
@@ -124,7 +121,7 @@ describe('performOccurrenceStep', () => {
   ])('refuses incomplete %s input without calling the API', async (step, fields, errorField) => {
     const { fetch, api } = apiAnswering(200, inProgressOccurrence);
 
-    const result = await performOccurrenceStep(api, form({ id: ID, step, ...fields }), ACTOR);
+    const result = await performOccurrenceStep(api, form({ id: ID, step, ...fields }));
 
     expect(fetch).not.toHaveBeenCalled();
     expect(result).toMatchObject({ ok: false, stale: false, state: { status: 'error' } });
@@ -143,7 +140,6 @@ describe('performOccurrenceStep', () => {
     const result = await performOccurrenceStep(
       api,
       form({ id: ID, step: 'resolve', 'resolve.outcome': 'other', 'resolve.summary': 'Done' }),
-      ACTOR,
     );
 
     expect(result).toMatchObject({
@@ -162,7 +158,7 @@ describe('performOccurrenceStep', () => {
       'This shipment already has an active occurrence of this type and cause; add to it instead';
     const { api } = apiAnswering(409, errorBody('OCCURRENCE_ALREADY_OPEN', message));
 
-    const result = await performOccurrenceStep(api, form({ id: ID, step: 'reopen' }), ACTOR);
+    const result = await performOccurrenceStep(api, form({ id: ID, step: 'reopen' }));
 
     expect(result).toMatchObject({ ok: false, stale: true, state: { message: `${message}.` } });
   });
@@ -178,13 +174,11 @@ describe('performOccurrenceStep', () => {
     const result = await performOccurrenceStep(
       api,
       form({ id: ID, step: 'close_false_positive', 'close_false_positive.note': '  ' }),
-      ACTOR,
     );
 
     // The rule lives in the API; the empty reason is left out of the request.
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
       reason: 'false_positive',
-      actor: ACTOR,
     });
     expect(result.ok === false && result.state.fieldErrors).toEqual({
       'close_false_positive.note': 'Must have 1 to 2000 characters',
@@ -202,7 +196,6 @@ describe('performOccurrenceStep', () => {
     const result = await performOccurrenceStep(
       api,
       form({ id: ID, step: 'assign', 'assign.assignee': 'Bruno' }),
-      ACTOR,
     );
 
     expect(result.ok === false && result.state.fieldErrors).toEqual({
@@ -220,7 +213,6 @@ describe('performOccurrenceStep', () => {
     const result = await performOccurrenceStep(
       api,
       form({ id: ID, step: 'note', 'note.note': 'x' }),
-      ACTOR,
     );
 
     expect(result.ok === false && result.state.message).toMatch(/may or may not have been saved/);
@@ -233,7 +225,7 @@ describe('performOccurrenceStep', () => {
   ])('does not call the API for a tampered form %#', async (fields) => {
     const { fetch, api } = apiAnswering(200, inProgressOccurrence);
 
-    await expect(performOccurrenceStep(api, form(fields), ACTOR)).resolves.toMatchObject({
+    await expect(performOccurrenceStep(api, form(fields))).resolves.toMatchObject({
       ok: false,
     });
     expect(fetch).not.toHaveBeenCalled();
@@ -265,13 +257,13 @@ describe('openOccurrence', () => {
     description: 'Stuck at the hub',
   };
 
-  it('posts the occurrence with the demo actor and returns where to go', async () => {
+  it('posts the occurrence, without an actor, and returns where to go', async () => {
     const { fetch, api } = apiAnswering(201, openRecord);
 
-    const result = await openOccurrence(api, form(typed), ACTOR);
+    const result = await openOccurrence(api, form(typed));
 
     expect(fetch.mock.calls[0]?.[0]).toBe(BASE);
-    expect(sentBody(fetch)).toEqual({ ...typed, actor: ACTOR });
+    expect(sentBody(fetch)).toEqual(typed);
     expect(result).toEqual({ ok: true, occurrenceId: openRecord.id });
   });
 
@@ -279,7 +271,7 @@ describe('openOccurrence', () => {
     const { fetch, api } = apiAnswering(201, openRecord);
     const trackingEventId = '00000000-0000-4000-8000-000000000002';
 
-    await openOccurrence(api, form({ ...typed, trackingEventId }), ACTOR);
+    await openOccurrence(api, form({ ...typed, trackingEventId }));
 
     expect(sentBody(fetch)).toMatchObject({ trackingEventId });
   });
@@ -287,7 +279,7 @@ describe('openOccurrence', () => {
   it('refuses missing fields without calling the API, keeping what was typed', async () => {
     const { fetch, api } = apiAnswering(201, openRecord);
 
-    const result = await openOccurrence(api, form({ ...typed, type: '', cause: ' ' }), ACTOR);
+    const result = await openOccurrence(api, form({ ...typed, type: '', cause: ' ' }));
 
     expect(fetch).not.toHaveBeenCalled();
     expect(result).toMatchObject({
@@ -307,7 +299,7 @@ describe('openOccurrence', () => {
       ]),
     );
 
-    const result = await openOccurrence(api, form({ ...typed, shipmentId: '' }), ACTOR);
+    const result = await openOccurrence(api, form({ ...typed, shipmentId: '' }));
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(result.ok === false && result.state.fieldErrors).toEqual({
@@ -318,7 +310,7 @@ describe('openOccurrence', () => {
   it('refuses a shipment id that is not a UUID', async () => {
     const { fetch, api } = apiAnswering(201, openRecord);
 
-    const result = await openOccurrence(api, form({ ...typed, shipmentId: 'BR123' }), ACTOR);
+    const result = await openOccurrence(api, form({ ...typed, shipmentId: 'BR123' }));
 
     expect(fetch).not.toHaveBeenCalled();
     expect(result.ok === false && result.state.fieldErrors.shipmentId).toBeTruthy();
@@ -330,7 +322,7 @@ describe('openOccurrence', () => {
   ])('shows the API reason for a %i %s', async (status, code, message) => {
     const { api } = apiAnswering(status, errorBody(code, message));
 
-    await expect(openOccurrence(api, form(typed), ACTOR)).resolves.toMatchObject({
+    await expect(openOccurrence(api, form(typed))).resolves.toMatchObject({
       ok: false,
       state: { message: `${message}.`, values: { cause: 'hub congestion' } },
     });

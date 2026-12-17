@@ -64,6 +64,13 @@
       "when": 1797462368348,
       "tag": "0008_vengeful_mongoose",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797507372092,
+      "tag": "0009_bright_zodiak",
+      "breakpoints": true
     }
   ]
 }

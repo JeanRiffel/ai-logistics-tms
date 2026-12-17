@@ -33,8 +33,10 @@ export interface Resolution {
 export interface OccurrenceAction {
   id: string;
   kind: ActionKind;
-  /** Who did it (a person or `assistant`). Authentication does not exist yet, so it is declared. */
+  /** Who did it, as shown to people: derived from the caller's verified identity. */
   actor: string;
+  /** `false` only for rows recorded when the actor was declared by the client (before sign-in). */
+  verified: boolean;
   note: string | null;
   fromStatus: OccurrenceStatus | null;
   toStatus: OccurrenceStatus;
@@ -141,6 +143,7 @@ export class Occurrence {
           id: input.actionId,
           kind: 'opened',
           actor,
+          verified: true,
           note: null,
           fromStatus: null,
           toStatus: 'open',
@@ -235,6 +238,7 @@ export class Occurrence {
       id: step.actionId,
       kind,
       actor,
+      verified: true,
       note,
       fromStatus: this.props.status,
       toStatus: to,

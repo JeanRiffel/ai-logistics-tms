@@ -22,16 +22,15 @@ const FIELDS = [
 ] as const;
 
 /**
- * The logic of the "open occurrence" form. `actor` is the demo operator, supplied by the server.
+ * The logic of the "open occurrence" form. The actor is the signed-in user, set by the API.
  * The shipment may be left out when a tracking event identifies it; the API checks that they match.
  */
 export async function openOccurrence(
   api: Pick<ApiClient, 'occurrences'>,
   formData: FormData,
-  actor: string,
 ): Promise<OpenOccurrenceResult> {
   const values: Record<string, string> = {};
-  const input: Record<string, unknown> = { actor };
+  const input: Record<string, unknown> = {};
   for (const field of FIELDS) {
     const value = readText(formData, field);
     values[field] = value;

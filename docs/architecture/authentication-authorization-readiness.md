@@ -2,14 +2,14 @@
 
 > Status: requirements, partly implemented. The approach, caller identity and permission model are
 > decided in [ADR-009](decisions/ADR-009-user-authentication-and-authorization.md). Done:
-> authentication (§3), permissions in use cases (§4) and the assistant's caller (§5.1–5.4).
-> Pending: the occurrence actor (§7.1), operational approval and audit (§5.6–5.7).
+> authentication (§3), permissions in use cases (§4), the assistant's caller (§5.1–5.4) and the
+> occurrence actor (§7.1). Pending: operational approval and audit (§5.6–5.7).
 
 ## 1. Purpose and current state
 
 Every route needs a session except a short public list
 ([Identity 001](../specifications/identity-001-users-and-sessions.md)), and every operation takes a
-permission from the caller's role. Occurrence steps still record a declared actor (§7.1).
+permission from the caller's role. Occurrence steps record the signed-in caller (§7.1).
 
 What already exists and will be reused: the `unauthorized` (401) and `forbidden` (403) error kinds in
 `shared/errors` and their mapping in `shared/http/error-handler.ts`, request ids, and log redaction of
@@ -156,6 +156,11 @@ Findings of the 2026-12-08 security review whose fix needs authentication. They 
 code; each is implemented with the authentication work (or earlier, where noted, once approved).
 
 ### 7.1 Occurrence `actor` comes from the caller (M1)
+
+> Implemented (Auth 5/5). The plan below is kept as the reason for the change. As built: the
+> display value is the caller's name (its `callerId` when it has none; the assistant adds
+> `(for <user id>)`); `occurrence_actions.verified` is `false` for rows that existed before the
+> migration and `true` for every new one; request bodies are strict, so `actor` is a `400`.
 
 Today every occurrence request body (open, assign, note, resolve, close, reopen in
 `packages/shared/src/occurrences/occurrences.contract.ts`) carries a client-declared `actor`

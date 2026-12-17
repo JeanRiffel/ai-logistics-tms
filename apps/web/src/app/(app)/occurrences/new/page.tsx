@@ -4,9 +4,7 @@ import { UuidSchema } from '@tms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
-import { DemoOperatorNotice } from '@/features/occurrences/demo-operator-notice';
 import { OpenOccurrenceForm } from '@/features/occurrences/open-occurrence-form';
-import { loadDemoOperator } from '@/lib/config/env';
 import type { SearchParams } from '@/lib/url-state';
 
 export const metadata: Metadata = { title: 'Open occurrence' };
@@ -45,14 +43,11 @@ export default async function NewOccurrencePage({
         </p>
       </div>
       {canWrite ? (
-        <>
-          <DemoOperatorNotice operator={loadDemoOperator()} />
-          <Card>
-            <CardContent>
-              <OpenOccurrenceForm shipmentId={shipmentId} trackingEventId={trackingEventId} />
-            </CardContent>
-          </Card>
-        </>
+        <Card>
+          <CardContent>
+            <OpenOccurrenceForm shipmentId={shipmentId} trackingEventId={trackingEventId} />
+          </CardContent>
+        </Card>
       ) : (
         <NotAllowed />
       )}

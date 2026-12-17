@@ -62,29 +62,20 @@ const OPERATIONS: [route: string, permission: Permission, body?: object, query?:
       severity: 'low',
       cause: 'hub',
       description: 'Late',
-      actor: 'ana',
     },
   ],
   ['GET /api/v1/occurrences', 'occurrences:read'],
   ['GET /api/v1/occurrences/summary', 'occurrences:read'],
   ['GET /api/v1/occurrences/{id}', 'occurrences:read'],
-  [
-    'POST /api/v1/occurrences/{id}/assign',
-    'occurrences:write',
-    { assignee: 'bruno', actor: 'ana' },
-  ],
-  ['POST /api/v1/occurrences/{id}/notes', 'occurrences:write', { note: 'Called', actor: 'ana' }],
+  ['POST /api/v1/occurrences/{id}/assign', 'occurrences:write', { assignee: 'bruno' }],
+  ['POST /api/v1/occurrences/{id}/notes', 'occurrences:write', { note: 'Called' }],
   [
     'POST /api/v1/occurrences/{id}/resolve',
     'occurrences:write',
-    { outcome: 'delivered', summary: 'Done', actor: 'ana' },
+    { outcome: 'delivered', summary: 'Done' },
   ],
-  [
-    'POST /api/v1/occurrences/{id}/close',
-    'occurrences:write',
-    { reason: 'false_positive', actor: 'ana' },
-  ],
-  ['POST /api/v1/occurrences/{id}/reopen', 'occurrences:write', { actor: 'ana' }],
+  ['POST /api/v1/occurrences/{id}/close', 'occurrences:write', { reason: 'false_positive' }],
+  ['POST /api/v1/occurrences/{id}/reopen', 'occurrences:write', {}],
 ];
 
 /** Signing in is all these take. */
