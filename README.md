@@ -39,9 +39,25 @@ role, all with the password `tms-demo-password`:
 | `operator@example.com` | `operator` |
 | `admin@example.com`    | `admin`    |
 
-These accounts are for local demonstration only; the seed never runs in production. Without the
-seed, create your own with `pnpm users:create`. A `viewer` only reads, an `operator` also works on
-orders, quotations, shipments and occurrences, and an `admin` also manages carriers.
+These accounts are for local demonstration only; the seed never runs in production. A `viewer` only
+reads, an `operator` also works on orders, quotations, shipments and occurrences, and an `admin`
+also manages carriers and users.
+
+The seed only runs on an empty database. If the database already has data, or you prefer your own
+account, create a user from the command line (users are never created through the API). Without
+`USER_PASSWORD` the command generates a random password and prints it once:
+
+```bash
+# fixed password, convenient for local use
+USER_PASSWORD='tms-demo-password' pnpm users:create \
+  --email admin@example.com --name "Admin Demo" --role admin
+
+# random password, shown only once
+pnpm users:create --email operator@example.com --name "Operator" --role operator
+
+# change it later
+USER_PASSWORD='new-password' pnpm users:set-password --email admin@example.com
+```
 
 To try the API directly (or from the docs UI, with **Authorize**), sign in and send the token:
 
