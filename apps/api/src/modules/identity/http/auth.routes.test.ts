@@ -5,6 +5,7 @@ import { buildTestApp } from '../../../testing/build-test-app.js';
 import { createUserAdmin, createIdentityApi } from '../index.js';
 import { InMemoryIdentityRepository } from '../infrastructure/persistence/in-memory-identity-repository.js';
 import { SIGN_IN_LIMIT } from './auth.routes.js';
+import { CALLER } from '../../../testing/callers.js';
 
 const PASSWORD = 'correct horse battery';
 const credentials = { email: 'ana@example.com', password: PASSWORD };
@@ -15,7 +16,7 @@ describe('authentication HTTP API', () => {
 
   beforeEach(async () => {
     repository = new InMemoryIdentityRepository();
-    await createUserAdmin({ db: {} as never, repository }).createUser({
+    await createUserAdmin({ db: {} as never, repository }).createUser(CALLER, {
       email: credentials.email,
       name: 'Ana',
       role: 'admin',

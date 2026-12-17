@@ -12,6 +12,7 @@ import {
   type CreateOrderCommand,
   type OrderCancellationHandler,
 } from './order-use-cases.js';
+import { CALLER } from '../../../testing/callers.js';
 
 const { id: _id, now: _now, ...command } = receiveInput();
 
@@ -35,12 +36,12 @@ describe('order use cases', () => {
   });
 
   const create = (overrides: Partial<CreateOrderCommand> = {}) =>
-    useCases.createOrder({ ...command, ...overrides });
+    useCases.createOrder(CALLER, { ...command, ...overrides });
 
   it('creates and retrieves an order', async () => {
     const created = await create();
     expect(created.id).toBe('6f1c1d4e-0000-4000-8000-000000000001');
-    expect((await useCases.getOrder(created.id)).status).toBe('ready_to_ship');
+    expect((await useCases.getOrder(CALLER, created.id)).status).toBe('ready_to_ship');
   });
 
   it('rejects the same source and external reference twice', async () => {
@@ -54,9 +55,13 @@ describe('order use cases', () => {
   });
 
   it('answers not found for an unknown order', async () => {
-    await expect(useCases.getOrder('missing')).rejects.toMatchObject({ kind: 'not_found' });
-    await expect(useCases.cancelOrder('missing')).rejects.toMatchObject({ kind: 'not_found' });
-    await expect(useCases.markOrderShipped('missing')).rejects.toMatchObject({ kind: 'not_found' });
+    await expect(useCases.getOrder(CALLER, 'missing')).rejects.toMatchObject({ kind: 'not_found' });
+    await expect(useCases.cancelOrder(CALLER, 'missing')).rejects.toMatchObject({
+      kind: 'not_found',
+    });
+    await expect(useCases.markOrderShipped(CALLER, 'missing')).rejects.toMatchObject({
+      kind: 'not_found',
+    });
   });
 
   it('lists with filter and pagination, newest first', async () => {
@@ -69,24 +74,24 @@ describe('order use cases', () => {
       now: () => new Date(T0.getTime() + 1000),
     });
     const second = await create({ externalReference: 'PED-2' });
-    await useCases.cancelOrder(first.id);
+    await useCases.cancelOrder(CALLER, first.id);
 
-    const all = await useCases.listOrders({ limit: 10, offset: 0 });
+    const all = await useCases.listOrders(CALLER, { limit: 10, offset: 0 });
     expect(all.items.map((o) => o.id)).toEqual([second.id, first.id]);
     expect(all.total).toBe(2);
-    expect((await useCases.listOrders({ status: 'cancelled', limit: 10, offset: 0 })).total).toBe(
-      1,
-    );
-    expect((await useCases.listOrders({ limit: 1, offset: 1 })).items.map((o) => o.id)).toEqual([
-      first.id,
-    ]);
+    expect(
+      (await useCases.listOrders(CALLER, { status: 'cancelled', limit: 10, offset: 0 })).total,
+    ).toBe(1);
+    expect(
+      (await useCases.listOrders(CALLER, { limit: 1, offset: 1 })).items.map((o) => o.id),
+    ).toEqual([first.id]);
   });
 
   it('persists cancellation and shipping', async () => {
     const order = await create();
-    await useCases.markOrderShipped(order.id);
-    expect((await useCases.getOrder(order.id)).status).toBe('shipped');
-    await expect(useCases.cancelOrder(order.id)).rejects.toMatchObject({
+    await useCases.markOrderShipped(CALLER, order.id);
+    expect((await useCases.getOrder(CALLER, order.id)).status).toBe('shipped');
+    await expect(useCases.cancelOrder(CALLER, order.id)).rejects.toMatchObject({
       code: 'ORDER_NOT_CANCELLABLE',
     });
   });
@@ -95,17 +100,19 @@ describe('order use cases', () => {
     const { id } = await create();
     const save = vi.spyOn<OrderRepository, 'save'>(repository, 'save');
 
-    await useCases.cancelOrder(id);
+    await useCases.cancelOrder(CALLER, id);
 
     expect(save.mock.calls[0]?.[1]).toBeDefined();
-    expect(onCancel).toHaveBeenCalledWith(id, save.mock.calls[0]?.[1]);
+    expect(onCancel).toHaveBeenCalledWith(CALLER, id, save.mock.calls[0]?.[1]);
   });
 
   it('cancels nothing else when the order cannot be cancelled', async () => {
     const { id } = await create();
-    await useCases.markOrderShipped(id);
+    await useCases.markOrderShipped(CALLER, id);
 
-    await expect(useCases.cancelOrder(id)).rejects.toMatchObject({ code: 'ORDER_NOT_CANCELLABLE' });
+    await expect(useCases.cancelOrder(CALLER, id)).rejects.toMatchObject({
+      code: 'ORDER_NOT_CANCELLABLE',
+    });
     expect(onCancel).not.toHaveBeenCalled();
   });
 
@@ -113,22 +120,22 @@ describe('order use cases', () => {
     const { id } = await create();
     onCancel.mockRejectedValueOnce(new Error('shipments down'));
 
-    await expect(useCases.cancelOrder(id)).rejects.toThrow('shipments down');
+    await expect(useCases.cancelOrder(CALLER, id)).rejects.toThrow('shipments down');
   });
 
   it('holds only a ready_to_ship order, bumping its version and nothing else', async () => {
     const { id } = await create();
     const hold = makeHoldOrderForShipment({ orders: repository });
-    const before = (await useCases.getOrder(id)).snapshot();
+    const before = (await useCases.getOrder(CALLER, id)).snapshot();
 
-    await hold(id, {} as TransactionContext);
+    await hold(CALLER, id, {} as TransactionContext);
 
-    expect((await useCases.getOrder(id)).snapshot()).toEqual({
+    expect((await useCases.getOrder(CALLER, id)).snapshot()).toEqual({
       ...before,
       version: before.version + 1,
     });
-    await useCases.cancelOrder(id);
-    await expect(hold(id, {} as TransactionContext)).rejects.toMatchObject({
+    await useCases.cancelOrder(CALLER, id);
+    await expect(hold(CALLER, id, {} as TransactionContext)).rejects.toMatchObject({
       code: 'ORDER_NOT_READY_TO_SHIP',
     });
   });
@@ -154,7 +161,7 @@ describe('summarize orders', () => {
     const summarize = makeSummarizeOrders({ orders: repository });
 
     expect(
-      await summarize({
+      await summarize(CALLER, {
         from: new Date('2026-12-16T00:00:00.000Z'),
         to: new Date('2026-12-17T00:00:00.000Z'),
       }),

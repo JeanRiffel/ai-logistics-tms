@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import { UuidSchema } from '@tms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -22,6 +23,9 @@ export default async function ShipmentPage({
   const id = UuidSchema.safeParse((await params).id);
   if (!id.success) notFound();
   const { created, dispatched, cancelled } = await searchParams;
+
+  const permissions = await getPermissions();
+  const canWrite = permissions.has('shipments:write');
 
   const api = getApiClient();
   const result = await callApi('shipments.get', () => api.shipments.get(id.data));
@@ -51,13 +55,16 @@ export default async function ShipmentPage({
           )}
           <ShipmentDetails
             shipment={result.data}
+            canReport={permissions.has('occurrences:write')}
             actions={
-              <div className="flex flex-col items-start gap-4">
-                {result.data.status === 'created' && (
-                  <DispatchShipmentForm shipmentId={result.data.id} />
-                )}
-                <CancelShipmentButton shipment={result.data} />
-              </div>
+              canWrite && (
+                <div className="flex flex-col items-start gap-4">
+                  {result.data.status === 'created' && (
+                    <DispatchShipmentForm shipmentId={result.data.id} />
+                  )}
+                  <CancelShipmentButton shipment={result.data} />
+                </div>
+              )
             }
           />
         </>

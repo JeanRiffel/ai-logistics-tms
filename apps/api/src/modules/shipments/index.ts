@@ -1,3 +1,5 @@
+import { requirePermission } from '../../shared/application/authorization.js';
+import type { CallerContext } from '../../shared/application/caller-context.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type {
@@ -33,9 +35,9 @@ export interface ShipmentsApi {
    * Cancels the order's `created` shipment, if any, inside the transaction that cancels the order
    * (ADR-006). Throws `SHIPMENT_INVALID_TRANSITION` when the shipment is already with the carrier.
    */
-  cancelForOrder(orderId: string, tx: TransactionContext): Promise<void>;
+  cancelForOrder(caller: CallerContext, orderId: string, tx: TransactionContext): Promise<void>;
   /** Resolves a shipment by id, or `null` when it does not exist. */
-  findShipment(id: string): Promise<ShipmentSummary | null>;
+  findShipment(caller: CallerContext, id: string): Promise<ShipmentSummary | null>;
   /**
    * Moves a dispatched shipment along the carrier's progress (`in_transit`, `out_for_delivery`,
    * `delivered`, `returning`, `returned`, `lost`), at the carrier's `occurredAt`. Throws
@@ -43,9 +45,15 @@ export interface ShipmentsApi {
    * allowed from the current status, `SHIPMENT_EVENT_BEFORE_DISPATCH` when `occurredAt` precedes
    * the dispatch.
    */
-  advanceShipment(id: string, to: ProgressStatus, occurredAt: Date): Promise<void>;
+  advanceShipment(
+    caller: CallerContext,
+    id: string,
+    to: ProgressStatus,
+    occurredAt: Date,
+  ): Promise<void>;
   /** Resolves a shipment by the carrier's tracking code, or `null` when none matches. */
   findShipmentByTrackingCode(
+    caller: CallerContext,
     carrierId: string,
     trackingCode: string,
   ): Promise<ShipmentSummary | null>;
@@ -83,13 +91,16 @@ export function createShipmentsApi(options: ShipmentsModuleOptions): ShipmentsAp
     return { id, orderId, carrierId, trackingCode, status };
   };
   return {
-    async findShipment(id) {
+    async findShipment(caller, id) {
+      requirePermission(caller, 'shipments:read');
       const shipment = await deps.shipments.findById(id);
       return shipment ? summarize(shipment) : null;
     },
-    advanceShipment: (id, to, occurredAt) => useCases.advanceShipment({ id, to, occurredAt }),
+    advanceShipment: (caller, id, to, occurredAt) =>
+      useCases.advanceShipment(caller, { id, to, occurredAt }),
     cancelForOrder: useCases.cancelShipmentOfOrder,
-    async findShipmentByTrackingCode(carrierId, trackingCode) {
+    async findShipmentByTrackingCode(caller, carrierId, trackingCode) {
+      requirePermission(caller, 'shipments:read');
       const shipment = await deps.shipments.findByTrackingCode(carrierId, trackingCode);
       return shipment ? summarize(shipment) : null;
     },

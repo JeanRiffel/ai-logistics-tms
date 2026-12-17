@@ -50,7 +50,7 @@ function build() {
     audit,
     now: () => NOW,
     orders: {
-      findOrder: (id) =>
+      findOrder: (_caller, id) =>
         Promise.resolve(
           id === ORDER
             ? {
@@ -89,7 +89,7 @@ function build() {
         ),
     },
     carriers: {
-      findCarrier: (id) =>
+      findCarrier: (_caller, id) =>
         Promise.resolve(
           id === CARRIER
             ? {
@@ -103,7 +103,7 @@ function build() {
         ),
     },
     freight: {
-      findQuotation: (id) =>
+      findQuotation: (_caller, id) =>
         Promise.resolve(
           id === QUOTATION
             ? {
@@ -131,9 +131,11 @@ function build() {
             : null,
         ),
     },
-    shipments: { findShipment: (id) => Promise.resolve(id === SHIPMENT ? shipment : null) },
+    shipments: {
+      findShipment: (_caller, id) => Promise.resolve(id === SHIPMENT ? shipment : null),
+    },
     tracking: {
-      listShipmentTimeline: (id) =>
+      listShipmentTimeline: (_caller, id) =>
         Promise.resolve(
           id === SHIPMENT
             ? [
@@ -150,8 +152,8 @@ function build() {
         ),
     },
     occurrences: {
-      findOccurrence: (id) => Promise.resolve(id === OCCURRENCE ? occurrence : null),
-      listOccurrences: (criteria) => {
+      findOccurrence: (_caller, id) => Promise.resolve(id === OCCURRENCE ? occurrence : null),
+      listOccurrences: (_caller, criteria) => {
         listed.push(criteria);
         return Promise.resolve({ items: [occurrence], total: 1 });
       },

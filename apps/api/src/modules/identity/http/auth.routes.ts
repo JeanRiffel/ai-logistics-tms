@@ -1,5 +1,6 @@
 import {
   ApiErrorResponseSchema,
+  CurrentSessionResponseSchema,
   EmptyRequestBodySchema,
   SignInRequestSchema,
   SignInResponseSchema,
@@ -7,7 +8,7 @@ import {
 } from '@tms/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { UnauthorizedError } from '../../../shared/errors/application-error.js';
-import { bearerToken } from '../../../shared/http/authentication.js';
+import { bearerToken, callerOf } from '../../../shared/http/authentication.js';
 import type { IdentityUseCases } from '../index.js';
 
 /** Sign-in attempts per address and minute, far below the general limit, against guessing. */
@@ -44,6 +45,26 @@ export const authRoutes: FastifyPluginAsyncZod<{ useCases: IdentityUseCases }> =
         .header('cache-control', 'no-store')
         .status(201)
         .send({ token, expiresAt: expiresAt.toISOString(), user: { id, email, name, role } });
+    },
+  );
+
+  app.get(
+    '/auth/session',
+    {
+      schema: {
+        tags: ['Authentication'],
+        summary: 'Get the current session',
+        description:
+          'Who the `Authorization: Bearer` token stands for and what they may do, so a client ' +
+          'can offer only the actions that will be accepted.',
+        response: { 200: CurrentSessionResponseSchema, 401: ApiErrorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const { callerId, name, permissions } = callerOf(request);
+      return reply
+        .header('cache-control', 'no-store')
+        .send({ user: { id: callerId, name: name ?? '' }, permissions: [...permissions] });
     },
   );
 

@@ -1,3 +1,5 @@
+import type { CallerContext } from '../../../shared/application/caller-context.js';
+import { callerOf } from '../../../shared/http/authentication.js';
 import {
   ApiErrorResponseSchema,
   IngestTrackingEventRequestSchema,
@@ -20,6 +22,16 @@ export interface TrackingRoutesOptions {
   useCases: TrackingUseCases;
   carriers: Pick<CarriersApi, 'verifyTrackingSignature'>;
 }
+
+/**
+ * A carrier that signed its request (verified before the handler): it may report its events, and
+ * read what that takes.
+ */
+const carrierCaller = (carrierId: string): CallerContext => ({
+  callerId: carrierId,
+  kind: 'integration',
+  permissions: ['tracking:write', 'carriers:read', 'shipments:read'],
+});
 
 function toDto(event: TrackingEvent): TrackingEventDto {
   const { occurredAt, recordedAt, ...rest } = event.snapshot();
@@ -66,7 +78,7 @@ export const trackingRoutes: FastifyPluginAsyncZod<TrackingRoutesOptions> = asyn
         },
       },
       async (request, reply) => {
-        const result = await useCases.ingestTrackingEvent({
+        const result = await useCases.ingestTrackingEvent(carrierCaller(request.body.carrierId), {
           ...request.body,
           source: 'webhook',
           occurredAt: new Date(request.body.occurredAt),
@@ -96,7 +108,10 @@ export const trackingRoutes: FastifyPluginAsyncZod<TrackingRoutesOptions> = asyn
       },
     },
     async (request) => {
-      const { shipment, events } = await useCases.getShipmentTimeline(request.params.shipmentId);
+      const { shipment, events } = await useCases.getShipmentTimeline(
+        callerOf(request),
+        request.params.shipmentId,
+      );
       return {
         shipmentId: shipment.id,
         shipmentStatus: shipment.status,

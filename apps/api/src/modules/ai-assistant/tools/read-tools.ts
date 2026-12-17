@@ -65,8 +65,8 @@ export function createReadTools(deps: ReadToolDeps): Tool[] {
       }),
       effect: 'read',
       requires: 'orders:read',
-      async execute({ id: orderId }) {
-        const order = await deps.orders.findOrder(orderId);
+      async execute({ id: orderId }, caller) {
+        const order = await deps.orders.findOrder(caller, orderId);
         if (!order) throw new NotFoundError('Order', orderId);
         return {
           data: {
@@ -95,8 +95,8 @@ export function createReadTools(deps: ReadToolDeps): Tool[] {
       }),
       effect: 'read',
       requires: 'carriers:read',
-      async execute({ id: carrierId }) {
-        const carrier = await deps.carriers.findCarrier(carrierId);
+      async execute({ id: carrierId }, caller) {
+        const carrier = await deps.carriers.findCarrier(caller, carrierId);
         if (!carrier) throw new NotFoundError('Carrier', carrierId);
         const name = carrier.tradeName ?? carrier.legalName;
         return {
@@ -128,8 +128,8 @@ export function createReadTools(deps: ReadToolDeps): Tool[] {
       }),
       effect: 'read',
       requires: 'freight:read',
-      async execute({ id: quotationId }) {
-        const quotation = await deps.freight.findQuotation(quotationId);
+      async execute({ id: quotationId }, caller) {
+        const quotation = await deps.freight.findQuotation(caller, quotationId);
         if (!quotation) throw new NotFoundError('Quotation', quotationId);
         const quote = quotation.selectedQuote;
         return {
@@ -164,8 +164,8 @@ export function createReadTools(deps: ReadToolDeps): Tool[] {
       }),
       effect: 'read',
       requires: 'shipments:read',
-      async execute({ id: shipmentId }) {
-        const shipment = await deps.shipments.findShipment(shipmentId);
+      async execute({ id: shipmentId }, caller) {
+        const shipment = await deps.shipments.findShipment(caller, shipmentId);
         if (!shipment) throw new NotFoundError('Shipment', shipmentId);
         return {
           data: shipment,
@@ -196,11 +196,11 @@ export function createReadTools(deps: ReadToolDeps): Tool[] {
       }),
       effect: 'read',
       requires: 'tracking:read',
-      async execute({ shipmentId }) {
-        if (!(await deps.shipments.findShipment(shipmentId))) {
+      async execute({ shipmentId }, caller) {
+        if (!(await deps.shipments.findShipment(caller, shipmentId))) {
           throw new NotFoundError('Shipment', shipmentId);
         }
-        const events = await deps.tracking.listShipmentTimeline(shipmentId);
+        const events = await deps.tracking.listShipmentTimeline(caller, shipmentId);
         return {
           data: {
             shipmentId,
@@ -226,8 +226,8 @@ export function createReadTools(deps: ReadToolDeps): Tool[] {
       output: occurrenceShape(),
       effect: 'read',
       requires: 'occurrences:read',
-      async execute({ id: occurrenceId }) {
-        const occurrence = await deps.occurrences.findOccurrence(occurrenceId);
+      async execute({ id: occurrenceId }, caller) {
+        const occurrence = await deps.occurrences.findOccurrence(caller, occurrenceId);
         if (!occurrence) throw new NotFoundError('Occurrence', occurrenceId);
         return {
           data: occurrence,
@@ -260,8 +260,12 @@ export function createReadTools(deps: ReadToolDeps): Tool[] {
       output: z.object({ total: z.number(), items: z.array(occurrenceShape()) }),
       effect: 'read',
       requires: 'occurrences:read',
-      async execute({ limit, ...filters }) {
-        const page = await deps.occurrences.listOccurrences({ ...filters, limit, offset: 0 });
+      async execute({ limit, ...filters }, caller) {
+        const page = await deps.occurrences.listOccurrences(caller, {
+          ...filters,
+          limit,
+          offset: 0,
+        });
         return {
           data: page,
           evidence: page.items.map((item) => evidenceFor('occurrences', 'occurrence', item.id)),

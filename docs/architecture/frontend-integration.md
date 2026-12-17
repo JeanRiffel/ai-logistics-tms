@@ -184,9 +184,9 @@ that has not been exercised.
 
 ## 9. Known limitations
 
-- **No authorization.** A Server Action is a public endpoint: it acts with the session cookie of
-  whoever calls it, and the API refuses a call without a live session. Roles are not enforced yet
-  (see [authentication readiness](authentication-authorization-readiness.md)).
+- **Actions are hidden, not protected, by the web app.** A Server Action is a public endpoint: it
+  acts with the session cookie of whoever calls it, and the API refuses what that user may not do.
+  Pages ask `getPermissions()` (`lib/auth/permissions.ts`) what to offer.
 - **Shared rate limit.** The API limits by client IP, and all web users reach it from the web
   server's: they share one quota (default 100 requests per minute). Solving it needs the web app to
   forward the user's address and the API to trust it (`TRUST_PROXY`).

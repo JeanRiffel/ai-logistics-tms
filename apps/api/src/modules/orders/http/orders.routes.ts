@@ -1,3 +1,4 @@
+import { callerOf } from '../../../shared/http/authentication.js';
 import {
   ApiErrorResponseSchema,
   CreateOrderRequestSchema,
@@ -44,7 +45,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (
     },
     async (request, reply) => {
       const { recipient, deliveryAddress, items, ...body } = request.body;
-      const order = await useCases.createOrder({
+      const order = await useCases.createOrder(callerOf(request), {
         ...body,
         recipient: { ...recipient, email: recipient.email ?? null, phone: recipient.phone ?? null },
         deliveryAddress: { ...deliveryAddress, complement: deliveryAddress.complement ?? null },
@@ -73,7 +74,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (
     },
     async (request) => {
       const { status, limit, offset } = request.query;
-      const page = await useCases.listOrders({ status, limit, offset });
+      const page = await useCases.listOrders(callerOf(request), { status, limit, offset });
       return { items: page.items.map(toDto), total: page.total, limit, offset };
     },
   );
@@ -95,7 +96,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (
     async (request) => {
       const from = new Date(request.query.from);
       const to = new Date(request.query.to);
-      const counts = await useCases.summarizeOrders({ from, to });
+      const counts = await useCases.summarizeOrders(callerOf(request), { from, to });
       return {
         byStatus: Object.fromEntries(
           ORDER_STATUSES.map((status) => [status, counts.byStatus[status] ?? 0]),
@@ -118,7 +119,7 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (
         response: { 200: OrderSchema, 400: ApiErrorResponseSchema, 404: ApiErrorResponseSchema },
       },
     },
-    async (request) => toDto(await useCases.getOrder(request.params.id)),
+    async (request) => toDto(await useCases.getOrder(callerOf(request), request.params.id)),
   );
 
   app.post(
@@ -141,6 +142,6 @@ export const ordersRoutes: FastifyPluginAsyncZod<OrdersRoutesOptions> = async (
         },
       },
     },
-    async (request) => toDto(await useCases.cancelOrder(request.params.id)),
+    async (request) => toDto(await useCases.cancelOrder(callerOf(request), request.params.id)),
   );
 };

@@ -1,3 +1,5 @@
+import { requirePermission } from '../../shared/application/authorization.js';
+import type { CallerContext } from '../../shared/application/caller-context.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type {
@@ -46,18 +48,18 @@ export interface OrderSummary {
 /** Public API for in-process use by other modules (Freight, Shipments, ...). */
 export interface OrdersApi {
   /** Resolves an order by id, or `null` when it does not exist. */
-  findOrder(id: string): Promise<OrderSummary | null>;
+  findOrder(caller: CallerContext, id: string): Promise<OrderSummary | null>;
   /**
    * Marks a `ready_to_ship` order as shipped. Throws `NotFoundError`, or a business rule error
    * `ORDER_NOT_READY_TO_SHIP` for any other status. With `tx`, the order is read and written in
    * the caller's transaction (ADR-005).
    */
-  markShipped(id: string, tx?: TransactionContext): Promise<void>;
+  markShipped(caller: CallerContext, id: string, tx?: TransactionContext): Promise<void>;
   /**
    * Keeps a `ready_to_ship` order from changing until `tx` ends, to create a shipment for it
    * (ADR-006). Errors as `markShipped`; changes no order data.
    */
-  holdForShipment(id: string, tx: TransactionContext): Promise<void>;
+  holdForShipment(caller: CallerContext, id: string, tx: TransactionContext): Promise<void>;
 }
 
 export interface OrdersApiOptions {
@@ -84,7 +86,8 @@ function buildDeps(options: OrdersApiOptions) {
 export function createOrdersApi(options: OrdersApiOptions): OrdersApi {
   const deps = buildDeps(options);
   return {
-    async findOrder(id) {
+    async findOrder(caller, id) {
+      requirePermission(caller, 'orders:read');
       const order = await deps.orders.findById(id);
       if (!order) return null;
       const {

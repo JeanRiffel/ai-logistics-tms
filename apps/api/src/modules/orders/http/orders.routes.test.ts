@@ -13,6 +13,7 @@ import { createOrdersApi } from '../index.js';
 import { Order } from '../domain/order.js';
 import { InMemoryOrderRepository } from '../testing/in-memory-order-repository.js';
 import { receiveInput, unmeasuredItem } from '../testing/order-fixtures.js';
+import { CALLER } from '../../../testing/callers.js';
 
 const BASE = '/api/v1/orders';
 
@@ -223,7 +224,7 @@ describe('orders HTTP API', () => {
       expect(ApiErrorResponseSchema.parse(again.json()).error.code).toBe('ORDER_NOT_CANCELLABLE');
 
       const shipped = (await create({ externalReference: 'PED-9' })).json<{ id: string }>();
-      await createOrdersApi({ db: {} as never, repository }).markShipped(shipped.id);
+      await createOrdersApi({ db: {} as never, repository }).markShipped(CALLER, shipped.id);
       const late = await app.inject({
         method: 'POST',
         url: `${BASE}/${shipped.id}/cancel`,
@@ -264,22 +265,24 @@ describe('orders HTTP API', () => {
       const { id } = (await create()).json<{ id: string }>();
       const api = createOrdersApi({ db: {} as never, repository });
 
-      expect(await api.findOrder(id)).toMatchObject({
+      expect(await api.findOrder(CALLER, id)).toMatchObject({
         id,
         status: 'ready_to_ship',
         deliveryAddress: { cep: '01310100' },
         declaredValueCents: 10000,
       });
-      expect(await api.findOrder('6f1c1d4e-0000-4000-8000-0000000000ff')).toBeNull();
+      expect(await api.findOrder(CALLER, '6f1c1d4e-0000-4000-8000-0000000000ff')).toBeNull();
     });
 
     it('markShipped enforces the ready_to_ship rule', async () => {
       const { id } = (await create()).json<{ id: string }>();
       const api = createOrdersApi({ db: {} as never, repository });
 
-      await api.markShipped(id);
-      expect((await api.findOrder(id))?.status).toBe('shipped');
-      await expect(api.markShipped(id)).rejects.toMatchObject({ code: 'ORDER_NOT_READY_TO_SHIP' });
+      await api.markShipped(CALLER, id);
+      expect((await api.findOrder(CALLER, id))?.status).toBe('shipped');
+      await expect(api.markShipped(CALLER, id)).rejects.toMatchObject({
+        code: 'ORDER_NOT_READY_TO_SHIP',
+      });
     });
   });
   describe('GET /orders/summary', () => {

@@ -72,7 +72,7 @@ export async function registerModules(app: AppInstance, deps: AppDependencies): 
       await api.register(ordersModule, {
         db,
         // Shipments depends on Orders, never the reverse: the registry connects the two (ADR-006).
-        onCancel: (orderId, tx) => shipmentsApi.cancelForOrder(orderId, tx),
+        onCancel: (caller, orderId, tx) => shipmentsApi.cancelForOrder(caller, orderId, tx),
         ...(overrides?.orders && { repository: overrides.orders }),
         ...(overrides?.runInTransaction && { runInTransaction: overrides.runInTransaction }),
       });

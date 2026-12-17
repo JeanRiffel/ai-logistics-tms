@@ -2,14 +2,14 @@
 
 > Status: requirements, partly implemented. The approach, caller identity and permission model are
 > decided in [ADR-009](decisions/ADR-009-user-authentication-and-authorization.md). Done:
-> authentication (§3). Pending: permissions in use cases (§4), the occurrence actor (§7.1) and the
-> AI assistant (§5).
+> authentication (§3), permissions in use cases (§4) and the assistant's caller (§5.1–5.4).
+> Pending: the occurrence actor (§7.1), operational approval and audit (§5.6–5.7).
 
 ## 1. Purpose and current state
 
 Every route needs a session except a short public list
-([Identity 001](../specifications/identity-001-users-and-sessions.md)), but any signed-in user can
-do everything: no permission is checked yet. That is acceptable only in a trusted local environment.
+([Identity 001](../specifications/identity-001-users-and-sessions.md)), and every operation takes a
+permission from the caller's role. Occurrence steps still record a declared actor (§7.1).
 
 What already exists and will be reused: the `unauthorized` (401) and `forbidden` (403) error kinds in
 `shared/errors` and their mapping in `shared/http/error-handler.ts`, request ids, and log redaction of
@@ -131,11 +131,11 @@ tool that changes state is enabled.
 - [x] An ADR records the chosen authentication approach, caller identity model and permission model.
 - [x] Authentication runs at the HTTP edge with deny-by-default for `/api/v1`, and the public-route
       allowlist is explicit.
-- [ ] A caller context type exists and is passed explicitly into use cases; no use case reads
+- [x] A caller context type exists and is passed explicitly into use cases; no use case reads
       identity from ambient state.
-- [ ] Every state-changing use case declares and enforces its required permission in the application
+- [x] Every state-changing use case declares and enforces its required permission in the application
       layer, with allowed/denied tests.
-- [ ] Every route has `401` and `403` tests.
+- [x] Every route has `401` and `403` tests.
 - [ ] AI tools go through the same use cases with a caller context; tests prove an assistant cannot
       perform an operation its user is not authorized for.
 - [ ] Impactful operations are identified and gated by operational approval before AI tools can

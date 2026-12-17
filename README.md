@@ -40,8 +40,8 @@ role, all with the password `tms-demo-password`:
 | `admin@example.com`    | `admin`    |
 
 These accounts are for local demonstration only; the seed never runs in production. Without the
-seed, create your own with `pnpm users:create`. The API requires a session, but roles are not
-enforced yet: any account can do everything.
+seed, create your own with `pnpm users:create`. A `viewer` only reads, an `operator` also works on
+orders, quotations, shipments and occurrences, and an `admin` also manages carriers.
 
 To try the API directly (or from the docs UI, with **Authorize**), sign in and send the token:
 
@@ -81,8 +81,7 @@ users share the web server's. A dashboard load costs 3 of them (one summary per 
 
 ## Known limitations
 
-- **No authorization yet.** Every account can read and change everything: roles are not enforced.
-  Occurrence steps still record a declared actor: the web app sends one demo identity from its
+- **Occurrence actor not verified.** Occurrence steps still record a declared actor: the web app sends one demo identity from its
   `DEMO_OPERATOR` setting and says so on screen. See
   [authentication readiness](docs/architecture/authentication-authorization-readiness.md) and
   [Identity 001](docs/specifications/identity-001-users-and-sessions.md).

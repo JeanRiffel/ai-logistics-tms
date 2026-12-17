@@ -1,3 +1,5 @@
+import type { CallerContext } from '../../../shared/application/caller-context.js';
+import { requirePermission } from '../../../shared/application/authorization.js';
 import {
   ConcurrentModificationError,
   NotFoundError,
@@ -116,8 +118,9 @@ export function makeRequestQuotation(deps: QuotationUseCaseDeps) {
     }
   }
 
-  return async (command: { orderId: string }): Promise<Quotation> => {
-    const order = await orders.findOrder(command.orderId);
+  return async (caller: CallerContext, command: { orderId: string }): Promise<Quotation> => {
+    requirePermission(caller, 'freight:write');
+    const order = await orders.findOrder(caller, command.orderId);
     if (!order) throw new NotFoundError('Order', command.orderId);
     if (order.status !== 'ready_to_ship') throw orderNotQuotable(order.status);
 
@@ -125,7 +128,7 @@ export function makeRequestQuotation(deps: QuotationUseCaseDeps) {
     // Before asking the carriers, which price whatever they are given.
     assertParcelWithinLimits(request);
     const at = now();
-    const activeCarriers = await carriers.listActiveCarriers();
+    const activeCarriers = await carriers.listActiveCarriers(caller);
     const answers = await Promise.all(activeCarriers.map((c) => askCarrier(c.id, request, at)));
 
     const quotation = Quotation.request({
@@ -151,7 +154,8 @@ async function findQuotationOrFail(
 
 /** Reads never write: expiry is applied to the answer only. */
 export function makeGetQuotation({ quotations, now }: QuotationUseCaseDeps) {
-  return async (id: string): Promise<Quotation> => {
+  return async (caller: CallerContext, id: string): Promise<Quotation> => {
+    requirePermission(caller, 'freight:read');
     const quotation = await findQuotationOrFail(quotations, id);
     quotation.expireIfDue(now());
     return quotation;
@@ -159,7 +163,11 @@ export function makeGetQuotation({ quotations, now }: QuotationUseCaseDeps) {
 }
 
 export function makeListQuotations({ quotations, now }: QuotationUseCaseDeps) {
-  return async (criteria: ListQuotationsCriteria): Promise<QuotationPage> => {
+  return async (
+    caller: CallerContext,
+    criteria: ListQuotationsCriteria,
+  ): Promise<QuotationPage> => {
+    requirePermission(caller, 'freight:read');
     // One instant for the filter and the statuses returned, so they cannot disagree.
     const at = now();
     const page = await quotations.list(criteria, at);
@@ -174,7 +182,11 @@ export function makeListQuotations({ quotations, now }: QuotationUseCaseDeps) {
  * it (ADR-006).
  */
 export function makeSelectQuote({ quotations, orders, now }: QuotationUseCaseDeps) {
-  return async (command: { quotationId: string; quoteId: string }): Promise<Quotation> => {
+  return async (
+    caller: CallerContext,
+    command: { quotationId: string; quoteId: string },
+  ): Promise<Quotation> => {
+    requirePermission(caller, 'freight:write');
     const at = now();
     let quotation = await findQuotationOrFail(quotations, command.quotationId);
 
@@ -190,7 +202,7 @@ export function makeSelectQuote({ quotations, orders, now }: QuotationUseCaseDep
     }
     quotation.select(command.quoteId, at);
 
-    const order = await orders.findOrder(quotation.orderId);
+    const order = await orders.findOrder(caller, quotation.orderId);
     if (!order) throw new NotFoundError('Order', quotation.orderId);
     if (order.status !== 'ready_to_ship') throw orderNotQuotable(order.status);
 

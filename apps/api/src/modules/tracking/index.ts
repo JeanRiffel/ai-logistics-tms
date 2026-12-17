@@ -1,3 +1,5 @@
+import { requirePermission, systemCaller } from '../../shared/application/authorization.js';
+import type { CallerContext } from '../../shared/application/caller-context.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Database } from '../../shared/database/database.js';
@@ -43,12 +45,12 @@ export interface TrackingTimelineEntry extends TrackingEventSummary {
 /** Public API for in-process use by other modules (Occurrences, the AI assistant). */
 export interface TrackingApi {
   /** Resolves a tracking event by id, or `null` when it does not exist. */
-  findEvent(id: string): Promise<TrackingEventSummary | null>;
+  findEvent(caller: CallerContext, id: string): Promise<TrackingEventSummary | null>;
   /**
    * The shipment's events in timeline order (oldest first; same order as the HTTP timeline).
    * Does not check that the shipment exists: callers resolve it first.
    */
-  listShipmentTimeline(shipmentId: string): Promise<TrackingTimelineEntry[]>;
+  listShipmentTimeline(caller: CallerContext, shipmentId: string): Promise<TrackingTimelineEntry[]>;
 }
 
 export function createTrackingApi(
@@ -56,13 +58,15 @@ export function createTrackingApi(
 ): TrackingApi {
   const events = options.repository ?? createDrizzleTrackingEventRepository(options.db);
   return {
-    async findEvent(id) {
+    async findEvent(caller, id) {
+      requirePermission(caller, 'tracking:read');
       const event = await events.findById(id);
       if (!event) return null;
       const { shipmentId, carrierStatus, normalizedStatus, occurredAt } = event.snapshot();
       return { id, shipmentId, carrierStatus, normalizedStatus, occurredAt };
     },
-    async listShipmentTimeline(shipmentId) {
+    async listShipmentTimeline(caller, shipmentId) {
+      requirePermission(caller, 'tracking:read');
       return (await events.listByShipment(shipmentId)).map((event) => {
         const { id, carrierStatus, normalizedStatus, occurredAt, location } = event.snapshot();
         return { id, shipmentId, carrierStatus, normalizedStatus, occurredAt, location };
@@ -84,6 +88,7 @@ function buildDeps(options: TrackingModuleOptions): TrackingUseCaseDeps {
 }
 
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
+const PURGE_CALLER = systemCaller('tracking-purge', ['tracking:write']);
 
 /** Module entry point: wires the module's dependencies and mounts its HTTP adapter. */
 export const trackingModule: FastifyPluginAsyncZod<TrackingModuleOptions> = async (
@@ -96,7 +101,7 @@ export const trackingModule: FastifyPluginAsyncZod<TrackingModuleOptions> = asyn
   if (options.schedulePurge) {
     const purge = () =>
       useCases
-        .purgeUnmatchedEvents()
+        .purgeUnmatchedEvents(PURGE_CALLER)
         .catch((error: unknown) =>
           app.log.error({ err: error }, 'Could not purge old unmatched tracking events'),
         );

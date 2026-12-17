@@ -22,7 +22,7 @@ the linked docs — read them before structural changes.
 AI-native Transportation Management System for e-commerce logistics in Brazil. Planned modules:
 Orders, Carriers, Freight (quotations), Shipments, Tracking, Occurrences, and an AI Operations
 Assistant that investigates problems and executes **authorized** operations through the same use
-cases as the HTTP API. Status: foundation plus the Carriers, Orders, Freight (quotation), Shipments, Tracking and Occurrences modules, users and sessions (ADR-009: sign-in required, roles not enforced yet), web screens for each and an operational dashboard, plus the AI assistant's tool registry (read-only tools, not exposed); the assistant itself is not built yet. Business terms may
+cases as the HTTP API. Status: foundation plus the Carriers, Orders, Freight (quotation), Shipments, Tracking and Occurrences modules, users and sessions (ADR-009: sign-in required, permissions by role), web screens for each and an operational dashboard, plus the AI assistant's tool registry (read-only tools, not exposed); the assistant itself is not built yet. Business terms may
 be Brazilian (NF-e, CT-e, CEP, CNPJ); code and docs are in English.
 
 ## Architecture in one paragraph
@@ -70,6 +70,8 @@ packages/config                 tsconfig + ESLint presets
 - Validate all input at the edge with Zod route schemas; never read `process.env` outside
   `shared/config/env.ts`.
 - Routes are thin: parse → call a use case → map to the contract. No business logic in `http/`.
+- Every use case and public module operation takes the `CallerContext` first and starts with
+  `requirePermission`; routes pass `callerOf(request)`.
 - Throw `ApplicationError` subclasses (`NotFoundError`, `ConflictError`,
   `BusinessRuleViolationError`, with a specific `code` when useful). Never build HTTP error responses
   in modules — `shared/http/error-handler.ts` does that.
@@ -89,7 +91,9 @@ packages/config                 tsconfig + ESLint presets
 ## Testing expectations
 
 - Every use case and domain rule gets unit tests (Vitest, no I/O).
-- Every route needs a session unless listed in `shared/http/authentication.ts`.
+- Every route needs a session unless listed in `shared/http/authentication.ts`; add it to the
+  permission table in `apps/api/src/authorization.test.ts`, and each use case to its module's
+  `*-authorization.test.ts`.
 - Every route gets an HTTP test via `app.inject()` (`buildSignedInTestApp()` for the whole app), covering success,
   validation failure and the relevant error mappings.
 - Persistence adapters get integration tests against real PostgreSQL (`*.integration.test.ts`,

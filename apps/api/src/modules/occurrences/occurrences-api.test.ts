@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createOccurrencesApi } from './index.js';
 import { InMemoryOccurrenceRepository } from './testing/in-memory-occurrence-repository.js';
 import { fakeNeighbours, SHIPMENT_ID, OTHER_SHIPMENT_ID } from './testing/occurrence-fixtures.js';
+import { CALLER } from '../../testing/callers.js';
 
 function build() {
   return createOccurrencesApi({
@@ -23,14 +24,18 @@ const open = (shipmentId: string, cause: string) => ({
 describe('OccurrencesApi.listOccurrences', () => {
   it('lists summaries with the total, filtered and paged', async () => {
     const api = build();
-    await api.openOccurrence(open(SHIPMENT_ID, 'hub backlog'));
-    await api.openOccurrence(open(SHIPMENT_ID, 'weather'));
-    await api.openOccurrence(open(OTHER_SHIPMENT_ID, 'hub backlog'));
+    await api.openOccurrence(CALLER, open(SHIPMENT_ID, 'hub backlog'));
+    await api.openOccurrence(CALLER, open(SHIPMENT_ID, 'weather'));
+    await api.openOccurrence(CALLER, open(OTHER_SHIPMENT_ID, 'hub backlog'));
 
-    const all = await api.listOccurrences({ limit: 10, offset: 0 });
+    const all = await api.listOccurrences(CALLER, { limit: 10, offset: 0 });
     expect(all.total).toBe(3);
 
-    const mine = await api.listOccurrences({ shipmentId: SHIPMENT_ID, limit: 1, offset: 0 });
+    const mine = await api.listOccurrences(CALLER, {
+      shipmentId: SHIPMENT_ID,
+      limit: 1,
+      offset: 0,
+    });
     expect(mine.total).toBe(2);
     expect(mine.items).toHaveLength(1);
     expect(mine.items[0]).toEqual({
@@ -45,7 +50,7 @@ describe('OccurrencesApi.listOccurrences', () => {
 
   it('returns nothing when no occurrence matches', async () => {
     const api = build();
-    expect(await api.listOccurrences({ status: 'closed', limit: 10, offset: 0 })).toEqual({
+    expect(await api.listOccurrences(CALLER, { status: 'closed', limit: 10, offset: 0 })).toEqual({
       items: [],
       total: 0,
     });

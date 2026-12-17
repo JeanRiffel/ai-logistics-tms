@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import { UuidSchema } from '@tms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -13,6 +14,8 @@ export default async function TrackingPage({ params }: { params: Promise<{ id: s
   const id = UuidSchema.safeParse((await params).id);
   if (!id.success) notFound();
 
+  const canReport = (await getPermissions()).has('occurrences:write');
+
   const api = getApiClient();
   const result = await callApi('tracking.timeline', () => api.tracking.timeline(id.data));
   if (!result.ok && result.failure.kind === 'not_found') notFound();
@@ -25,14 +28,18 @@ export default async function TrackingPage({ params }: { params: Promise<{ id: s
       {result.ok ? (
         <TrackingTimelineView
           timeline={result.data}
-          eventAction={(event) => (
-            <Link
-              href={`/occurrences/new?shipmentId=${id.data}&trackingEventId=${event.id}`}
-              className="underline"
-            >
-              Report an occurrence from this event
-            </Link>
-          )}
+          eventAction={
+            canReport
+              ? (event) => (
+                  <Link
+                    href={`/occurrences/new?shipmentId=${id.data}&trackingEventId=${event.id}`}
+                    className="underline"
+                  >
+                    Report an occurrence from this event
+                  </Link>
+                )
+              : undefined
+          }
         />
       ) : (
         <ErrorState failure={result.failure} />

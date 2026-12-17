@@ -4,6 +4,7 @@ import type { AppInstance } from '../../../shared/http/types.js';
 import { buildSignedInTestApp } from '../../../testing/build-test-app.js';
 import { InMemoryCarrierRepository } from '../testing/in-memory-carrier-repository.js';
 import { createCarriersApi } from '../index.js';
+import { CALLER } from '../../../testing/callers.js';
 
 const CNPJ = '11222333000181';
 const BASE = '/api/v1/carriers';
@@ -197,14 +198,14 @@ describe('carriers HTTP API', () => {
         trackingSecretKey: '00'.repeat(32),
       });
 
-      await expect(api.findCarrier(id)).resolves.toEqual({
+      await expect(api.findCarrier(CALLER, id)).resolves.toEqual({
         id,
         legalName: 'Rapido Ltda',
         tradeName: 'Rapido',
         cnpj: CNPJ,
         active: true,
       });
-      await expect(api.findCarrier('unknown')).resolves.toBeNull();
+      await expect(api.findCarrier(CALLER, 'unknown')).resolves.toBeNull();
     });
 
     it('lists only active carriers, ordered by legal name', async () => {
@@ -226,7 +227,7 @@ describe('carriers HTTP API', () => {
         trackingSecretKey: '00'.repeat(32),
       });
 
-      const active = await api.listActiveCarriers();
+      const active = await api.listActiveCarriers(CALLER);
       expect(active.map((carrier) => carrier.id)).toEqual([rapido.id, veloz.id]);
     });
   });

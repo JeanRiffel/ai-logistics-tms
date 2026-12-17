@@ -4,6 +4,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { CALLER } from '../../../testing/callers.js';
 import { errorHandler, notFoundHandler } from '../../../shared/http/error-handler.js';
 import type { AppInstance } from '../../../shared/http/types.js';
 import type { CarrierSummary } from '../../carriers/index.js';
@@ -25,10 +26,15 @@ export async function buildFreightApp(fakes: {
   app.setErrorHandler(errorHandler);
   app.setNotFoundHandler(notFoundHandler);
 
+  // Stands in for the authentication hook of the whole application.
+  app.addHook('onRequest', async (request) => {
+    request.caller = CALLER;
+  });
+
   await app.register(freightModule, {
     db: {} as never,
     repository: new InMemoryQuotationRepository(),
-    orders: { findOrder: (id) => Promise.resolve(fakes.orders.get(id) ?? null) },
+    orders: { findOrder: (_caller, id) => Promise.resolve(fakes.orders.get(id) ?? null) },
     carriers: {
       listActiveCarriers: () => Promise.resolve(fakes.carriers.filter((c) => c.active)),
     },

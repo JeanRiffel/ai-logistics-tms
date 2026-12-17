@@ -1,3 +1,5 @@
+import type { CallerContext } from '../../../shared/application/caller-context.js';
+import { requirePermission } from '../../../shared/application/authorization.js';
 import type { Period } from '../../../shared/application/period.js';
 import type {
   TransactionContext,
@@ -48,8 +50,9 @@ export function makeCreateShipment({
   newId,
   now,
 }: ShipmentUseCaseDeps) {
-  return async (command: { quotationId: string }): Promise<Shipment> => {
-    const quotation = await freight.findQuotation(command.quotationId);
+  return async (caller: CallerContext, command: { quotationId: string }): Promise<Shipment> => {
+    requirePermission(caller, 'shipments:write');
+    const quotation = await freight.findQuotation(caller, command.quotationId);
     if (!quotation) throw new NotFoundError('Quotation', command.quotationId);
     const quote = quotation.selectedQuote;
     if (quotation.status !== 'selected' || !quote) throw quotationNotSelected();
@@ -57,13 +60,13 @@ export function makeCreateShipment({
     const at = now();
     if (quote.validUntil <= at) throw selectedQuoteExpired();
 
-    const order = await orders.findOrder(quotation.orderId);
+    const order = await orders.findOrder(caller, quotation.orderId);
     if (!order) throw new NotFoundError('Order', quotation.orderId);
     if (order.status !== 'ready_to_ship') throw orderNotShippable(order.status);
 
     if (await shipments.findActiveByOrderId(order.id)) throw shipmentAlreadyActive();
 
-    const carrier = await carriers.findCarrier(quote.carrierId);
+    const carrier = await carriers.findCarrier(caller, quote.carrierId);
     if (!carrier) throw new NotFoundError('Carrier', quote.carrierId);
 
     const { weightGrams, lengthMm, widthMm, heightMm } = quotation.request;
@@ -95,7 +98,7 @@ export function makeCreateShipment({
     // The order is held so that cancelling it cannot miss this shipment (ADR-006). The adapter also
     // reports an active shipment, which covers two requests racing past the check above.
     await runInTransaction(async (tx) => {
-      await orders.holdForShipment(order.id, tx);
+      await orders.holdForShipment(caller, order.id, tx);
       await shipments.add(shipment, tx);
     });
     return shipment;
@@ -103,7 +106,8 @@ export function makeCreateShipment({
 }
 
 export function makeGetShipment({ shipments }: ShipmentUseCaseDeps) {
-  return async (id: string): Promise<Shipment> => {
+  return async (caller: CallerContext, id: string): Promise<Shipment> => {
+    requirePermission(caller, 'shipments:read');
     const shipment = await shipments.findById(id);
     if (!shipment) throw new NotFoundError('Shipment', id);
     return shipment;
@@ -111,12 +115,18 @@ export function makeGetShipment({ shipments }: ShipmentUseCaseDeps) {
 }
 
 export function makeListShipments({ shipments }: ShipmentUseCaseDeps) {
-  return (criteria: ListShipmentsCriteria): Promise<ShipmentPage> => shipments.list(criteria);
+  return async (caller: CallerContext, criteria: ListShipmentsCriteria): Promise<ShipmentPage> => {
+    requirePermission(caller, 'shipments:read');
+    return shipments.list(criteria);
+  };
 }
 
 /** Shipments by status now, and how many were delivered in the period, on time or not. */
 export function makeSummarizeShipments({ shipments }: Pick<ShipmentUseCaseDeps, 'shipments'>) {
-  return (delivered: Period): Promise<ShipmentCounts> => shipments.summarize(delivered);
+  return async (caller: CallerContext, delivered: Period): Promise<ShipmentCounts> => {
+    requirePermission(caller, 'shipments:read');
+    return shipments.summarize(delivered);
+  };
 }
 
 /**
@@ -132,7 +142,11 @@ export function makeDispatchShipment({
   runInTransaction,
   now,
 }: ShipmentUseCaseDeps) {
-  return async (command: { id: string; trackingCode: string }): Promise<Shipment> => {
+  return async (
+    caller: CallerContext,
+    command: { id: string; trackingCode: string },
+  ): Promise<Shipment> => {
+    requirePermission(caller, 'shipments:write');
     const shipment = await shipments.findById(command.id);
     if (!shipment) throw new NotFoundError('Shipment', command.id);
 
@@ -140,21 +154,22 @@ export function makeDispatchShipment({
     // looked at and nothing is stored unless both checks pass.
     shipment.dispatch(command.trackingCode, now());
 
-    const order = await orders.findOrder(shipment.orderId);
+    const order = await orders.findOrder(caller, shipment.orderId);
     if (!order) throw new NotFoundError('Order', shipment.orderId);
     if (order.status !== 'ready_to_ship') throw orderNotShippable(order.status);
 
     await runInTransaction(async (tx) => {
-      await orders.holdForShipment(shipment.orderId, tx);
+      await orders.holdForShipment(caller, shipment.orderId, tx);
       await shipments.save(shipment, tx);
-      await orders.markShipped(shipment.orderId, tx);
+      await orders.markShipped(caller, shipment.orderId, tx);
     });
     return shipment;
   };
 }
 
 export function makeCancelShipment({ shipments, now }: ShipmentUseCaseDeps) {
-  return async (id: string): Promise<Shipment> => {
+  return async (caller: CallerContext, id: string): Promise<Shipment> => {
+    requirePermission(caller, 'shipments:write');
     const shipment = await shipments.findById(id);
     if (!shipment) throw new NotFoundError('Shipment', id);
     shipment.cancel(now());
@@ -168,7 +183,8 @@ export function makeCancelShipment({ shipments, now }: ShipmentUseCaseDeps) {
  * the carrier cannot be cancelled this way, so the transition error stops the whole cancellation.
  */
 export function makeCancelShipmentOfOrder({ shipments, now }: ShipmentUseCaseDeps) {
-  return async (orderId: string, tx: TransactionContext): Promise<void> => {
+  return async (caller: CallerContext, orderId: string, tx: TransactionContext): Promise<void> => {
+    requirePermission(caller, 'shipments:write');
     const shipment = await shipments.findActiveByOrderId(orderId, tx);
     if (!shipment) return;
     shipment.cancel(now());
@@ -185,7 +201,12 @@ const ADVANCE_ATTEMPTS = 5;
  * again, so the lifecycle rules decide on current data.
  */
 export function makeAdvanceShipment({ shipments, now }: ShipmentUseCaseDeps) {
-  return async (command: { id: string; to: ProgressStatus; occurredAt: Date }): Promise<void> => {
+  return async (
+    caller: CallerContext,
+    command: { id: string; to: ProgressStatus; occurredAt: Date },
+  ): Promise<void> => {
+    // Only a carrier report moves a shipment along, so it is Tracking's permission.
+    requirePermission(caller, 'tracking:write');
     for (let attempt = 1; ; attempt++) {
       const shipment = await shipments.findById(command.id);
       if (!shipment) throw new NotFoundError('Shipment', command.id);

@@ -1,3 +1,4 @@
+import { getPermissions } from '@/lib/auth/permissions';
 import { UuidSchema } from '@tms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -30,6 +31,7 @@ export default async function OccurrencePage({
   if (!id.success) notFound();
   const { done } = await searchParams;
   const operator = loadDemoOperator();
+  const canWrite = (await getPermissions()).has('occurrences:write');
 
   const api = getApiClient();
   const result = await callApi('occurrences.get', () => api.occurrences.get(id.data));
@@ -47,7 +49,7 @@ export default async function OccurrencePage({
               {DONE_MESSAGES.opened}
             </p>
           )}
-          <DemoOperatorNotice operator={operator} />
+          {canWrite && <DemoOperatorNotice operator={operator} />}
           <OccurrenceDetails
             occurrence={result.data}
             shipment={
@@ -55,7 +57,7 @@ export default async function OccurrencePage({
                 <ShipmentSummary shipmentId={result.data.shipmentId} />
               </Suspense>
             }
-            actions={<OccurrenceActions occurrence={result.data} operator={operator} />}
+            actions={canWrite && <OccurrenceActions occurrence={result.data} operator={operator} />}
           />
         </>
       ) : (

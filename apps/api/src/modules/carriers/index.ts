@@ -1,3 +1,5 @@
+import { requirePermission } from '../../shared/application/authorization.js';
+import type { CallerContext } from '../../shared/application/caller-context.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Database } from '../../shared/database/database.js';
@@ -27,12 +29,12 @@ export interface CarrierSummary {
 /** Public API for in-process use by other modules (Freight, Shipments, ...). */
 export interface CarriersApi {
   /** Resolves a carrier by id, or `null` when it does not exist. Inactive carriers are returned. */
-  findCarrier(id: string): Promise<CarrierSummary | null>;
+  findCarrier(caller: CallerContext, id: string): Promise<CarrierSummary | null>;
   /** Every active carrier, ordered by legal name. */
-  listActiveCarriers(): Promise<CarrierSummary[]>;
+  listActiveCarriers(caller: CallerContext): Promise<CarrierSummary[]>;
   /**
    * Whether `signature` (hex) is the HMAC of `message` with a valid tracking secret of the
-   * carrier. The secret never leaves this module.
+   * carrier. The secret never leaves this module. Takes no caller: it is what authenticates one.
    */
   verifyTrackingSignature(carrierId: string, message: string, signature: string): Promise<boolean>;
 }
@@ -87,11 +89,13 @@ export function createCarriersApi(options: CarriersApiOptions): CarriersApi {
   const { carriers } = buildDeps(options);
   return {
     verifyTrackingSignature: makeVerifyTrackingSignature(buildSecretDeps(options)),
-    async findCarrier(id) {
+    async findCarrier(caller, id) {
+      requirePermission(caller, 'carriers:read');
       const carrier = await carriers.findById(id);
       return carrier ? toSummary(carrier) : null;
     },
-    async listActiveCarriers() {
+    async listActiveCarriers(caller) {
+      requirePermission(caller, 'carriers:read');
       const summaries: CarrierSummary[] = [];
       for (let offset = 0; ; offset += PAGE_SIZE) {
         const page = await carriers.list({ active: true, limit: PAGE_SIZE, offset });

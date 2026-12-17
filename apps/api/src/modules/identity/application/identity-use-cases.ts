@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../shared/application/authorization.js';
 import type { CallerContext } from '../../../shared/application/caller-context.js';
 import { NotFoundError, UnauthorizedError } from '../../../shared/errors/application-error.js';
 import type { IdentityRepository } from '../domain/identity.repository.js';
@@ -81,12 +82,11 @@ export function makeSignOut({ identity, tokens }: IdentityDeps) {
 }
 
 export function makeCreateUser({ identity, passwords, newId, now }: IdentityDeps) {
-  return async (input: {
-    email: string;
-    name: string;
-    role: Role;
-    password: string;
-  }): Promise<UserProps> => {
+  return async (
+    caller: CallerContext,
+    input: { email: string; name: string; role: Role; password: string },
+  ): Promise<UserProps> => {
+    requirePermission(caller, 'users:manage');
     assertPassword(input.password);
     const user = newUser({
       ...input,
@@ -107,7 +107,8 @@ async function requireUser(identity: IdentityRepository, email: string): Promise
 
 /** Sets a new password and ends the user's sessions. */
 export function makeSetPassword({ identity, passwords, now }: IdentityDeps) {
-  return async (email: string, password: string): Promise<void> => {
+  return async (caller: CallerContext, email: string, password: string): Promise<void> => {
+    requirePermission(caller, 'users:manage');
     assertPassword(password);
     const user = await requireUser(identity, email);
     const passwordHash = await passwords.hash(password);
@@ -117,7 +118,8 @@ export function makeSetPassword({ identity, passwords, now }: IdentityDeps) {
 }
 
 export function makeDeactivateUser({ identity, now }: IdentityDeps) {
-  return async (email: string): Promise<void> => {
+  return async (caller: CallerContext, email: string): Promise<void> => {
+    requirePermission(caller, 'users:manage');
     const user = await requireUser(identity, email);
     await identity.saveUser({ ...user, active: false, updatedAt: now() });
     await identity.deleteSessionsOfUser(user.id);

@@ -26,6 +26,13 @@ export const SignInResponseSchema = z.object({
 
 export const SignOutResponseSchema = z.object({});
 
+export const CurrentSessionResponseSchema = z.object({
+  user: z.object({ id: UuidSchema, name: z.string() }),
+  /** Named `<area>:<operation>`, for example `orders:write`. */
+  permissions: z.array(z.string()),
+});
+
 export type UserRole = (typeof USER_ROLES)[number];
 export type SignInRequest = z.infer<typeof SignInRequestSchema>;
 export type SignInResponse = z.infer<typeof SignInResponseSchema>;
+export type CurrentSessionResponse = z.infer<typeof CurrentSessionResponseSchema>;

@@ -73,5 +73,5 @@ export const identityModule: FastifyPluginAsyncZod<IdentityModuleOptions> = asyn
   });
 };
 
-export { ROLES, type Role } from './domain/permissions.js';
+export { ROLE_PERMISSIONS, ROLES, type Role } from './domain/permissions.js';
 export type { IdentityRepository } from './domain/identity.repository.js';

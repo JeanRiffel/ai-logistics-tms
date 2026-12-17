@@ -15,6 +15,7 @@ import {
   makeSummarizeOccurrences,
   type OccurrenceUseCases,
 } from './occurrence-use-cases.js';
+import { CALLER } from '../../../testing/callers.js';
 
 const command = (overrides = {}) => ({
   shipmentId: SHIPMENT_ID,
@@ -42,7 +43,7 @@ describe('occurrence use cases', () => {
 
   describe('openOccurrence', () => {
     it('opens a manual occurrence for an existing shipment', async () => {
-      const o = (await useCases.openOccurrence(command())).snapshot();
+      const o = (await useCases.openOccurrence(CALLER, command())).snapshot();
 
       expect(o).toMatchObject({
         shipmentId: SHIPMENT_ID,
@@ -55,6 +56,7 @@ describe('occurrence use cases', () => {
     it('opens from a tracking event, deriving the shipment and keeping the evidence', async () => {
       const o = (
         await useCases.openOccurrence(
+          CALLER,
           command({
             shipmentId: undefined,
             trackingEventId: EVENT_ID,
@@ -73,70 +75,79 @@ describe('occurrence use cases', () => {
     it('refuses an event of another shipment, an unmatched event and an unknown event', async () => {
       await expect(
         useCases.openOccurrence(
+          CALLER,
           command({ shipmentId: OTHER_SHIPMENT_ID, trackingEventId: EVENT_ID }),
         ),
       ).rejects.toMatchObject({ code: 'TRACKING_EVENT_SHIPMENT_MISMATCH' });
       await expect(
         useCases.openOccurrence(
+          CALLER,
           command({ shipmentId: undefined, trackingEventId: UNMATCHED_EVENT_ID }),
         ),
       ).rejects.toMatchObject({ code: 'TRACKING_EVENT_NOT_MATCHED' });
       await expect(
-        useCases.openOccurrence(command({ shipmentId: undefined, trackingEventId: UNKNOWN_ID })),
+        useCases.openOccurrence(
+          CALLER,
+          command({ shipmentId: undefined, trackingEventId: UNKNOWN_ID }),
+        ),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('needs a shipment or an event, and the shipment must exist', async () => {
       await expect(
-        useCases.openOccurrence(command({ shipmentId: undefined })),
+        useCases.openOccurrence(CALLER, command({ shipmentId: undefined })),
       ).rejects.toMatchObject({
         kind: 'validation',
       });
       await expect(
-        useCases.openOccurrence(command({ shipmentId: UNKNOWN_ID })),
+        useCases.openOccurrence(CALLER, command({ shipmentId: UNKNOWN_ID })),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('refuses a second active occurrence of the same shipment, type and cause', async () => {
-      await useCases.openOccurrence(command());
+      await useCases.openOccurrence(CALLER, command());
 
       await expect(
-        useCases.openOccurrence(command({ cause: ' HUB backlog ' })),
+        useCases.openOccurrence(CALLER, command({ cause: ' HUB backlog ' })),
       ).rejects.toMatchObject({
         code: 'OCCURRENCE_ALREADY_OPEN',
       });
       // A different cause, type or shipment is a different problem.
-      await useCases.openOccurrence(command({ cause: 'weather' }));
-      await useCases.openOccurrence(command({ type: 'damage' }));
-      await useCases.openOccurrence(command({ shipmentId: OTHER_SHIPMENT_ID }));
+      await useCases.openOccurrence(CALLER, command({ cause: 'weather' }));
+      await useCases.openOccurrence(CALLER, command({ type: 'damage' }));
+      await useCases.openOccurrence(CALLER, command({ shipmentId: OTHER_SHIPMENT_ID }));
     });
 
     it('allows a new one after the earlier one was closed', async () => {
-      const first = await useCases.openOccurrence(command());
-      await useCases.closeOccurrence({
+      const first = await useCases.openOccurrence(CALLER, command());
+      await useCases.closeOccurrence(CALLER, {
         id: first.id,
         actor: 'ana',
         reason: 'false_positive',
         note: 'Rule misfired',
       });
 
-      await expect(useCases.openOccurrence(command())).resolves.toBeDefined();
+      await expect(useCases.openOccurrence(CALLER, command())).resolves.toBeDefined();
     });
   });
 
   describe('handling', () => {
     it('assigns, investigates, resolves and closes, leaving an auditable history', async () => {
-      const { id } = await useCases.openOccurrence(command());
+      const { id } = await useCases.openOccurrence(CALLER, command());
 
-      await useCases.assignOccurrence({ id, actor: 'ana', assignee: 'bruno' });
-      await useCases.addNote({ id, actor: 'bruno', note: 'Called the carrier' });
-      await useCases.resolveOccurrence({
+      await useCases.assignOccurrence(CALLER, { id, actor: 'ana', assignee: 'bruno' });
+      await useCases.addNote(CALLER, { id, actor: 'bruno', note: 'Called the carrier' });
+      await useCases.resolveOccurrence(CALLER, {
         id,
         actor: 'bruno',
         outcome: 'delivered',
         summary: 'Delivered next day',
       });
-      const closed = await useCases.closeOccurrence({ id, actor: 'ana', reason: 'resolved' });
+      const closed = await useCases.closeOccurrence(CALLER, {
+        id,
+        actor: 'ana',
+        reason: 'resolved',
+      });
 
       const snapshot = closed.snapshot();
       expect(snapshot.status).toBe('closed');
@@ -147,64 +158,70 @@ describe('occurrence use cases', () => {
         ['resolved', 'bruno'],
         ['closed', 'ana'],
       ]);
-      expect((await useCases.getOccurrence(id)).snapshot().actions).toHaveLength(5);
+      expect((await useCases.getOccurrence(CALLER, id)).snapshot().actions).toHaveLength(5);
     });
 
     it('refuses an invalid step without changing anything', async () => {
-      const { id } = await useCases.openOccurrence(command());
+      const { id } = await useCases.openOccurrence(CALLER, command());
 
       await expect(
-        useCases.closeOccurrence({ id, actor: 'ana', reason: 'resolved' }),
+        useCases.closeOccurrence(CALLER, { id, actor: 'ana', reason: 'resolved' }),
       ).rejects.toMatchObject({ code: 'OCCURRENCE_INVALID_TRANSITION' });
-      expect((await useCases.getOccurrence(id)).snapshot().actions).toHaveLength(1);
+      expect((await useCases.getOccurrence(CALLER, id)).snapshot().actions).toHaveLength(1);
     });
 
     it('refuses to reopen into a collision with an active occurrence', async () => {
-      const first = await useCases.openOccurrence(command());
-      await useCases.closeOccurrence({
+      const first = await useCases.openOccurrence(CALLER, command());
+      await useCases.closeOccurrence(CALLER, {
         id: first.id,
         actor: 'ana',
         reason: 'false_positive',
         note: 'x',
       });
-      await useCases.openOccurrence(command());
+      await useCases.openOccurrence(CALLER, command());
 
-      await expect(useCases.reopenOccurrence({ id: first.id, actor: 'ana' })).rejects.toMatchObject(
-        {
-          code: 'OCCURRENCE_ALREADY_OPEN',
-        },
-      );
+      await expect(
+        useCases.reopenOccurrence(CALLER, { id: first.id, actor: 'ana' }),
+      ).rejects.toMatchObject({
+        code: 'OCCURRENCE_ALREADY_OPEN',
+      });
     });
 
     it('fails for an unknown occurrence', async () => {
-      await expect(useCases.getOccurrence(UNKNOWN_ID)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(useCases.getOccurrence(CALLER, UNKNOWN_ID)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
       await expect(
-        useCases.assignOccurrence({ id: UNKNOWN_ID, actor: 'ana', assignee: 'bruno' }),
+        useCases.assignOccurrence(CALLER, { id: UNKNOWN_ID, actor: 'ana', assignee: 'bruno' }),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
   describe('listOccurrences', () => {
     it('filters and paginates, newest first', async () => {
-      const a = await useCases.openOccurrence(command({ cause: 'a' }));
-      const b = await useCases.openOccurrence(command({ cause: 'b', severity: 'high' }));
-      await useCases.openOccurrence(command({ cause: 'c', shipmentId: OTHER_SHIPMENT_ID }));
-      await useCases.assignOccurrence({ id: a.id, actor: 'ana', assignee: 'bruno' });
+      const a = await useCases.openOccurrence(CALLER, command({ cause: 'a' }));
+      const b = await useCases.openOccurrence(CALLER, command({ cause: 'b', severity: 'high' }));
+      await useCases.openOccurrence(CALLER, command({ cause: 'c', shipmentId: OTHER_SHIPMENT_ID }));
+      await useCases.assignOccurrence(CALLER, { id: a.id, actor: 'ana', assignee: 'bruno' });
 
       const base = { limit: 50, offset: 0 };
       expect(
-        (await useCases.listOccurrences({ ...base, shipmentId: SHIPMENT_ID })).items.map(
+        (await useCases.listOccurrences(CALLER, { ...base, shipmentId: SHIPMENT_ID })).items.map(
           (o) => o.id,
         ),
       ).toEqual([b.id, a.id]);
-      expect((await useCases.listOccurrences({ ...base, status: 'in_progress' })).total).toBe(1);
-      expect((await useCases.listOccurrences({ ...base, severity: 'high' })).items[0]?.id).toBe(
-        b.id,
-      );
-      expect((await useCases.listOccurrences({ ...base, assignee: 'bruno' })).items[0]?.id).toBe(
-        a.id,
-      );
-      expect(await useCases.listOccurrences({ limit: 1, offset: 1 })).toMatchObject({ total: 3 });
+      expect(
+        (await useCases.listOccurrences(CALLER, { ...base, status: 'in_progress' })).total,
+      ).toBe(1);
+      expect(
+        (await useCases.listOccurrences(CALLER, { ...base, severity: 'high' })).items[0]?.id,
+      ).toBe(b.id);
+      expect(
+        (await useCases.listOccurrences(CALLER, { ...base, assignee: 'bruno' })).items[0]?.id,
+      ).toBe(a.id);
+      expect(await useCases.listOccurrences(CALLER, { limit: 1, offset: 1 })).toMatchObject({
+        total: 3,
+      });
     });
   });
 });
@@ -219,11 +236,11 @@ describe('summarize occurrences', () => {
       newId: () => `6f1c1d4e-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
       now: () => new Date(T0.getTime() + seq * 1000),
     });
-    await useCases.openOccurrence(command({ severity: 'high', cause: 'a' }));
-    const second = await useCases.openOccurrence(command({ severity: 'high', cause: 'b' }));
-    await useCases.assignOccurrence({ id: second.id, assignee: 'bruno', actor: 'ana' });
+    await useCases.openOccurrence(CALLER, command({ severity: 'high', cause: 'a' }));
+    const second = await useCases.openOccurrence(CALLER, command({ severity: 'high', cause: 'b' }));
+    await useCases.assignOccurrence(CALLER, { id: second.id, assignee: 'bruno', actor: 'ana' });
 
-    expect(await makeSummarizeOccurrences({ occurrences: repository })()).toEqual({
+    expect(await makeSummarizeOccurrences({ occurrences: repository })(CALLER)).toEqual({
       open: { high: 1 },
       in_progress: { high: 1 },
     });

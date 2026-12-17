@@ -1,3 +1,5 @@
+import type { CallerContext } from '../../../shared/application/caller-context.js';
+import { requirePermission } from '../../../shared/application/authorization.js';
 import { NotFoundError } from '../../../shared/errors/application-error.js';
 import type { CarrierRepository } from '../domain/carrier.repository.js';
 import type { TrackingSecretRepository } from '../domain/tracking-secret.repository.js';
@@ -30,7 +32,8 @@ export function makeIssueTrackingSecret({
   newId,
   now,
 }: TrackingSecretDeps) {
-  return async (carrierId: string): Promise<string> => {
+  return async (caller: CallerContext, carrierId: string): Promise<string> => {
+    requirePermission(caller, 'carriers:write');
     if (!(await carriers.findById(carrierId))) throw new NotFoundError('Carrier', carrierId);
     const secret = crypto.generate();
     const at = now();

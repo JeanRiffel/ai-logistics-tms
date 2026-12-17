@@ -1,3 +1,4 @@
+import type { CallerContext } from '../../shared/application/caller-context.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { NotFoundError } from '../../shared/errors/application-error.js';
@@ -39,14 +40,15 @@ export interface OccurrenceSummary {
 /** Public API for in-process use by other modules (the AI assistant, detection rules). */
 export interface OccurrencesApi {
   /** Resolves an occurrence by id, or `null` when it does not exist. */
-  findOccurrence(id: string): Promise<OccurrenceSummary | null>;
+  findOccurrence(caller: CallerContext, id: string): Promise<OccurrenceSummary | null>;
   /**
    * Opens an occurrence through the same use case as the HTTP API. Throws `NotFoundError`,
    * a validation error, or `ConflictError` (`OCCURRENCE_ALREADY_OPEN`).
    */
-  openOccurrence(command: OpenOccurrenceCommand): Promise<OccurrenceSummary>;
+  openOccurrence(caller: CallerContext, command: OpenOccurrenceCommand): Promise<OccurrenceSummary>;
   /** Newest first, same filters and paging as the HTTP list. */
   listOccurrences(
+    caller: CallerContext,
     criteria: ListOccurrencesCriteria,
   ): Promise<{ items: OccurrenceSummary[]; total: number }>;
 }
@@ -70,19 +72,19 @@ export function createOccurrencesApi(options: OccurrencesModuleOptions): Occurre
     return { id, shipmentId, type, severity, status, assignee };
   };
   return {
-    async findOccurrence(id) {
+    async findOccurrence(caller, id) {
       try {
-        return summarize((await useCases.getOccurrence(id)).snapshot());
+        return summarize((await useCases.getOccurrence(caller, id)).snapshot());
       } catch (error) {
         if (error instanceof NotFoundError) return null;
         throw error;
       }
     },
-    async openOccurrence(command) {
-      return summarize((await useCases.openOccurrence(command)).snapshot());
+    async openOccurrence(caller, command) {
+      return summarize((await useCases.openOccurrence(caller, command)).snapshot());
     },
-    async listOccurrences(criteria) {
-      const page = await useCases.listOccurrences(criteria);
+    async listOccurrences(caller, criteria) {
+      const page = await useCases.listOccurrences(caller, criteria);
       return { total: page.total, items: page.items.map((item) => summarize(item.snapshot())) };
     },
   };

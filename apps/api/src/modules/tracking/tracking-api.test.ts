@@ -3,6 +3,7 @@ import { createTrackingApi } from './index.js';
 import { TrackingEvent } from './domain/tracking-event.js';
 import { InMemoryTrackingEventRepository } from './testing/in-memory-tracking-event-repository.js';
 import { eventInput, HOUR, SHIPMENT_ID, T0 } from './testing/tracking-fixtures.js';
+import { CALLER } from '../../testing/callers.js';
 
 describe('TrackingApi.listShipmentTimeline', () => {
   it('returns the shipment events oldest first, without leaking the domain entity', async () => {
@@ -21,7 +22,7 @@ describe('TrackingApi.listShipmentTimeline', () => {
     await record('e3', 'Other shipment', 3, 'other-shipment');
     const api = createTrackingApi({ db: {} as never, repository });
 
-    const timeline = await api.listShipmentTimeline(SHIPMENT_ID);
+    const timeline = await api.listShipmentTimeline(CALLER, SHIPMENT_ID);
 
     expect(timeline.map((event) => event.id)).toEqual(['e1', 'e2']);
     expect(timeline[0]).toEqual({
@@ -40,6 +41,6 @@ describe('TrackingApi.listShipmentTimeline', () => {
       db: {} as never,
       repository: new InMemoryTrackingEventRepository(),
     });
-    expect(await api.listShipmentTimeline(SHIPMENT_ID)).toEqual([]);
+    expect(await api.listShipmentTimeline(CALLER, SHIPMENT_ID)).toEqual([]);
   });
 });

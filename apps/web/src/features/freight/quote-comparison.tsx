@@ -36,15 +36,18 @@ export function QuoteComparison({
   quotation,
   carrierNames,
   now,
+  canSelect,
 }: {
   quotation: Quotation;
   /** Names by carrier id; a missing one is shown by its id. */
   carrierNames: Record<string, string>;
   /** When the page was rendered. The API still refuses what expires afterwards. */
   now: string;
+  /** Whether the user may select a quote. */
+  canSelect: boolean;
 }) {
   const [state, action, pending] = useActionState(selectQuoteAction, IDLE_FORM);
-  const selectable = quotation.status === 'quoted';
+  const selectable = canSelect && quotation.status === 'quoted';
 
   if (quotation.quotes.length === 0) {
     return (

@@ -1,3 +1,5 @@
+import type { CallerContext } from '../../../shared/application/caller-context.js';
+import { requirePermission } from '../../../shared/application/authorization.js';
 import type { Period } from '../../../shared/application/period.js';
 import type {
   TransactionContext,
@@ -17,7 +19,11 @@ import type {
  * What else has to be cancelled with an order, in the same transaction (ADR-006). Orders only
  * declares it; the module that depends on Orders implements it.
  */
-export type OrderCancellationHandler = (orderId: string, tx: TransactionContext) => Promise<void>;
+export type OrderCancellationHandler = (
+  caller: CallerContext,
+  orderId: string,
+  tx: TransactionContext,
+) => Promise<void>;
 
 export interface OrderUseCaseDeps {
   orders: OrderRepository;
@@ -37,7 +43,8 @@ export interface CreateOrderCommand {
 }
 
 export function makeCreateOrder({ orders, newId, now }: OrderUseCaseDeps) {
-  return async (command: CreateOrderCommand): Promise<Order> => {
+  return async (caller: CallerContext, command: CreateOrderCommand): Promise<Order> => {
+    requirePermission(caller, 'orders:write');
     const order = Order.receive({ ...command, id: newId(), now: now() });
     if (await orders.findBySourceReference(order.source, order.externalReference)) {
       throw duplicateOrder();
@@ -49,7 +56,8 @@ export function makeCreateOrder({ orders, newId, now }: OrderUseCaseDeps) {
 }
 
 export function makeGetOrder({ orders }: OrderUseCaseDeps) {
-  return async (id: string): Promise<Order> => {
+  return async (caller: CallerContext, id: string): Promise<Order> => {
+    requirePermission(caller, 'orders:read');
     const order = await orders.findById(id);
     if (!order) throw new NotFoundError('Order', id);
     return order;
@@ -57,12 +65,18 @@ export function makeGetOrder({ orders }: OrderUseCaseDeps) {
 }
 
 export function makeListOrders({ orders }: OrderUseCaseDeps) {
-  return (criteria: ListOrdersCriteria): Promise<OrderPage> => orders.list(criteria);
+  return async (caller: CallerContext, criteria: ListOrdersCriteria): Promise<OrderPage> => {
+    requirePermission(caller, 'orders:read');
+    return orders.list(criteria);
+  };
 }
 
 /** Orders by status now, and how many were received in the period. */
 export function makeSummarizeOrders({ orders }: Pick<OrderUseCaseDeps, 'orders'>) {
-  return (received: Period): Promise<OrderCounts> => orders.summarize(received);
+  return async (caller: CallerContext, received: Period): Promise<OrderCounts> => {
+    requirePermission(caller, 'orders:read');
+    return orders.summarize(received);
+  };
 }
 
 /**
@@ -70,15 +84,17 @@ export function makeSummarizeOrders({ orders }: Pick<OrderUseCaseDeps, 'orders'>
  * its row: no shipment can be created or dispatched for it until the transaction ends.
  */
 export function makeCancelOrder({ orders, now, runInTransaction, onCancel }: OrderUseCaseDeps) {
-  return (id: string): Promise<Order> =>
-    runInTransaction(async (tx) => {
+  return async (caller: CallerContext, id: string): Promise<Order> => {
+    requirePermission(caller, 'orders:write');
+    return runInTransaction(async (tx) => {
       const order = await orders.findById(id, tx);
       if (!order) throw new NotFoundError('Order', id);
       order.cancel(now());
       await orders.save(order, tx);
-      await onCancel(order.id, tx);
+      await onCancel(caller, order.id, tx);
       return order;
     });
+  };
 }
 
 /**
@@ -87,7 +103,8 @@ export function makeCancelOrder({ orders, now, runInTransaction, onCancel }: Ord
  * cancellation cannot miss the new shipment.
  */
 export function makeHoldOrderForShipment({ orders }: Pick<OrderUseCaseDeps, 'orders'>) {
-  return async (id: string, tx: TransactionContext): Promise<void> => {
+  return async (caller: CallerContext, id: string, tx: TransactionContext): Promise<void> => {
+    requirePermission(caller, 'orders:write');
     const order = await orders.findById(id, tx);
     if (!order) throw new NotFoundError('Order', id);
     order.assertReadyToShip();
@@ -96,7 +113,8 @@ export function makeHoldOrderForShipment({ orders }: Pick<OrderUseCaseDeps, 'ord
 }
 
 export function makeMarkOrderShipped({ orders, now }: Pick<OrderUseCaseDeps, 'orders' | 'now'>) {
-  return async (id: string, tx?: TransactionContext): Promise<void> => {
+  return async (caller: CallerContext, id: string, tx?: TransactionContext): Promise<void> => {
+    requirePermission(caller, 'orders:write');
     const order = await orders.findById(id, tx);
     if (!order) throw new NotFoundError('Order', id);
     order.markShipped(now());

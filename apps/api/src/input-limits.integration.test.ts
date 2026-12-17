@@ -10,6 +10,7 @@ import { createDatabaseConnection, type DatabaseConnection } from './shared/data
 import type { AppInstance } from './shared/http/types.js';
 import { buildSignedInTestApp } from './testing/build-test-app.js';
 import { describeWithDatabase, testDatabaseUrl } from './testing/test-database.js';
+import { CALLER } from './testing/callers.js';
 
 // Values that pass a loose contract but that PostgreSQL (or the response schema) cannot hold. The
 // in-memory adapters accept them, so these run the whole application against a real database.
@@ -43,7 +44,7 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
     secret = await createTrackingSecretIssuer({
       db: database.db,
       trackingSecretKey: '11'.repeat(32), // as `buildTestApp` configures
-    })(carrierId);
+    })(CALLER, carrierId);
   });
 
   afterAll(async () => {
