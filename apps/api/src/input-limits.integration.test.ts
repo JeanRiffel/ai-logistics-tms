@@ -8,7 +8,7 @@ import { signTrackingRequest } from './modules/tracking/index.js';
 import { CARRIERS, ORDERS } from './seed/demo-data.js';
 import { createDatabaseConnection, type DatabaseConnection } from './shared/database/database.js';
 import type { AppInstance } from './shared/http/types.js';
-import { buildTestApp } from './testing/build-test-app.js';
+import { buildSignedInTestApp } from './testing/build-test-app.js';
 import { describeWithDatabase, testDatabaseUrl } from './testing/test-database.js';
 
 // Values that pass a loose contract but that PostgreSQL (or the response schema) cannot hold. The
@@ -37,7 +37,7 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
       migrationsSchema: 'drizzle',
       migrationsTable: '__drizzle_migrations',
     });
-    app = await buildTestApp(database, { RATE_LIMIT_ENABLED: 'false' });
+    app = await buildSignedInTestApp(database, { RATE_LIMIT_ENABLED: 'false' });
     const { active: _active, ...carrier } = CARRIERS[0]!;
     carrierId = (await post('/carriers', carrier)).json<Carrier>().id;
     secret = await createTrackingSecretIssuer({

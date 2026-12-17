@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ABSOLUTE_LIMIT_MS, IDLE_LIMIT_MS } from '../domain/session.js';
 import { scryptPasswords, sessionTokens } from '../infrastructure/credentials.js';
-import { InMemoryIdentityRepository } from '../testing/in-memory-identity-repository.js';
+import { InMemoryIdentityRepository } from '../infrastructure/persistence/in-memory-identity-repository.js';
 import {
   makeAuthenticate,
   makeCreateUser,

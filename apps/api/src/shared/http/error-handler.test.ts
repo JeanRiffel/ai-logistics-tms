@@ -2,14 +2,14 @@ import { ApiErrorResponseSchema } from '@tms/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BusinessRuleViolationError, NotFoundError } from '../errors/application-error.js';
-import { buildTestApp } from '../../testing/build-test-app.js';
+import { buildSignedInTestApp } from '../../testing/build-test-app.js';
 import type { AppInstance } from './types.js';
 
 describe('error handling', () => {
   let app: AppInstance;
 
   beforeEach(async () => {
-    app = await buildTestApp();
+    app = await buildSignedInTestApp();
     app.post(
       '/test/validated',
       { schema: { body: z.object({ zipCode: z.string().regex(/^\d{8}$/) }) } },

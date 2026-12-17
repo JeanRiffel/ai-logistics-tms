@@ -1,15 +1,15 @@
 # Authentication and Authorization Readiness
 
-> Status: requirements, not an implementation. Nothing described here exists in the code yet.
-> The approach, caller identity and permission model are decided in
-> [ADR-009](decisions/ADR-009-user-authentication-and-authorization.md), not yet implemented.
+> Status: requirements, partly implemented. The approach, caller identity and permission model are
+> decided in [ADR-009](decisions/ADR-009-user-authentication-and-authorization.md). Done:
+> authentication (§3). Pending: permissions in use cases (§4), the occurrence actor (§7.1) and the
+> AI assistant (§5).
 
 ## 1. Purpose and current state
 
-The system currently runs only in a trusted local environment: there is no authentication, no
-caller identity and no permission check. That is acceptable while the API exposes only operational
-endpoints (`/health`, `/docs`). It stops being acceptable once write endpoints or AI Assistant tools
-exist, or once the system is reachable outside a trusted local machine.
+Every route needs a session except a short public list
+([Identity 001](../specifications/identity-001-users-and-sessions.md)), but any signed-in user can
+do everything: no permission is checked yet. That is acceptable only in a trusted local environment.
 
 What already exists and will be reused: the `unauthorized` (401) and `forbidden` (403) error kinds in
 `shared/errors` and their mapping in `shared/http/error-handler.ts`, request ids, and log redaction of
@@ -128,8 +128,8 @@ All of the following must hold before **either** (a) any write endpoint is expos
 local environment, **or** (b) the system is deployed to any non-local environment, **or** (c) any AI
 tool that changes state is enabled.
 
-- [ ] An ADR records the chosen authentication approach, caller identity model and permission model.
-- [ ] Authentication runs at the HTTP edge with deny-by-default for `/api/v1`, and the public-route
+- [x] An ADR records the chosen authentication approach, caller identity model and permission model.
+- [x] Authentication runs at the HTTP edge with deny-by-default for `/api/v1`, and the public-route
       allowlist is explicit.
 - [ ] A caller context type exists and is passed explicitly into use cases; no use case reads
       identity from ambient state.
@@ -141,7 +141,7 @@ tool that changes state is enabled.
 - [ ] Impactful operations are identified and gated by operational approval before AI tools can
       trigger them.
 - [ ] Audit records exist for state-changing operations, including AI-initiated ones.
-- [ ] Credentials and tokens are excluded from logs and error responses.
+- [x] Credentials and tokens are excluded from logs and error responses.
 - [ ] Secrets for authentication are provided through validated configuration
       (`shared/config/env.ts`) and are not committed; non-local environments fail fast when they are
       missing.

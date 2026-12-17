@@ -22,7 +22,7 @@ the linked docs — read them before structural changes.
 AI-native Transportation Management System for e-commerce logistics in Brazil. Planned modules:
 Orders, Carriers, Freight (quotations), Shipments, Tracking, Occurrences, and an AI Operations
 Assistant that investigates problems and executes **authorized** operations through the same use
-cases as the HTTP API. Status: foundation plus the Carriers, Orders, Freight (quotation), Shipments, Tracking and Occurrences modules, users and sessions (ADR-009, not enforced yet), web screens for each and an operational dashboard, plus the AI assistant's tool registry (read-only tools, not exposed); the assistant itself is not built yet. Business terms may
+cases as the HTTP API. Status: foundation plus the Carriers, Orders, Freight (quotation), Shipments, Tracking and Occurrences modules, users and sessions (ADR-009: sign-in required, roles not enforced yet), web screens for each and an operational dashboard, plus the AI assistant's tool registry (read-only tools, not exposed); the assistant itself is not built yet. Business terms may
 be Brazilian (NF-e, CT-e, CEP, CNPJ); code and docs are in English.
 
 ## Architecture in one paragraph
@@ -40,7 +40,7 @@ apps/api/src/main.ts            composition root (only place that creates infras
 apps/api/src/app.ts             buildApp(deps); app-dependencies.ts holds AppDependencies
 apps/api/src/modules/<m>/       business modules; modules/index.ts is the registry
 apps/api/src/shared/            technical cross-cutting code (config, database, http, errors, logging)
-apps/api/src/testing/           buildTestApp / createFakeDatabase
+apps/api/src/testing/           buildTestApp / buildSignedInTestApp / createFakeDatabase
 apps/api/eslint/                local architecture lint rule
 apps/api/drizzle/               generated migrations (never edit by hand once committed)
 apps/web/src/                   Next.js App Router; lib/api/server.ts = API client instance
@@ -89,7 +89,8 @@ packages/config                 tsconfig + ESLint presets
 ## Testing expectations
 
 - Every use case and domain rule gets unit tests (Vitest, no I/O).
-- Every route gets an HTTP test via `buildTestApp()` + `app.inject()`, covering success,
+- Every route needs a session unless listed in `shared/http/authentication.ts`.
+- Every route gets an HTTP test via `app.inject()` (`buildSignedInTestApp()` for the whole app), covering success,
   validation failure and the relevant error mappings.
 - Persistence adapters get integration tests against real PostgreSQL (`*.integration.test.ts`,
   database from `TEST_DATABASE_URL`, skipped locally when unset, mandatory in CI). Module HTTP tests

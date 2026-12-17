@@ -82,7 +82,7 @@ apps/api/src/
 ├── modules/
 │   ├── index.ts         # Module registry — the only file that knows every module
 │   ├── health/          # Operational module; reference implementation of the layout below
-│   ├── identity/        # Users and sessions (ADR-009); not enforced yet
+│   ├── identity/        # Users and sessions (ADR-009)
 │   ├── carriers/        # First business module; reference for persisted modules
 │   ├── orders/          # Order intake and lifecycle; exposes OrdersApi to Freight/Shipments
 │   ├── freight/         # Quotations; carrier pricing behind a provider port (mock adapter first)
@@ -97,7 +97,7 @@ apps/api/src/
 │   ├── http/            # Error handler, OpenAPI, request id, Fastify types
 │   ├── lifecycle/       # Graceful shutdown
 │   └── logging/         # Pino logger options
-└── testing/             # Test composition root (buildTestApp); excluded from the build
+└── testing/             # Test composition root (buildTestApp, buildSignedInTestApp); excluded from the build
 ```
 
 Bootstrap-level files (`main.ts`, `app.ts`, `app-dependencies.ts`, `testing/`) sit at the `src/`
@@ -232,11 +232,11 @@ Each has a committed `.env.example`. The API has no default for `NODE_ENV` and r
 without it, because production-safe behavior (such as disabled API docs) depends on it; every
 deployment must set `NODE_ENV=production`.
 
-The API has no authentication yet. Two interim guards limit the exposure: `HOST` defaults to
-`127.0.0.1` in every environment, so the API is reachable only from the same machine unless
-`HOST=0.0.0.0` is set explicitly (containers must set it); and with `NODE_ENV=production` the API
-refuses to start unless `ALLOW_UNAUTHENTICATED_API=true` acknowledges that every caller can read and
-change all data.
+The API requires a session on every route outside a short public list
+([Identity 001](../specifications/identity-001-users-and-sessions.md)): a `preParsing` hook in
+`shared/http/authentication.ts`, given `authenticate(token)` by the module registry. Roles are not
+enforced yet. `HOST` defaults to `127.0.0.1` in every environment, so exposing the API is a
+deliberate choice (containers must set `HOST=0.0.0.0`).
 
 One endpoint is authenticated: tracking ingestion is signed per carrier
 ([ADR-008](decisions/ADR-008-authenticated-carrier-tracking-events.md)). Carriers owns the secrets

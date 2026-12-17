@@ -18,6 +18,17 @@ export async function registerOpenApi(app: AppInstance, config: AppConfig): Prom
         version: config.version,
       },
       tags: [{ name: 'Health', description: 'Operational status' }],
+      components: {
+        securitySchemes: {
+          session: {
+            type: 'http',
+            scheme: 'bearer',
+            description: 'The token returned by `POST /api/v1/auth/sessions`.',
+          },
+        },
+      },
+      // Public routes say so with `security: []` in their schema.
+      security: [{ session: [] }],
     },
     transform: jsonSchemaTransform,
   });

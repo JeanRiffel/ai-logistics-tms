@@ -6,6 +6,7 @@ import type {
   Order,
   Quotation,
   Shipment,
+  SignInResponse,
 } from '@tms/shared';
 import { signTrackingRequest } from '../modules/tracking/index.js';
 import type { AppInstance } from '../shared/http/types.js';
@@ -46,15 +47,28 @@ const TRACKING_PATHS: Partial<Record<DemoStage, readonly string[]>> = {
  */
 export async function seedDemoData(
   app: AppInstance,
+  /** A user that can sign in to `app`: the data is loaded through the API as them. */
+  operator: { email: string; password: string },
   /** Issues a carrier's tracking secret, so the demo events can be signed like real ones. */
   issueTrackingSecret: (carrierId: string) => Promise<string>,
   /** Creates a demo account; there is no HTTP endpoint for users. */
   createUser: (user: DemoUser) => Promise<unknown>,
 ): Promise<SeedSummary> {
+  const signedIn = await app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/sessions',
+    payload: operator,
+  });
+  if (signedIn.statusCode !== 201) {
+    throw new Error(`The seed could not sign in (${signedIn.statusCode}): ${signedIn.body}`);
+  }
+  const authorization = `Bearer ${signedIn.json<SignInResponse>().token}`;
+
   async function call<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object) {
     const response = await app.inject({
       method,
       url: `/api/v1${path}`,
+      headers: { authorization },
       ...(body && { payload: body }),
     });
     if (response.statusCode >= 300) {

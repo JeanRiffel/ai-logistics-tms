@@ -12,4 +12,4 @@ contracts and acceptance criteria. One file per feature, e.g. `orders-001-import
 | [Tracking 001 — Tracking event ingestion and timeline](tracking-001-tracking-timeline.md) | Implemented (first slice)   |
 | [Occurrences 001 — Occurrence handling](occurrences-001-occurrence-handling.md)           | Implemented (first slice)   |
 | [Dashboard 001 — Operational metrics](dashboard-001-operational-metrics.md)               | Implemented                 |
-| [Identity 001 — Users and sessions](identity-001-users-and-sessions.md)                   | Implemented, not enforced   |
+| [Identity 001 — Users and sessions](identity-001-users-and-sessions.md)                   | Implemented, roles pending  |

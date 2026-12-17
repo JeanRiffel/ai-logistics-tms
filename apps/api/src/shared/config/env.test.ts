@@ -27,7 +27,6 @@ describe('loadConfig', () => {
       DATABASE_URL,
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
-      ALLOW_UNAUTHENTICATED_API: 'true',
       TRACKING_SECRET_KEY: KEY,
       PORT: '8080',
       OPENAPI_ENABLED: 'false',
@@ -49,7 +48,6 @@ describe('loadConfig', () => {
       DATABASE_URL,
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
-      ALLOW_UNAUTHENTICATED_API: 'true',
       TRACKING_SECRET_KEY: KEY,
     });
     expect(config.openapi.enabled).toBe(false);
@@ -60,7 +58,6 @@ describe('loadConfig', () => {
       DATABASE_URL,
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
-      ALLOW_UNAUTHENTICATED_API: 'true',
       TRACKING_SECRET_KEY: KEY,
     } as const;
 
@@ -112,7 +109,6 @@ describe('loadConfig', () => {
       DATABASE_URL,
       NODE_ENV,
       DATABASE_SSL: 'require',
-      ALLOW_UNAUTHENTICATED_API: 'true',
       TRACKING_SECRET_KEY: KEY,
     };
     expect(loadConfig(env).env).toBe(NODE_ENV);
@@ -123,7 +119,6 @@ describe('loadConfig', () => {
       DATABASE_URL,
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
-      ALLOW_UNAUTHENTICATED_API: 'true',
       TRACKING_SECRET_KEY: KEY,
     };
 
@@ -140,39 +135,10 @@ describe('loadConfig', () => {
     });
   });
 
-  describe('unauthenticated API in production', () => {
-    const production = {
-      DATABASE_URL,
-      NODE_ENV: 'production',
-      DATABASE_SSL: 'require',
-      TRACKING_SECRET_KEY: KEY,
-    };
-
-    it.each([{}, { ALLOW_UNAUTHENTICATED_API: 'false' }])(
-      'refuses to start without ALLOW_UNAUTHENTICATED_API=true (%j)',
-      (overrides) => {
-        expect(() => loadConfig({ ...production, ...overrides })).toThrow(ConfigError);
-        expect(() => loadConfig({ ...production, ...overrides })).toThrow(
-          /no authentication yet.*ALLOW_UNAUTHENTICATED_API=true/s,
-        );
-      },
-    );
-
-    it('starts when ALLOW_UNAUTHENTICATED_API=true', () => {
-      expect(() => loadConfig({ ...production, ALLOW_UNAUTHENTICATED_API: 'true' })).not.toThrow();
-    });
-
-    it('does not require the flag outside production', () => {
-      expect(() => loadConfig(BASE)).not.toThrow();
-      expect(() => loadConfig({ ...BASE, NODE_ENV: 'test' })).not.toThrow();
-    });
-  });
-
   describe('database TLS', () => {
     const production = {
       NODE_ENV: 'production',
       DATABASE_URL,
-      ALLOW_UNAUTHENTICATED_API: 'true',
       TRACKING_SECRET_KEY: KEY,
     };
 
@@ -212,7 +178,6 @@ describe('loadConfig', () => {
       DATABASE_URL,
       NODE_ENV: 'production',
       DATABASE_SSL: 'require',
-      ALLOW_UNAUTHENTICATED_API: 'true',
     };
 
     it('is required in production', () => {

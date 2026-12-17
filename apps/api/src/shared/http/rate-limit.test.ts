@@ -1,6 +1,6 @@
 import { ApiErrorResponseSchema } from '@tms/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildTestApp } from '../../testing/build-test-app.js';
+import { buildSignedInTestApp } from '../../testing/build-test-app.js';
 import type { AppInstance } from './types.js';
 
 describe('rate limiting', () => {
@@ -11,7 +11,7 @@ describe('rate limiting', () => {
   });
 
   async function appWithLimit(env: NodeJS.ProcessEnv = {}) {
-    app = await buildTestApp(undefined, { RATE_LIMIT_MAX: '3', ...env });
+    app = await buildSignedInTestApp(undefined, { RATE_LIMIT_MAX: '3', ...env });
     app.get('/test/limited', async () => ({ ok: true }));
     return app;
   }

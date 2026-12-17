@@ -6,7 +6,7 @@ import {
   createDatabaseConnection,
   type DatabaseConnection,
 } from '../../../../shared/database/database.js';
-import { buildTestApp } from '../../../../testing/build-test-app.js';
+import { buildSignedInTestApp } from '../../../../testing/build-test-app.js';
 import { describeWithDatabase, testDatabaseUrl } from '../../../../testing/test-database.js';
 import { Carrier } from '../../domain/carrier.js';
 import type { Cnpj } from '../../domain/cnpj.js';
@@ -120,7 +120,7 @@ describeWithDatabase('Drizzle carrier repository (PostgreSQL)', () => {
   });
 
   it('serves the whole HTTP flow through the real adapter', async () => {
-    const app = await buildTestApp(connection);
+    const app = await buildSignedInTestApp(connection);
     try {
       const created = await app.inject({
         method: 'POST',

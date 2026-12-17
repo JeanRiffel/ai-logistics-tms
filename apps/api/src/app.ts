@@ -6,7 +6,8 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import type { AppDependencies } from './app-dependencies.js';
-import { registerModules } from './modules/index.js';
+import { createAuthenticator, registerModules } from './modules/index.js';
+import { registerAuthentication } from './shared/http/authentication.js';
 import { errorHandler, notFoundHandler } from './shared/http/error-handler.js';
 import { registerOpenApi } from './shared/http/openapi.js';
 import { registerRateLimit } from './shared/http/rate-limit.js';
@@ -50,6 +51,11 @@ export async function buildApp(deps: AppDependencies): Promise<AppInstance> {
   if (deps.config.rateLimit.enabled) {
     await registerRateLimit(app, deps.config.rateLimit);
   }
+
+  // Before any route, so that every route inherits it.
+  registerAuthentication(app, createAuthenticator(deps), {
+    publicDocs: deps.config.env !== 'production',
+  });
 
   if (deps.config.openapi.enabled) {
     await registerOpenApi(app, deps.config);
