@@ -21,6 +21,15 @@ import type {
   OccurrenceRepository,
 } from '../domain/occurrence.repository.js';
 
+/**
+ * Who a history entry names: always the verified caller, never something the request says. A user
+ * shows by name; the assistant shows as itself, with the user it acts for.
+ */
+export function actorOf(caller: CallerContext): string {
+  const who = caller.name ?? caller.callerId;
+  return caller.onBehalfOf ? `${who} (for ${caller.onBehalfOf})` : who;
+}
+
 export interface OccurrenceUseCaseDeps {
   occurrences: OccurrenceRepository;
   shipments: Pick<ShipmentsApi, 'findShipment'>;
@@ -38,7 +47,6 @@ export interface OpenOccurrenceCommand {
   severity: OccurrenceSeverity;
   cause: string;
   description: string;
-  actor: string;
 }
 
 export function makeOpenOccurrence({
@@ -81,7 +89,7 @@ export function makeOpenOccurrence({
       cause: command.cause,
       description: command.description,
       source: trackingEventId ? 'tracking_event' : 'manual',
-      actor: command.actor,
+      actor: actorOf(caller),
       now: now(),
     });
     // The adapter also reports an active duplicate, which covers two requests racing past a check.
@@ -120,7 +128,7 @@ export function makeSummarizeOccurrences({
 }
 
 /** Loads, applies one handling step, saves. Each step appends to the occurrence's history. */
-function makeStep<Command extends { id: string; actor: string }>(
+function makeStep<Command extends { id: string }>(
   { occurrences, newId, now }: OccurrenceUseCaseDeps,
   apply: (
     occurrence: Occurrence,
@@ -132,7 +140,7 @@ function makeStep<Command extends { id: string; actor: string }>(
     requirePermission(caller, 'occurrences:write');
     const occurrence = await occurrences.findById(command.id);
     if (!occurrence) throw new NotFoundError('Occurrence', command.id);
-    apply(occurrence, command, { actionId: newId(), actor: command.actor, now: now() });
+    apply(occurrence, command, { actionId: newId(), actor: actorOf(caller), now: now() });
     await occurrences.save(occurrence);
     return occurrence;
   };
@@ -146,28 +154,22 @@ export function makeOccurrenceUseCases(deps: OccurrenceUseCaseDeps) {
     summarizeOccurrences: makeSummarizeOccurrences(deps),
     assignOccurrence: makeStep<{
       id: string;
-      actor: string;
       assignee: string;
       note?: string | null;
     }>(deps, (o, c, step) => o.assign(c.assignee, step, c.note)),
-    addNote: makeStep<{ id: string; actor: string; note: string }>(deps, (o, c, step) =>
-      o.addNote(c.note, step),
-    ),
+    addNote: makeStep<{ id: string; note: string }>(deps, (o, c, step) => o.addNote(c.note, step)),
     resolveOccurrence: makeStep<{
       id: string;
-      actor: string;
       outcome: ResolutionOutcome;
       summary: string;
     }>(deps, (o, c, step) => o.resolve(c.outcome, c.summary, step)),
     closeOccurrence: makeStep<{
       id: string;
-      actor: string;
       reason: CloseReason;
       note?: string | null;
     }>(deps, (o, c, step) => o.close(c.reason, step, c.note)),
-    reopenOccurrence: makeStep<{ id: string; actor: string; note?: string | null }>(
-      deps,
-      (o, c, step) => o.reopen(step, c.note),
+    reopenOccurrence: makeStep<{ id: string; note?: string | null }>(deps, (o, c, step) =>
+      o.reopen(step, c.note),
     ),
   };
 }

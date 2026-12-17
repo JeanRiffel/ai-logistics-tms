@@ -55,6 +55,22 @@ describeWithDatabase('Drizzle occurrence repository (PostgreSQL)', () => {
     expect(await repository.findById(ID_B)).toBeNull();
   });
 
+  it('stores new history as verified and reads rows written without the flag as unverified', async () => {
+    const o = occurrence(ID_A);
+    await repository.add(o);
+    // A row as written before the actor came from the caller: the column is not given.
+    await connection.db.execute(sql`
+      insert into occurrences.occurrence_actions (id, occurrence_id, kind, actor, to_status, created_at)
+      values ('6f1c1d4e-0000-4000-8000-0000000000f1', ${ID_A}, 'note', 'declared-name', 'open',
+              '2026-12-01T11:00:00Z')`);
+
+    const actions = (await repository.findById(ID_A))?.snapshot().actions;
+    expect(actions?.map((a) => [a.actor, a.verified])).toEqual([
+      ['ana', true],
+      ['declared-name', false],
+    ]);
+  });
+
   it('saves each step, appending history without rewriting it', async () => {
     const o = occurrence(ID_A);
     await repository.add(o);

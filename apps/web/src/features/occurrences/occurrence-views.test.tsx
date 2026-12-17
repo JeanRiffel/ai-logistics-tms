@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import OccurrenceLoading from '@/app/(app)/occurrences/[id]/loading';
 import OccurrenceNotFound from '@/app/(app)/occurrences/[id]/not-found';
-import { DemoOperatorNotice } from './demo-operator-notice';
 import { OccurrenceDetails } from './occurrence-details';
 import { OccurrenceList } from './occurrence-list';
 import { OccurrenceSearchForm } from './occurrence-search-form';
@@ -182,6 +181,14 @@ describe('OccurrenceDetails', () => {
     expect(html).toContain('Carrier promises a new attempt tomorrow.');
   });
 
+  it('marks only the entries recorded before sign-in as unverified', () => {
+    const html = text(renderDetails(closedOccurrence));
+
+    // One fixture entry has `verified: false`; the others name the signed-in user.
+    expect(html.match(/\(unverified\)/g)).toHaveLength(1);
+    expect(html).toContain('by Bruno Lima (unverified)');
+  });
+
   it('orders the history by time even if it arrives out of order', () => {
     const shuffled = {
       ...inProgressOccurrence,
@@ -199,16 +206,6 @@ describe('OccurrenceDetails', () => {
 
     expect(history).not.toContain('<button');
     expect(history).not.toContain('<form');
-  });
-});
-
-describe('DemoOperatorNotice', () => {
-  it('names the demo identity and says it is not a sign-in', () => {
-    const html = text(renderToStaticMarkup(<DemoOperatorNotice operator="demo-operator" />));
-
-    expect(html).toContain('No sign-in yet');
-    expect(html).toContain('demo-operator');
-    expect(html).toContain('not verified');
   });
 });
 

@@ -15,18 +15,18 @@ authentication (the acting person is declared in the request, see below) and AI 
 
 ## Model
 
-| Field                            | Rules                                                                                                           |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `shipmentId`, `trackingEventId`  | By ID only. The event is the optional evidence; opening from an event derives and checks the shipment.          |
-| `type`                           | `delay`, `failed_delivery_attempt`, `damage`, `loss`, `return`, `address_problem`, `other`.                     |
-| `severity`                       | `low`, `medium`, `high`, `critical`.                                                                            |
-| `cause`                          | 1–100 characters, trimmed and lowercased. With shipment and type it identifies "the same problem".              |
-| `description`                    | 1–2000 characters.                                                                                              |
-| `source`                         | `manual`, or `tracking_event` when opened from an event.                                                        |
-| `status`, `assignee`             | See lifecycle. The assignee is free text (no users module yet).                                                 |
-| `resolution`                     | `outcome` (`delivered`, `returned`, `compensated`, `other`) and a `summary`; set on resolve.                    |
-| `closeReason`                    | `resolved` or `false_positive`.                                                                                 |
-| `actions[]` (`OccurrenceAction`) | `kind` (`opened`, `assigned`, `note`, `resolved`, `closed`, `reopened`), `actor`, `note`, from/to status, time. |
+| Field                            | Rules                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `shipmentId`, `trackingEventId`  | By ID only. The event is the optional evidence; opening from an event derives and checks the shipment.                      |
+| `type`                           | `delay`, `failed_delivery_attempt`, `damage`, `loss`, `return`, `address_problem`, `other`.                                 |
+| `severity`                       | `low`, `medium`, `high`, `critical`.                                                                                        |
+| `cause`                          | 1–100 characters, trimmed and lowercased. With shipment and type it identifies "the same problem".                          |
+| `description`                    | 1–2000 characters.                                                                                                          |
+| `source`                         | `manual`, or `tracking_event` when opened from an event.                                                                    |
+| `status`, `assignee`             | See lifecycle. The assignee is free text (no users module yet).                                                             |
+| `resolution`                     | `outcome` (`delivered`, `returned`, `compensated`, `other`) and a `summary`; set on resolve.                                |
+| `closeReason`                    | `resolved` or `false_positive`.                                                                                             |
+| `actions[]` (`OccurrenceAction`) | `kind` (`opened`, `assigned`, `note`, `resolved`, `closed`, `reopened`), `actor`, `verified`, `note`, from/to status, time. |
 
 ## Lifecycle
 
@@ -64,7 +64,9 @@ Anything else is refused with `422 OCCURRENCE_INVALID_TRANSITION`.
 6. **Authoritative state vs suggestions:** only the actions above change an occurrence. A suggestion
    (for example from the AI assistant) is not stored here; it becomes fact when a person, or the
    assistant acting as `assistant`, records an action through the same use cases.
-7. `actor` is declared by the caller until authentication exists; it is recorded, not verified.
+7. The actor of each step is the signed-in caller (the user's name; the assistant shows as itself,
+   with the user it acts for). Request bodies do not carry it: a body that sets `actor` is rejected
+   with `400`. History written before sign-in keeps the declared actor and has `verified: false`.
 
 ## HTTP API (`/api/v1`, OpenAPI tag `Occurrences`)
 

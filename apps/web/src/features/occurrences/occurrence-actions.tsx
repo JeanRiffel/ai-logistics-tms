@@ -63,11 +63,8 @@ interface Pending {
  */
 export function OccurrenceActions({
   occurrence,
-  operator,
 }: {
   occurrence: Pick<Occurrence, 'id' | 'status' | 'assignee' | 'updatedAt'>;
-  /** The demo identity recorded as the actor, shown next to the buttons. */
-  operator: string;
 }) {
   const [state, action, pending] = useActionState(occurrenceStepAction, IDLE_FORM);
   const [confirming, setConfirming] = useState<Pending | null>(null);
@@ -122,8 +119,7 @@ export function OccurrenceActions({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Steps are recorded in the history as <span className="font-medium">{operator}</span> (demo
-        identity).
+        Steps are recorded in the history under your name.
       </p>
       <FormMessage state={state} />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
@@ -259,7 +255,7 @@ export function OccurrenceActions({
             <AlertDialogHeader>
               <AlertDialogTitle>{dialog.title}</AlertDialogTitle>
               <AlertDialogDescription>
-                {dialog.description} The step is recorded as {operator}.
+                {dialog.description} The step is recorded under your name.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

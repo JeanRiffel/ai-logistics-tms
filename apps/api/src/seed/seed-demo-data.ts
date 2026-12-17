@@ -183,11 +183,9 @@ export async function seedDemoData(
   }
 
   async function seedOccurrence(stage: DemoStage, shipmentId: string, eventId?: string) {
-    const actor = 'demo.operator';
     const open = async (body: object) => {
       const occurrence = await call<{ id: string }>('POST', '/occurrences', {
         shipmentId,
-        actor,
         ...body,
       });
       summary.occurrences += 1;
@@ -210,10 +208,9 @@ export async function seedDemoData(
         cause: 'refused by recipient',
         description: 'The parcel is on its way back to the sender.',
       });
-      await call('POST', `${path}/assign`, { assignee: 'ana.souza', actor });
+      await call('POST', `${path}/assign`, { assignee: 'ana.souza' });
       await call('POST', `${path}/notes`, {
         note: 'Contacted the customer to confirm the address.',
-        actor: 'ana.souza',
       });
     } else if (stage === 'lost') {
       const path = await open({
@@ -226,7 +223,6 @@ export async function seedDemoData(
       await call('POST', `${path}/resolve`, {
         outcome: 'compensated',
         summary: 'The carrier agreed to reimburse the declared value.',
-        actor,
       });
     } else if (stage === 'delivered') {
       const path = await open({
@@ -238,7 +234,6 @@ export async function seedDemoData(
       await call('POST', `${path}/close`, {
         reason: 'false_positive',
         note: 'Only the outer packaging was marked; the product is intact.',
-        actor,
       });
     }
   }

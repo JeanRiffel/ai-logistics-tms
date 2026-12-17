@@ -29,7 +29,6 @@ describe('occurrences HTTP API', () => {
     severity: 'medium',
     cause: 'Hub backlog',
     description: 'No movement for 3 days',
-    actor: 'ana',
     ...overrides,
   });
   const open = (overrides = {}) =>
@@ -47,8 +46,15 @@ describe('occurrences HTTP API', () => {
         status: 'open',
         source: 'manual',
         cause: 'hub backlog',
-        actions: [{ kind: 'opened', actor: 'ana' }],
+        actions: [{ kind: 'opened' }],
       });
+    });
+
+    it('rejects a body that sets the actor: the actor is always the caller', async () => {
+      const response = await open({ actor: 'someone-else' });
+
+      expect(response.statusCode).toBe(400);
+      expect(ApiErrorResponseSchema.parse(response.json()).error.code).toBe('VALIDATION_FAILED');
     });
 
     it('opens from a tracking event', async () => {
@@ -134,30 +140,51 @@ describe('occurrences HTTP API', () => {
   });
 
   describe('handling', () => {
+    it('rejects an actor in the body of every handling step', async () => {
+      const { id } = await openOk();
+      const bodies: [string, object][] = [
+        ['assign', { assignee: 'bruno' }],
+        ['notes', { note: 'x' }],
+        ['resolve', { outcome: 'delivered', summary: 'x' }],
+        ['close', { reason: 'false_positive', note: 'x' }],
+        ['reopen', {}],
+      ];
+      for (const [action, payload] of bodies) {
+        const response = await post(id, action, { ...payload, actor: 'someone-else' });
+        expect(response.statusCode, action).toBe(400);
+      }
+      const after = await app.inject({ method: 'GET', url: `${BASE}/${id}` });
+      expect(after.json<Occurrence>().actions).toHaveLength(1);
+    });
+
+    it('records the caller as the actor of each step', async () => {
+      const { id } = await openOk();
+      await post(id, 'notes', { note: 'Called carrier' });
+
+      const history = (
+        await app.inject({ method: 'GET', url: `${BASE}/${id}` })
+      ).json<Occurrence>();
+      expect(history.actions.map((a) => [a.kind, a.actor, a.verified])).toEqual([
+        ['opened', 'Tester', true],
+        ['note', 'Tester', true],
+      ]);
+    });
+
     it('walks the whole lifecycle and returns the history on GET', async () => {
       const { id } = await openOk();
 
-      expect((await post(id, 'assign', { assignee: 'bruno', actor: 'ana' })).json().status).toBe(
-        'in_progress',
-      );
-      expect((await post(id, 'notes', { note: 'Called carrier', actor: 'bruno' })).statusCode).toBe(
-        200,
-      );
+      expect((await post(id, 'assign', { assignee: 'bruno' })).json().status).toBe('in_progress');
+      expect((await post(id, 'notes', { note: 'Called carrier' })).statusCode).toBe(200);
       const resolved = await post(id, 'resolve', {
         outcome: 'delivered',
         summary: 'Delivered',
-        actor: 'bruno',
       });
       expect(resolved.json()).toMatchObject({
         status: 'resolved',
         resolution: { outcome: 'delivered' },
       });
-      expect((await post(id, 'close', { reason: 'resolved', actor: 'ana' })).json().status).toBe(
-        'closed',
-      );
-      expect((await post(id, 'reopen', { actor: 'ana', note: 'Not received' })).json().status).toBe(
-        'open',
-      );
+      expect((await post(id, 'close', { reason: 'resolved' })).json().status).toBe('closed');
+      expect((await post(id, 'reopen', { note: 'Not received' })).json().status).toBe('open');
 
       const found = await app.inject({ url: `${BASE}/${id}` });
       expect(OccurrenceSchema.parse(found.json()).actions.map((a) => a.kind)).toEqual([
@@ -173,7 +200,7 @@ describe('occurrences HTTP API', () => {
     it('returns 422 for a transition that is not allowed', async () => {
       const { id } = await openOk();
 
-      const response = await post(id, 'close', { reason: 'resolved', actor: 'ana' });
+      const response = await post(id, 'close', { reason: 'resolved' });
 
       expect(response.statusCode).toBe(422);
       expect(response.json().error.code).toBe('OCCURRENCE_INVALID_TRANSITION');
@@ -182,18 +209,16 @@ describe('occurrences HTTP API', () => {
     it('returns 400 for invalid bodies and 404 for an unknown occurrence', async () => {
       const { id } = await openOk();
 
-      expect((await post(id, 'assign', { actor: 'ana' })).statusCode).toBe(400);
-      expect(
-        (await post(id, 'resolve', { outcome: 'magic', summary: 'x', actor: 'a' })).statusCode,
-      ).toBe(400);
-      expect((await post(UNKNOWN_ID, 'notes', { note: 'x', actor: 'a' })).statusCode).toBe(404);
+      expect((await post(id, 'assign', {})).statusCode).toBe(400);
+      expect((await post(id, 'resolve', { outcome: 'magic', summary: 'x' })).statusCode).toBe(400);
+      expect((await post(UNKNOWN_ID, 'notes', { note: 'x' })).statusCode).toBe(404);
     });
 
     it('needs a reason note to close as a false positive', async () => {
       const { id } = await openOk();
 
       // Checked by the entity, not the schema: the detail still names the body field.
-      const missing = await post(id, 'close', { reason: 'false_positive', actor: 'ana' });
+      const missing = await post(id, 'close', { reason: 'false_positive' });
       expect(missing.statusCode).toBe(400);
       expect(ApiErrorResponseSchema.parse(missing.json()).error).toMatchObject({
         code: 'VALIDATION_FAILED',
@@ -202,7 +227,6 @@ describe('occurrences HTTP API', () => {
       const ok = await post(id, 'close', {
         reason: 'false_positive',
         note: 'Misfired',
-        actor: 'ana',
       });
       expect(ok.json()).toMatchObject({ status: 'closed', closeReason: 'false_positive' });
     });
@@ -235,9 +259,9 @@ describe('occurrences HTTP API', () => {
       await openOk({ cause: 'a', severity: 'high' });
       await openOk({ cause: 'b', severity: 'high' });
       const assigned = await openOk({ cause: 'c', severity: 'critical' });
-      await post(assigned.id, 'assign', { assignee: 'bruno', actor: 'ana' });
+      await post(assigned.id, 'assign', { assignee: 'bruno' });
       const closed = await openOk({ cause: 'd', severity: 'low' });
-      await post(closed.id, 'close', { reason: 'false_positive', note: 'Misfired', actor: 'ana' });
+      await post(closed.id, 'close', { reason: 'false_positive', note: 'Misfired' });
 
       const response = await app.inject({ url: `${BASE}/summary` });
 

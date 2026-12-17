@@ -23,13 +23,16 @@ export const OCCURRENCE_ACTION_KINDS = [
   'reopened',
 ] as const;
 
-const ActorSchema = z.string().trim().min(1).max(100);
+const AssigneeSchema = z.string().trim().min(1).max(100);
 const NoteSchema = z.string().trim().min(1).max(2000);
 
 export const OccurrenceActionSchema = z.object({
   id: UuidSchema,
   kind: z.enum(OCCURRENCE_ACTION_KINDS),
+  /** Who did it: the signed-in user's name, taken from the session, never from the request. */
   actor: z.string(),
+  /** `false` for history recorded before sign-in existed, when the actor was declared by the client. */
+  verified: z.boolean(),
   note: z.string().nullable(),
   fromStatus: z.enum(OCCURRENCE_STATUSES).nullable(),
   toStatus: z.enum(OCCURRENCE_STATUSES),
@@ -67,7 +70,11 @@ export const OccurrenceSchema = z.object({
 
 export const OccurrenceParamsSchema = z.object({ id: UuidSchema });
 
-export const OpenOccurrenceRequestSchema = z.object({
+/**
+ * Request bodies are strict: the actor of a step is the signed-in caller, so a body that sets
+ * `actor` is rejected as an unknown field.
+ */
+export const OpenOccurrenceRequestSchema = z.strictObject({
   /** Required unless `trackingEventId` identifies the shipment. */
   shipmentId: UuidSchema.optional(),
   trackingEventId: UuidSchema.optional(),
@@ -76,34 +83,28 @@ export const OpenOccurrenceRequestSchema = z.object({
   /** Short reason; with shipment and type it identifies "the same problem". */
   cause: z.string().trim().min(1).max(100),
   description: z.string().trim().min(1).max(2000),
-  /** Who is acting (a person or `assistant`). Declared until authentication exists. */
-  actor: ActorSchema,
 });
 
-export const AssignOccurrenceRequestSchema = z.object({
-  assignee: ActorSchema,
-  actor: ActorSchema,
+export const AssignOccurrenceRequestSchema = z.strictObject({
+  assignee: AssigneeSchema,
   note: NoteSchema.optional(),
 });
 
-export const AddOccurrenceNoteRequestSchema = z.object({ note: NoteSchema, actor: ActorSchema });
+export const AddOccurrenceNoteRequestSchema = z.strictObject({ note: NoteSchema });
 
-export const ResolveOccurrenceRequestSchema = z.object({
+export const ResolveOccurrenceRequestSchema = z.strictObject({
   outcome: z.enum(RESOLUTION_OUTCOMES),
   summary: NoteSchema,
-  actor: ActorSchema,
 });
 
-export const CloseOccurrenceRequestSchema = z.object({
+export const CloseOccurrenceRequestSchema = z.strictObject({
   /** `resolved` confirms a resolved occurrence; `false_positive` needs a `note` with the reason. */
   reason: z.enum(['resolved', 'false_positive']),
   note: NoteSchema.optional(),
-  actor: ActorSchema,
 });
 
-export const ReopenOccurrenceRequestSchema = z.object({
+export const ReopenOccurrenceRequestSchema = z.strictObject({
   note: NoteSchema.optional(),
-  actor: ActorSchema,
 });
 
 export const ListOccurrencesQuerySchema = z.object({

@@ -11,11 +11,16 @@ import {
   UNMATCHED_EVENT_ID,
 } from '../testing/occurrence-fixtures.js';
 import {
+  actorOf,
   makeOccurrenceUseCases,
   makeSummarizeOccurrences,
   type OccurrenceUseCases,
 } from './occurrence-use-cases.js';
 import { CALLER } from '../../../testing/callers.js';
+
+const asUser = (name: string) => ({ ...CALLER, callerId: `id-${name}`, name });
+const ana = asUser('ana');
+const bruno = asUser('bruno');
 
 const command = (overrides = {}) => ({
   shipmentId: SHIPMENT_ID,
@@ -23,7 +28,6 @@ const command = (overrides = {}) => ({
   severity: 'medium' as const,
   cause: 'Hub backlog',
   description: 'No movement for 3 days',
-  actor: 'ana',
   ...overrides,
 });
 
@@ -122,7 +126,6 @@ describe('occurrence use cases', () => {
       const first = await useCases.openOccurrence(CALLER, command());
       await useCases.closeOccurrence(CALLER, {
         id: first.id,
-        actor: 'ana',
         reason: 'false_positive',
         note: 'Rule misfired',
       });
@@ -133,21 +136,16 @@ describe('occurrence use cases', () => {
 
   describe('handling', () => {
     it('assigns, investigates, resolves and closes, leaving an auditable history', async () => {
-      const { id } = await useCases.openOccurrence(CALLER, command());
+      const { id } = await useCases.openOccurrence(ana, command());
 
-      await useCases.assignOccurrence(CALLER, { id, actor: 'ana', assignee: 'bruno' });
-      await useCases.addNote(CALLER, { id, actor: 'bruno', note: 'Called the carrier' });
-      await useCases.resolveOccurrence(CALLER, {
+      await useCases.assignOccurrence(ana, { id, assignee: 'bruno' });
+      await useCases.addNote(bruno, { id, note: 'Called the carrier' });
+      await useCases.resolveOccurrence(bruno, {
         id,
-        actor: 'bruno',
         outcome: 'delivered',
         summary: 'Delivered next day',
       });
-      const closed = await useCases.closeOccurrence(CALLER, {
-        id,
-        actor: 'ana',
-        reason: 'resolved',
-      });
+      const closed = await useCases.closeOccurrence(ana, { id, reason: 'resolved' });
 
       const snapshot = closed.snapshot();
       expect(snapshot.status).toBe('closed');
@@ -161,11 +159,29 @@ describe('occurrence use cases', () => {
       expect((await useCases.getOccurrence(CALLER, id)).snapshot().actions).toHaveLength(5);
     });
 
+    it('records the caller as the actor, verified, on every step', async () => {
+      const opened = await useCases.openOccurrence(ana, command());
+      await useCases.addNote(bruno, { id: opened.id, note: 'Looking into it' });
+
+      const actions = (await useCases.getOccurrence(CALLER, opened.id)).snapshot().actions;
+      expect(actions.map((a) => [a.actor, a.verified])).toEqual([
+        ['ana', true],
+        ['bruno', true],
+      ]);
+    });
+
+    it('names the caller by id when it has no name, and the user an assistant acts for', () => {
+      expect(actorOf({ ...CALLER, name: undefined, callerId: 'system:seed' })).toBe('system:seed');
+      expect(
+        actorOf({ ...CALLER, name: undefined, callerId: 'ai-assistant', onBehalfOf: 'user-1' }),
+      ).toBe('ai-assistant (for user-1)');
+    });
+
     it('refuses an invalid step without changing anything', async () => {
       const { id } = await useCases.openOccurrence(CALLER, command());
 
       await expect(
-        useCases.closeOccurrence(CALLER, { id, actor: 'ana', reason: 'resolved' }),
+        useCases.closeOccurrence(CALLER, { id, reason: 'resolved' }),
       ).rejects.toMatchObject({ code: 'OCCURRENCE_INVALID_TRANSITION' });
       expect((await useCases.getOccurrence(CALLER, id)).snapshot().actions).toHaveLength(1);
     });
@@ -174,15 +190,12 @@ describe('occurrence use cases', () => {
       const first = await useCases.openOccurrence(CALLER, command());
       await useCases.closeOccurrence(CALLER, {
         id: first.id,
-        actor: 'ana',
         reason: 'false_positive',
         note: 'x',
       });
       await useCases.openOccurrence(CALLER, command());
 
-      await expect(
-        useCases.reopenOccurrence(CALLER, { id: first.id, actor: 'ana' }),
-      ).rejects.toMatchObject({
+      await expect(useCases.reopenOccurrence(CALLER, { id: first.id })).rejects.toMatchObject({
         code: 'OCCURRENCE_ALREADY_OPEN',
       });
     });
@@ -192,7 +205,7 @@ describe('occurrence use cases', () => {
         NotFoundError,
       );
       await expect(
-        useCases.assignOccurrence(CALLER, { id: UNKNOWN_ID, actor: 'ana', assignee: 'bruno' }),
+        useCases.assignOccurrence(CALLER, { id: UNKNOWN_ID, assignee: 'bruno' }),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
@@ -202,7 +215,7 @@ describe('occurrence use cases', () => {
       const a = await useCases.openOccurrence(CALLER, command({ cause: 'a' }));
       const b = await useCases.openOccurrence(CALLER, command({ cause: 'b', severity: 'high' }));
       await useCases.openOccurrence(CALLER, command({ cause: 'c', shipmentId: OTHER_SHIPMENT_ID }));
-      await useCases.assignOccurrence(CALLER, { id: a.id, actor: 'ana', assignee: 'bruno' });
+      await useCases.assignOccurrence(CALLER, { id: a.id, assignee: 'bruno' });
 
       const base = { limit: 50, offset: 0 };
       expect(
@@ -238,7 +251,7 @@ describe('summarize occurrences', () => {
     });
     await useCases.openOccurrence(CALLER, command({ severity: 'high', cause: 'a' }));
     const second = await useCases.openOccurrence(CALLER, command({ severity: 'high', cause: 'b' }));
-    await useCases.assignOccurrence(CALLER, { id: second.id, assignee: 'bruno', actor: 'ana' });
+    await useCases.assignOccurrence(CALLER, { id: second.id, assignee: 'bruno' });
 
     expect(await makeSummarizeOccurrences({ occurrences: repository })(CALLER)).toEqual({
       open: { high: 1 },

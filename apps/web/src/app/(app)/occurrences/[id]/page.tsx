@@ -8,14 +8,12 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { LocalDateTime } from '@/components/local-date-time';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DemoOperatorNotice } from '@/features/occurrences/demo-operator-notice';
 import { OccurrenceActions } from '@/features/occurrences/occurrence-actions';
 import { OccurrenceDetails } from '@/features/occurrences/occurrence-details';
 import { DONE_MESSAGES } from '@/features/occurrences/occurrence-steps';
 import { ShipmentStatusBadge } from '@/features/shipments/status';
 import { callApi } from '@/lib/api/load';
 import { getApiClient } from '@/lib/api/server';
-import { loadDemoOperator } from '@/lib/config/env';
 import type { SearchParams } from '@/lib/url-state';
 
 export const metadata: Metadata = { title: 'Occurrence' };
@@ -30,7 +28,6 @@ export default async function OccurrencePage({
   const id = UuidSchema.safeParse((await params).id);
   if (!id.success) notFound();
   const { done } = await searchParams;
-  const operator = loadDemoOperator();
   const canWrite = (await getPermissions()).has('occurrences:write');
 
   const api = getApiClient();
@@ -49,7 +46,6 @@ export default async function OccurrencePage({
               {DONE_MESSAGES.opened}
             </p>
           )}
-          {canWrite && <DemoOperatorNotice operator={operator} />}
           <OccurrenceDetails
             occurrence={result.data}
             shipment={
@@ -57,7 +53,7 @@ export default async function OccurrencePage({
                 <ShipmentSummary shipmentId={result.data.shipmentId} />
               </Suspense>
             }
-            actions={canWrite && <OccurrenceActions occurrence={result.data} operator={operator} />}
+            actions={canWrite && <OccurrenceActions occurrence={result.data} />}
           />
         </>
       ) : (

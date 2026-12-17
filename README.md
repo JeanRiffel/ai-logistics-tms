@@ -81,10 +81,9 @@ users share the web server's. A dashboard load costs 3 of them (one summary per 
 
 ## Known limitations
 
-- **Occurrence actor not verified.** Occurrence steps still record a declared actor: the web app sends one demo identity from its
-  `DEMO_OPERATOR` setting and says so on screen. See
-  [authentication readiness](docs/architecture/authentication-authorization-readiness.md) and
-  [Identity 001](docs/specifications/identity-001-users-and-sessions.md).
+- **Old occurrence history is unverified.** Occurrence steps record the signed-in user. Entries
+  written before sign-in existed keep the actor the client declared and show as unverified. See
+  [authentication readiness](docs/architecture/authentication-authorization-readiness.md) §7.1.
 - **No real carrier integration.** Quotes come from a deterministic mock provider; recording a
   dispatch does not contact the carrier; tracking events arrive only through the ingestion endpoint,
   signed with the carrier's secret (ADR-008). The web app cannot post events.
@@ -268,7 +267,7 @@ pnpm --filter @tms/web start   # next start
 | File            | Used by | Purpose                                                                            |
 | --------------- | ------- | ---------------------------------------------------------------------------------- |
 | `apps/api/.env` | API     | `DATABASE_URL`, server, logging, CORS, OpenAPI toggle, rate limit, trusted proxies |
-| `apps/web/.env` | Next.js | `API_URL` (server-side only); `DEMO_OPERATOR`, the demo actor of occurrence steps  |
+| `apps/web/.env` | Next.js | `API_URL` (server-side only)                                                       |
 
 The API validates its environment at startup and exits with a descriptive message if anything is
 missing or invalid.

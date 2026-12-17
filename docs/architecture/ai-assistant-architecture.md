@@ -274,10 +274,10 @@ responses. Each would be a separate decision.
 
 ## 11. Prerequisites and build order
 
-| Needed before                        | Why                                                                                                                                                                                                                          |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication and a `CallerContext` | Authorization and approvals need a verified identity ([readiness doc](authentication-authorization-readiness.md)). Until then the existing `actor` fields are declared, not verified, and the assistant must not be exposed. |
-| Public APIs of the modules           | Tools adapt `XApi`; missing use cases are added there first.                                                                                                                                                                 |
+| Needed before                        | Why                                                                                                                                                                                                                                           |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication and a `CallerContext` | Authorization and approvals need a verified identity ([readiness doc](authentication-authorization-readiness.md)). Both exist now: occurrence steps record the verified caller. The assistant stays unexposed until its own slices are built. |
+| Public APIs of the modules           | Tools adapt `XApi`; missing use cases are added there first.                                                                                                                                                                                  |
 
 Board order: _Define the architecture_ (this) → _Tool Registry_ (registry, validation, effect
 classes, evidence, fake model) → _Operational Assistant_ (orchestrator, model adapter, HTTP) →

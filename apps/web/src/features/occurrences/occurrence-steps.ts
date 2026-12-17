@@ -136,13 +136,12 @@ function prefixed(step: OccurrenceStep, errors: Record<string, string>): Record<
 }
 
 /**
- * The logic of every handling step of an occurrence page. `actor` is the demo operator, supplied by
- * the server, never read from the form. Empty optional fields are left out of the request.
+ * The logic of every handling step of an occurrence page. The actor is the signed-in user, set by
+ * the API. Empty optional fields are left out of the request.
  */
 export async function performOccurrenceStep(
   api: Api,
   formData: FormData,
-  actor: string,
 ): Promise<OccurrenceStepResult> {
   const step = readText(formData, 'step');
   const id = UuidSchema.safeParse(readText(formData, 'id'));
@@ -153,7 +152,7 @@ export async function performOccurrenceStep(
 
   const definition = STEP_DEFINITIONS[step];
   const values: Record<string, string> = {};
-  const input: Record<string, unknown> = { ...definition.fixed, actor };
+  const input: Record<string, unknown> = { ...definition.fixed };
   for (const field of definition.fields) {
     const value = readText(formData, `${step}.${field}`);
     values[`${step}.${field}`] = value;

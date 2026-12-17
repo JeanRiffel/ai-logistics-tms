@@ -63,6 +63,10 @@ Implementation note (slice 4): carrier ingestion needed a permission no role has
 (`tracking:write`, held by the signed carrier's caller), and the web learns what to offer from
 `GET /api/v1/auth/session` rather than from a second cookie.
 
+Implementation note (slice 5): the history shows the caller's name (its id when it has none), plus
+`verified`, a column that is `false` for rows written before the migration. Request bodies became
+strict, so a leftover `actor` is a `400` instead of being ignored.
+
 ## Alternatives considered
 
 - **External OpenID Connect provider** (Keycloak, Auth0, Clerk). Standard, offers MFA and recovery,

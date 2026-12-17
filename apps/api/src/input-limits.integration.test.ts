@@ -88,7 +88,6 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
     severity: 'low',
     cause: 'cause',
     description: 'description',
-    actor: 'operator',
     ...overrides,
   });
 
@@ -137,7 +136,7 @@ describeWithDatabase('input the database cannot hold (PostgreSQL)', () => {
       'body.description',
     );
     await expectRefused(
-      post(`/occurrences/${randomUUID()}/notes`, { note: 'a\u0000', actor: 'operator' }),
+      post(`/occurrences/${randomUUID()}/notes`, { note: 'a\u0000' }),
       'body.note',
     );
     await expectRefused(get('/occurrences?assignee=%00'), 'querystring.assignee');

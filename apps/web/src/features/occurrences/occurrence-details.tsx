@@ -151,7 +151,8 @@ export function OccurrenceDetails({
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className="font-medium">{ACTION_KIND_LABELS[entry.kind]}</span>
                   <span className="text-muted-foreground">
-                    by {entry.actor} · <LocalDateTime value={entry.createdAt} />
+                    by {entry.actor}
+                    {!entry.verified && ' (unverified)'} · <LocalDateTime value={entry.createdAt} />
                   </span>
                   {entry.fromStatus !== entry.toStatus && (
                     <span className="text-muted-foreground">
@@ -165,8 +166,9 @@ export function OccurrenceDetails({
             ))}
           </ol>
           <p className="mt-3 text-xs text-muted-foreground">
-            The history is append-only: entries are never edited or removed. Actors are declared by
-            the caller until there is sign-in, so they are not verified.
+            The history is append-only: entries are never edited or removed. Each entry names the
+            signed-in user who acted. Entries marked unverified were recorded before sign-in
+            existed, when the actor was declared by the client.
           </p>
         </CardContent>
       </Card>
